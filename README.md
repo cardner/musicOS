@@ -64,6 +64,19 @@ make -C player host
 make -C player lint
 ```
 
+## AI-Assisted Development
+
+AI plays a significant role across musicOS development — from hardware research and low-level systems work to application implementation, debugging, and code review. Many parts of the codebase are heavily AI-assisted, while project direction, architecture, design decisions, verification, and long-term maintenance remain strictly under human responsibility.
+
+AI systems are development tools, not project maintainers, authors, or accountable contributors:
+
+- **Commit messages**: `Co-Authored-By:` and `Assisted-by:` trailers for AI tools are neither required nor recommended (AI tools are not authors or contributors, and musicOS tracks AI disclosure at the PR level rather than in commit trailers, though their presence is not a hard blocker).
+- **Pull requests**: Contributors **must** clearly disclose substantive AI assistance in the PR description, covering:
+  1. **Scope**: which parts of the change were AI-assisted (e.g. research, implementation, tests, documentation, or refactoring);
+  2. **Tools / workflow**: the AI tools or agent workflows involved, at an appropriate level of detail. An exhaustive list of vendors or model names is not required;
+  3. **Human review & verification**: how the author reviewed, understood, and tested the changes.
+  The human contributor remains solely accountable for code quality, correctness, and license compliance.
+
 ## Licensing & Disclaimers
 
 musicOS uses component-specific licenses (GPL-3.0-or-later with Sony EGL linking exception for core player/platform code, MIT for the Frontend SDK, wire layer, protocol spec, `webd`, and `webui`, and GPL-2.0-only for kernel modules). No Sony or MediaTek proprietary binaries are distributed in this repository.
