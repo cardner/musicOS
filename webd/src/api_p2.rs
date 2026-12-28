@@ -18,7 +18,9 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::auth::{AuthContext, Scope};
-use crate::http::{AppState, authenticate_scoped, json_err};
+use crate::http::{
+    AppState, UploadAuthContext, authenticate_scoped, authenticate_upload_write, json_err,
+};
 use crate::media::{MAX_SINGLE_PUT_BYTES, MediaError, RootKind, hex_encode, random_hex_id};
 use crate::playlists;
 use crate::sync::{
@@ -132,9 +134,44 @@ fn check_not_quiescing(state: &AppState) -> Result<(), Response> {
     Ok(())
 }
 
-fn renew_lease(state: &AppState, ttl_s: u32) {
+pub(crate) fn renew_lease(state: &AppState, ttl_s: u32) {
     state.sync.lock().unwrap().mark_lease_held(ttl_s > 0);
     state.rpc_handle().set_lease(ttl_s);
+}
+
+fn resolve_upload_sync_id(
+    auth: &UploadAuthContext,
+    requested: Option<&str>,
+) -> Result<Option<String>, Response> {
+    if let Some(ref bound) = auth.bound_sync_id {
+        if let Some(req_sid) = requested
+            && req_sid != bound
+        {
+            return Err(json_err(
+                StatusCode::FORBIDDEN,
+                "denied",
+                "upload token is bound to a different sync_id",
+            ));
+        }
+        return Ok(Some(bound.clone()));
+    }
+    Ok(requested.map(String::from))
+}
+
+fn ensure_upload_root(auth: &UploadAuthContext, target_root: RootKind) -> Result<(), Response> {
+    if let Some(bound) = auth.bound_root
+        && bound != target_root
+    {
+        return Err(json_err(
+            StatusCode::FORBIDDEN,
+            "denied",
+            &format!(
+                "upload token is scoped to {} only",
+                bound.prefix()
+            ),
+        ));
+    }
+    Ok(())
 }
 
 fn record_file_mutation(state: &AppState, sync_id: Option<&str>, ctx: &AuthContext) {
@@ -363,14 +400,19 @@ pub async fn put_file_small(
     headers: HeaderMap,
     mut body: Body,
 ) -> Response {
-    let ctx = match authenticate_scoped(&state, &headers, Scope::Write, true) {
-        Ok(c) => c,
+    let auth = match authenticate_upload_write(&state, &headers, true) {
+        Ok(a) => a,
         Err(r) => return r,
     };
+    let ctx = &auth.ctx;
     if let Err(r) = check_not_quiescing(&state) {
         return r;
     }
-    if let Some(ref sid) = q.sync_id
+    let effective_sync_id = match resolve_upload_sync_id(&auth, q.sync_id.as_deref()) {
+        Ok(s) => s,
+        Err(r) => return r,
+    };
+    if let Some(ref sid) = effective_sync_id
         && let Err(e) = state.sync.lock().unwrap().validate_sync_id(sid, &ctx.session_id)
     {
         return sync_err_resp(e);
@@ -418,6 +460,9 @@ pub async fn put_file_small(
         Ok(r) => r,
         Err(e) => return media_err_resp(e),
     };
+    if let Err(r) = ensure_upload_root(&auth, resolved.root) {
+        return r;
+    }
     let media_id = match state
         .media
         .ensure_writable_and_space(resolved.root, declared_len)
@@ -526,7 +571,7 @@ pub async fn put_file_small(
         return media_err_resp(e);
     }
 
-    record_file_mutation(&state, q.sync_id.as_deref(), &ctx);
+    record_file_mutation(&state, effective_sync_id.as_deref(), ctx);
     (
         StatusCode::CREATED,
         axum::Json(json!({
@@ -548,11 +593,21 @@ pub async fn post_files_mkdir(
     headers: HeaderMap,
     axum::Json(req): axum::Json<MkdirBody>,
 ) -> Response {
-    if let Err(r) = authenticate_scoped(&state, &headers, Scope::Write, true) {
-        return r;
-    }
+    let auth = match authenticate_upload_write(&state, &headers, true) {
+        Ok(a) => a,
+        Err(r) => return r,
+    };
     if let Err(r) = check_not_quiescing(&state) {
         return r;
+    }
+    if auth.bound_root.is_some() {
+        let resolved = match state.media.resolve(&req.path) {
+            Ok(r) => r,
+            Err(e) => return media_err_resp(e),
+        };
+        if let Err(r) = ensure_upload_root(&auth, resolved.root) {
+            return r;
+        }
     }
     match state.media.mkdir(&req.path) {
         Ok(path) => (StatusCode::CREATED, axum::Json(json!({ "path": path }))).into_response(),
@@ -655,17 +710,31 @@ pub async fn post_upload_create(
     headers: HeaderMap,
     axum::Json(req): axum::Json<CreateUploadBody>,
 ) -> Response {
-    let ctx = match authenticate_scoped(&state, &headers, Scope::Write, true) {
-        Ok(c) => c,
+    let auth = match authenticate_upload_write(&state, &headers, true) {
+        Ok(a) => a,
         Err(r) => return r,
     };
+    let ctx = &auth.ctx;
     if let Err(r) = check_not_quiescing(&state) {
         return r;
     }
-    if let Some(ref sid) = req.sync_id
+    let effective_sync_id = match resolve_upload_sync_id(&auth, req.sync_id.as_deref()) {
+        Ok(s) => s,
+        Err(r) => return r,
+    };
+    if let Some(ref sid) = effective_sync_id
         && let Err(e) = state.sync.lock().unwrap().validate_sync_id(sid, &ctx.session_id)
     {
         return sync_err_resp(e);
+    }
+    if auth.bound_root.is_some() {
+        let resolved = match state.media.resolve(&req.path) {
+            Ok(r) => r,
+            Err(e) => return media_err_resp(e),
+        };
+        if let Err(r) = ensure_upload_root(&auth, resolved.root) {
+            return r;
+        }
     }
     let res = state.uploads.lock().unwrap().create(
         &state.media,
@@ -674,7 +743,7 @@ pub async fn post_upload_create(
         req.size,
         req.sha256,
         req.overwrite,
-        req.sync_id,
+        effective_sync_id,
     );
     match res {
         Ok(info) => {
@@ -690,14 +759,20 @@ pub async fn get_upload_status(
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    let ctx = match authenticate_scoped(&state, &headers, Scope::Write, false) {
-        Ok(c) => c,
+    let auth = match authenticate_upload_write(&state, &headers, false) {
+        Ok(a) => a,
         Err(r) => return r,
     };
     if let Err(r) = check_not_quiescing(&state) {
         return r;
     }
-    match state.uploads.lock().unwrap().get(&state.media, &id, &ctx.session_id) {
+    let mut uploads = state.uploads.lock().unwrap();
+    if let Some(ref sid) = auth.bound_sync_id
+        && let Err(e) = uploads.ensure_sync_binding(&id, sid)
+    {
+        return upload_err_resp(e);
+    }
+    match uploads.get(&state.media, &id, &auth.ctx.session_id) {
         Ok(info) => (StatusCode::OK, axum::Json(info)).into_response(),
         Err(e) => upload_err_resp(e),
     }
@@ -709,8 +784,8 @@ pub async fn patch_upload_chunk(
     headers: HeaderMap,
     body: axum::body::Bytes,
 ) -> Response {
-    let ctx = match authenticate_scoped(&state, &headers, Scope::Write, true) {
-        Ok(c) => c,
+    let auth = match authenticate_upload_write(&state, &headers, true) {
+        Ok(a) => a,
         Err(r) => return r,
     };
     if let Err(r) = check_not_quiescing(&state) {
@@ -725,13 +800,15 @@ pub async fn patch_upload_chunk(
         Err(e) => return upload_err_resp(e),
     };
 
-    let res = state.uploads.lock().unwrap().append_chunk(
-        &state.media,
-        &id,
-        &ctx.session_id,
-        offset,
-        &body,
-    );
+    let res = {
+        let mut uploads = state.uploads.lock().unwrap();
+        if let Some(ref sid) = auth.bound_sync_id
+            && let Err(e) = uploads.ensure_sync_binding(&id, sid)
+        {
+            return upload_err_resp(e);
+        }
+        uploads.append_chunk(&state.media, &id, &auth.ctx.session_id, offset, &body)
+    };
     match res {
         Ok(info) => {
             renew_lease(&state, UPLOAD_LEASE_TTL_S);
@@ -746,21 +823,25 @@ pub async fn post_upload_complete(
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    let ctx = match authenticate_scoped(&state, &headers, Scope::Write, true) {
-        Ok(c) => c,
+    let auth = match authenticate_upload_write(&state, &headers, true) {
+        Ok(a) => a,
         Err(r) => return r,
     };
     if let Err(r) = check_not_quiescing(&state) {
         return r;
     }
-    let res = state
-        .uploads
-        .lock()
-        .unwrap()
-        .complete(&state.media, &id, &ctx.session_id);
+    let res = {
+        let mut uploads = state.uploads.lock().unwrap();
+        if let Some(ref sid) = auth.bound_sync_id
+            && let Err(e) = uploads.ensure_sync_binding(&id, sid)
+        {
+            return upload_err_resp(e);
+        }
+        uploads.complete(&state.media, &id, &auth.ctx.session_id)
+    };
     match res {
         Ok(done) => {
-            record_file_mutation(&state, done.sync_id.as_deref(), &ctx);
+            record_file_mutation(&state, done.sync_id.as_deref(), &auth.ctx);
             (StatusCode::OK, axum::Json(done)).into_response()
         }
         Err(e) => upload_err_resp(e),
@@ -772,11 +853,17 @@ pub async fn delete_upload_cancel(
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    let ctx = match authenticate_scoped(&state, &headers, Scope::Write, true) {
-        Ok(c) => c,
+    let auth = match authenticate_upload_write(&state, &headers, true) {
+        Ok(a) => a,
         Err(r) => return r,
     };
-    match state.uploads.lock().unwrap().cancel(&id, &ctx.session_id) {
+    let mut uploads = state.uploads.lock().unwrap();
+    if let Some(ref sid) = auth.bound_sync_id
+        && let Err(e) = uploads.ensure_sync_binding(&id, sid)
+    {
+        return upload_err_resp(e);
+    }
+    match uploads.cancel(&id, &auth.ctx.session_id) {
         Ok(()) => (StatusCode::OK, axum::Json(json!({ "ok": true }))).into_response(),
         Err(e) => upload_err_resp(e),
     }

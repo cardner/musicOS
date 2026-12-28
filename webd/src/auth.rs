@@ -409,6 +409,34 @@ impl AuthStore {
         })
     }
 
+    /// Re-verify that an existing session (browser or agent) is still active and not revoked/expired.
+    /// Used to validate derived short-lived upload session tokens (`wmu_...`).
+    pub fn verify_active_session(&mut self, session_id: &str) -> Result<AuthContext, AuthError> {
+        let now = unix_now();
+        let rec = self
+            .sessions
+            .get_mut(session_id)
+            .ok_or(AuthError::PairingRequired)?;
+        if rec.revoked {
+            return Err(AuthError::SessionRevoked);
+        }
+        if now >= rec.expires_at
+            || (rec.kind == CredentialKind::Browser
+                && now.saturating_sub(rec.last_used_at) >= rec.idle_timeout_s)
+        {
+            rec.revoked = true;
+            return Err(AuthError::SessionExpired);
+        }
+        rec.last_used_at = now;
+        Ok(AuthContext {
+            session_id: rec.id.clone(),
+            kind: rec.kind,
+            label: rec.label.clone(),
+            scopes: rec.scopes.clone(),
+            csrf_token: rec.csrf_token.clone(),
+        })
+    }
+
     pub fn request_agent(
         &mut self,
         name: &str,

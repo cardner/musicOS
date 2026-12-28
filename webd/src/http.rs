@@ -23,10 +23,10 @@ use crate::auth::{
 };
 use crate::config::ServiceMode;
 use crate::mcp;
-use crate::media::MediaService;
+use crate::media::{MediaService, RootKind};
 use crate::ratelimit::RateLimiter;
 use crate::rpc_bridge::{RpcBridgeError, RpcHandle};
-use crate::sync::SyncCoordinator;
+use crate::sync::{SyncCoordinator, UploadTokenError};
 use crate::uploads::UploadManager;
 use crate::webui;
 
@@ -430,6 +430,67 @@ pub fn authenticate_scoped(
         ));
     }
     Ok(ctx)
+}
+
+pub struct UploadAuthContext {
+    pub ctx: AuthContext,
+    pub bound_sync_id: Option<String>,
+    pub bound_root: Option<RootKind>,
+}
+
+/// Authenticate upload-only REST endpoints (`PUT /api/v1/files/*`, `POST /api/v1/files/mkdir`,
+/// and `/api/v1/uploads*`). Accepts either:
+/// - A short-lived upload session token (`Authorization: Bearer wmu_<sync_id>_<secret>`), strictly
+///   scoped to its active sync session and target root; or
+/// - Standard `Scope::Write` browser/agent credentials.
+pub fn authenticate_upload_write(
+    state: &AppState,
+    headers: &HeaderMap,
+    require_csrf: bool,
+) -> Result<UploadAuthContext, Response> {
+    if let Some(authz) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        && let Some(raw_token) = authz.strip_prefix("Bearer ")
+    {
+        let token = raw_token.trim();
+        if token.starts_with("wmu_") {
+            let (owner_session_id, sync_id, root) = state
+                .sync
+                .lock()
+                .unwrap()
+                .verify_upload_token(token)
+                .map_err(|e| match e {
+                    UploadTokenError::Expired => auth_err_resp(AuthError::SessionExpired),
+                    UploadTokenError::Invalid => auth_err_resp(AuthError::PairingRequired),
+                })?;
+            let ctx = state
+                .auth
+                .lock()
+                .unwrap()
+                .verify_active_session(&owner_session_id)
+                .map_err(auth_err_resp)?;
+            if !ctx.has_scope(Scope::Write) {
+                return Err(json_err(
+                    StatusCode::FORBIDDEN,
+                    "insufficient_scope",
+                    "requires write scope",
+                ));
+            }
+            return Ok(UploadAuthContext {
+                ctx,
+                bound_sync_id: Some(sync_id),
+                bound_root: Some(root),
+            });
+        }
+    }
+
+    let ctx = authenticate_scoped(state, headers, Scope::Write, require_csrf)?;
+    Ok(UploadAuthContext {
+        ctx,
+        bound_sync_id: None,
+        bound_root: None,
+    })
 }
 
 pub fn authenticate_any_scope(

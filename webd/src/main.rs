@@ -1838,6 +1838,12 @@ mod tests {
             let init_j = body_json(init).await;
             assert_eq!(init_j["result"]["protocolVersion"], "2025-03-26");
             assert_eq!(init_j["result"]["serverInfo"]["name"], "musicos-webd");
+            assert!(
+                init_j["result"]["instructions"]
+                    .as_str()
+                    .unwrap_or("")
+                    .contains("begin_upload_session")
+            );
 
             let notif = app
                 .clone()
@@ -1872,7 +1878,7 @@ mod tests {
                 .await
                 .unwrap();
             let tools_j = body_json(tools).await;
-            assert_eq!(tools_j["result"]["tools"].as_array().unwrap().len(), 18);
+            assert_eq!(tools_j["result"]["tools"].as_array().unwrap().len(), 21);
 
             // Seed a file under /sd and call manage_playlist + plan_sync + scope-checked delete.
             std::fs::write(
@@ -2390,6 +2396,411 @@ mod tests {
             let _ = shutdown_tx.send(true);
             let _ = mock_task.await;
             let _ = std::fs::remove_file(&sock_path);
+        });
+    }
+
+    #[test]
+    fn p3_mcp_upload_session_token_scope_transfer_and_revocation() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async {
+            let state = make_state(false);
+            let app = build_router(Arc::clone(&state));
+
+            let ro_tok = match state
+                .auth
+                .lock()
+                .unwrap()
+                .create_manual_token("mcp-ro", vec![crate::auth::Scope::Read], "test", false)
+                .unwrap()
+            {
+                crate::auth::ManualTokenCreate::Issued { token, .. } => token,
+                _ => panic!("expected immediate issue"),
+            };
+            let (rw_tok, rw_sess_id) = match state
+                .auth
+                .lock()
+                .unwrap()
+                .create_manual_token(
+                    "mcp-rw",
+                    vec![crate::auth::Scope::Read, crate::auth::Scope::Write],
+                    "test",
+                    false,
+                )
+                .unwrap()
+            {
+                crate::auth::ManualTokenCreate::Issued { token, session } => (token, session.id),
+                _ => panic!("expected immediate issue"),
+            };
+            let ro_authz = format!("Bearer {ro_tok}");
+            let rw_authz = format!("Bearer {rw_tok}");
+
+            // 1. Read-only token cannot start an upload session (-32003 insufficient_scope).
+            let ro_begin = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::POST)
+                        .uri("/mcp")
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &ro_authz)
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(Body::from(
+                            r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"begin_upload_session","arguments":{"root":"sd"}}}"#,
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(ro_begin.status(), StatusCode::OK);
+            let ro_j = body_json(ro_begin).await;
+            assert_eq!(ro_j["error"]["code"], -32003);
+
+            // 2. Write token opens an upload session on /sd and gets a wmu_... token + base_url.
+            let begin = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::POST)
+                        .uri("/mcp")
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &rw_authz)
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(Body::from(
+                            r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"begin_upload_session","arguments":{"root":"sd","label":"album-batch"}}}"#,
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(begin.status(), StatusCode::OK);
+            let begin_j = body_json(begin).await;
+            assert_eq!(begin_j["result"]["isError"], false);
+            let sc = &begin_j["result"]["structuredContent"];
+            let sync_id = sc["sync_id"].as_str().unwrap().to_string();
+            let upload_token = sc["upload_token"].as_str().unwrap().to_string();
+            assert!(upload_token.starts_with(&format!("wmu_{sync_id}_")));
+            assert_eq!(sc["base_url"], "http://127.0.0.1:8080");
+            assert_eq!(sc["root"], "sd");
+            assert_eq!(sc["virtual_root"], "/sd");
+            let up_authz = format!("Bearer {upload_token}");
+
+            // 3. Upload a small file via PUT using ONLY the temporary upload_token (even omitting ?sync_id).
+            let put_ok = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::PUT)
+                        .uri("/api/v1/files/sd/Artist/Album/01.flac")
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &up_authz)
+                        .body(Body::from(b"fLaC-small-track".as_slice()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(put_ok.status(), StatusCode::CREATED);
+            assert!(
+                state
+                    .media
+                    .root_path(crate::media::RootKind::Sd)
+                    .join("Artist/Album/01.flac")
+                    .exists()
+            );
+
+            // 4. Chunked upload via /api/v1/uploads using ONLY upload_token.
+            let c_up = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::POST)
+                        .uri("/api/v1/uploads")
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &up_authz)
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(Body::from(
+                            r#"{"path":"/sd/Artist/Album/02.flac","size":10,"overwrite":false}"#,
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(c_up.status(), StatusCode::CREATED);
+            let c_up_j = body_json(c_up).await;
+            let upload_id = c_up_j["upload_id"].as_str().unwrap().to_string();
+            assert_eq!(c_up_j["sync_id"], sync_id);
+
+            let p_up = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::PATCH)
+                        .uri(format!("/api/v1/uploads/{upload_id}"))
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &up_authz)
+                        .header("upload-offset", "0")
+                        .body(Body::from(b"0123456789".as_slice()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(p_up.status(), StatusCode::OK);
+
+            let done_up = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::POST)
+                        .uri(format!("/api/v1/uploads/{upload_id}/complete"))
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &up_authz)
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(done_up.status(), StatusCode::OK);
+
+            // 5. Security boundaries for wmu_... token:
+            //    - Cannot write to a different root (/internal).
+            let wrong_root_put = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::PUT)
+                        .uri("/api/v1/files/internal/sneak.flac")
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &up_authz)
+                        .body(Body::from(b"nope".as_slice()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(wrong_root_put.status(), StatusCode::FORBIDDEN);
+
+            let wrong_root_mkdir = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::POST)
+                        .uri("/api/v1/files/mkdir")
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &up_authz)
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(Body::from(r#"{"path":"/internal/nope"}"#))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(wrong_root_mkdir.status(), StatusCode::FORBIDDEN);
+
+            //    - Cannot pass a mismatched sync_id.
+            let wrong_sid = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::PUT)
+                        .uri("/api/v1/files/sd/other.flac?sync_id=deadbeef")
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &up_authz)
+                        .body(Body::from(b"nope".as_slice()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(wrong_sid.status(), StatusCode::FORBIDDEN);
+
+            //    - Rejected on non-upload endpoints (DELETE, GET download, /mcp, /api/v1/auth/me).
+            for (method, uri) in [
+                (Method::DELETE, "/api/v1/files/sd/Artist/Album/01.flac"),
+                (Method::GET, "/api/v1/files/sd/Artist/Album/01.flac"),
+                (Method::GET, "/api/v1/auth/me"),
+                (Method::POST, "/mcp"),
+            ] {
+                let resp = app
+                    .clone()
+                    .oneshot(
+                        Request::builder()
+                            .method(method)
+                            .uri(uri)
+                            .header(header::HOST, "127.0.0.1:8080")
+                            .header(header::AUTHORIZATION, &up_authz)
+                            .body(Body::empty())
+                            .unwrap(),
+                    )
+                    .await
+                    .unwrap();
+                assert_eq!(
+                    resp.status(),
+                    StatusCode::UNAUTHORIZED,
+                    "wmu token must be rejected on {uri}"
+                );
+            }
+
+            // 6. Commit via MCP: reports 2 mutated files and revokes the temporary upload token.
+            let commit = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::POST)
+                        .uri("/mcp")
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &rw_authz)
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(Body::from(
+                            serde_json::json!({
+                                "jsonrpc": "2.0",
+                                "id": 3,
+                                "method": "tools/call",
+                                "params": {
+                                    "name": "commit_upload_session",
+                                    "arguments": { "sync_id": sync_id }
+                                }
+                            })
+                            .to_string(),
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(commit.status(), StatusCode::OK);
+            let commit_j = body_json(commit).await;
+            assert_eq!(commit_j["result"]["isError"], false);
+            assert_eq!(commit_j["result"]["structuredContent"]["mutated_files"], 2);
+
+            let after_commit = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::PUT)
+                        .uri("/api/v1/files/sd/after-commit.flac")
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &up_authz)
+                        .body(Body::from(b"late".as_slice()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(after_commit.status(), StatusCode::UNAUTHORIZED);
+
+            // 7. Start a second upload session, verify cancel_upload_session revokes the wmu_ token.
+            let begin_cancel = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::POST)
+                        .uri("/mcp")
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &rw_authz)
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(Body::from(
+                            r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"begin_upload_session","arguments":{"root":"sd"}}}"#,
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            let bc_j = body_json(begin_cancel).await;
+            let cancel_sid = bc_j["result"]["structuredContent"]["sync_id"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            let cancel_tok = bc_j["result"]["structuredContent"]["upload_token"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            let cancel_authz = format!("Bearer {cancel_tok}");
+
+            let do_cancel = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::POST)
+                        .uri("/mcp")
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &rw_authz)
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(Body::from(
+                            serde_json::json!({
+                                "jsonrpc": "2.0",
+                                "id": 5,
+                                "method": "tools/call",
+                                "params": {
+                                    "name": "cancel_upload_session",
+                                    "arguments": { "sync_id": cancel_sid }
+                                }
+                            })
+                            .to_string(),
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(do_cancel.status(), StatusCode::OK);
+            assert_eq!(body_json(do_cancel).await["result"]["isError"], false);
+
+            let after_cancel = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::PUT)
+                        .uri("/api/v1/files/sd/after-cancel.flac")
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &cancel_authz)
+                        .body(Body::from(b"cancelled".as_slice()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(after_cancel.status(), StatusCode::UNAUTHORIZED);
+
+            // 8. Start another upload session, then revoke the parent agent session -> wmu_ fails immediately.
+            let begin2 = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::POST)
+                        .uri("/mcp")
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &rw_authz)
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(Body::from(
+                            r#"{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"begin_upload_session","arguments":{"root":"sd"}}}"#,
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            let begin2_j = body_json(begin2).await;
+            let up2_token = begin2_j["result"]["structuredContent"]["upload_token"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            let up2_authz = format!("Bearer {up2_token}");
+
+            state
+                .auth
+                .lock()
+                .unwrap()
+                .revoke_session(&rw_sess_id, "test")
+                .unwrap();
+
+            let after_revoke = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::PUT)
+                        .uri("/api/v1/files/sd/after-revoke.flac")
+                        .header(header::HOST, "127.0.0.1:8080")
+                        .header(header::AUTHORIZATION, &up2_authz)
+                        .body(Body::from(b"revoked".as_slice()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(after_revoke.status(), StatusCode::UNAUTHORIZED);
         });
     }
 }
