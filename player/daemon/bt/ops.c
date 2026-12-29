@@ -276,10 +276,27 @@ ready:
     return NULL;
 }
 
+static int codec_in_list(const char *avail, const char *name) {
+    if (!avail || !name || !name[0]) return 0;
+    size_t len = strlen(name);
+    const char *p = avail;
+    while (*p) {
+        while (*p == ',' || *p == ' ' || *p == '\t') p++;
+        if (!*p) break;
+        const char *start = p;
+        while (*p && *p != ',' && *p != ' ' && *p != '\t') p++;
+        if ((size_t)(p - start) == len && memcmp(start, name, len) == 0)
+            return 1;
+    }
+    return 0;
+}
+
 static const char *pick_auto_codec(const char *avail) {
     if (!avail || !avail[0]) return "SBC";
-    if (strstr(avail, "LDAC")) return "LDAC";
-    if (strstr(avail, "AAC")) return "AAC";
+    if (codec_in_list(avail, "LDAC")) return "LDAC";
+    if (codec_in_list(avail, "aptX-HD")) return "aptX-HD";
+    if (codec_in_list(avail, "aptX")) return "aptX";
+    if (codec_in_list(avail, "AAC")) return "AAC";
     return "SBC";
 }
 
@@ -292,7 +309,8 @@ int bt_backend_set_codec(const char *codec) {
     const char *target = !strcmp(codec, "auto")
                              ? pick_auto_codec(snap.available_codecs)
                              : codec;
-    if (strcmp(target, "LDAC") && strcmp(target, "AAC") &&
+    if (strcmp(target, "LDAC") && strcmp(target, "aptX-HD") &&
+        strcmp(target, "aptX") && strcmp(target, "AAC") &&
         strcmp(target, "SBC"))
         return -1;
     if (snap.codec[0] && !strcmp(snap.codec, target)) return 0;

@@ -166,10 +166,25 @@ void daemon_poll(MusicosDaemon *d, int timeout_ms) {
                              bs.source_addr);
                     const char *pref = bt_prefs_codec();
                     if (pref && strcmp(pref, "auto") != 0 &&
-                        strcmp(pref, bs.codec) != 0 &&
-                        (!bs.available_codecs[0] ||
-                         strstr(bs.available_codecs, pref) != NULL)) {
-                        (void)bt_backend_set_codec(pref);
+                        strcmp(pref, bs.codec) != 0) {
+                        int supported = !bs.available_codecs[0];
+                        if (!supported) {
+                            size_t plen = strlen(pref);
+                            const char *p = bs.available_codecs;
+                            while (*p) {
+                                while (*p == ',' || *p == ' ' || *p == '\t') p++;
+                                if (!*p) break;
+                                const char *st = p;
+                                while (*p && *p != ',' && *p != ' ' && *p != '\t') p++;
+                                if ((size_t)(p - st) == plen &&
+                                    memcmp(st, pref, plen) == 0) {
+                                    supported = 1;
+                                    break;
+                                }
+                            }
+                        }
+                        if (supported)
+                            (void)bt_backend_set_codec(pref);
                     }
                 }
             } else {

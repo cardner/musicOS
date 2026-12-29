@@ -279,6 +279,8 @@ void build_about(SettingsUI *s) {
     y += 100;
     add_row(s, y, 100, NULL, TR(STR_SET_ABOUT_KERNEL), a.kernel_sub, a.kernel, 0, NULL, NULL);
     y += 100;
+    add_row(s, y, 100, NULL, TR(STR_SET_ABOUT_BT_CODECS), a.bt_codecs_sub, a.bt_codecs, 0, NULL, NULL);
+    y += 100;
 
     char usage[64];
     y = add_section(s, y + 12, TR(STR_SET_SEC_STORAGE));

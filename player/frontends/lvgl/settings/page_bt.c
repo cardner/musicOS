@@ -742,10 +742,22 @@ void build_bluetooth(SettingsUI *s) {
     lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_BT_SINK);
     y += rh;
 
-    const char *pref_codec =
-        !s->bt.preferred_codec[0] || !strcmp(s->bt.preferred_codec, "auto")
-            ? TR(STR_AUTO)
-            : s->bt.preferred_codec;
+    SettingsBtAddonCaps caps;
+    read_bt_addon_caps(&caps);
+    const char *raw_pref = s->bt.preferred_codec;
+    const char *pref_codec = TR(STR_AUTO);
+    if (raw_pref[0] && strcmp(raw_pref, "auto") != 0) {
+        if (!strcmp(raw_pref, "LDAC") && caps.has_ldac_enc)
+            pref_codec = "LDAC";
+        else if (!strcmp(raw_pref, "aptX-HD") && caps.has_aptx_hd)
+            pref_codec = "aptX HD";
+        else if (!strcmp(raw_pref, "aptX") && caps.has_aptx)
+            pref_codec = "aptX";
+        else if (!strcmp(raw_pref, "AAC") && caps.has_aac)
+            pref_codec = "AAC";
+        else if (!strcmp(raw_pref, "SBC"))
+            pref_codec = "SBC";
+    }
     r = add_row(s, y, rh, NULL, TR(STR_BT_A2DP_CODEC),
                 NULL, pref_codec, 1, nav_row_cb, s);
     lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_BT_CODEC);

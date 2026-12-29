@@ -54,6 +54,8 @@ jobs:
           h="$(sha256sum \
             br2-external/board/musicos/buildroot-version \
             br2-external/configs/musicos_defconfig \
+            br2-external/package/libldac/Config.in \
+            br2-external/package/libldac/libldac.mk \
             br2-external/package/musicos-bluez-alsa/Config.in \
             br2-external/package/musicos-bluez-alsa/musicos-bluez-alsa.mk \
             .github/docker/br2-base.Dockerfile \
@@ -111,11 +113,11 @@ jobs:
               export TMPDIR=/br2-tmp
               make -C "$BR_SRC" O="$OUT" BR2_EXTERNAL=/workspace/br2-external musicos_defconfig
 
-              # Compliance gate: never include Fraunhofer FDK-AAC or FFmpeg nonfree/GPL
-              # in public CI base images.
-              if grep -qE "^(BR2_PACKAGE_FDK_AAC|BR2_PACKAGE_MUSICOS_BLUEZ_ALSA_AAC|BR2_PACKAGE_FFMPEG_NONFREE|BR2_PACKAGE_FFMPEG_GPL)=y" "$OUT/.config"; then
+              # Compliance gate: never include Fraunhofer FDK-AAC, LDAC decoder,
+              # or FFmpeg nonfree/GPL in public CI base images (RFC-0003).
+              if grep -qE "^(BR2_PACKAGE_FDK_AAC|BR2_PACKAGE_MUSICOS_BLUEZ_ALSA_AAC|BR2_PACKAGE_LIBLDAC_DECODER|BR2_PACKAGE_LIBOPENAPTX|BR2_PACKAGE_LIBFREEAPTX|BR2_PACKAGE_FFMPEG_NONFREE|BR2_PACKAGE_FFMPEG_GPL)=y" "$OUT/.config"; then
                 echo "ERROR: Forbidden codec/license option enabled in public CI defconfig:" >&2
-                grep -E "^(BR2_PACKAGE_FDK_AAC|BR2_PACKAGE_MUSICOS_BLUEZ_ALSA_AAC|BR2_PACKAGE_FFMPEG_NONFREE|BR2_PACKAGE_FFMPEG_GPL)=y" "$OUT/.config" >&2
+                grep -E "^(BR2_PACKAGE_FDK_AAC|BR2_PACKAGE_MUSICOS_BLUEZ_ALSA_AAC|BR2_PACKAGE_LIBLDAC_DECODER|BR2_PACKAGE_LIBOPENAPTX|BR2_PACKAGE_LIBFREEAPTX|BR2_PACKAGE_FFMPEG_NONFREE|BR2_PACKAGE_FFMPEG_GPL)=y" "$OUT/.config" >&2
                 exit 1
               fi
 
@@ -148,14 +150,26 @@ jobs:
                 fi
               fi
 
-              # Post-build compliance gate: assert FDK-AAC is completely absent.
-              if find "$OUT/target" "$OUT/staging" -iname "*fdk-aac*" 2>/dev/null | grep -q .; then
-                echo "ERROR: fdk-aac files found in Buildroot output" >&2
+              # Post-build compliance gate: assert FDK-AAC and LDAC decoder are completely absent (RFC-0003).
+              if find "$OUT/target" "$OUT/staging" \( -iname "*fdk-aac*" -o -iname "*freeaptx*" -o -iname "*openaptx*" \) 2>/dev/null | grep -q .; then
+                echo "ERROR: forbidden codec library files (fdk-aac/aptx) found in Buildroot output" >&2
+                exit 1
+              fi
+              if [ -e "$OUT/staging/usr/lib/pkgconfig/ldacBT-dec.pc" ]; then
+                echo "ERROR: ldacBT-dec.pc found in public Buildroot staging" >&2
+                exit 1
+              fi
+              if find "$OUT/target/usr/lib" "$OUT/staging/usr/lib" -maxdepth 1 -name "libldacBT.so*" 2>/dev/null | grep -q .; then
+                echo "ERROR: non-AOSP libldacBT.so* found in public Buildroot output (expected libldacBT_enc.so* only)" >&2
                 exit 1
               fi
               READELF="$OUT/host/bin/arm-buildroot-linux-gnueabihf-readelf"
-              if "$READELF" -d "$OUT/target/usr/bin/bluealsa" | grep -qi "fdk-aac"; then
-                echo "ERROR: bluealsa links libfdk-aac" >&2
+              if "$READELF" -d "$OUT/target/usr/bin/bluealsa" | grep -qiE "fdk-aac|freeaptx|openaptx"; then
+                echo "ERROR: bluealsa links forbidden codec library" >&2
+                exit 1
+              fi
+              if "$READELF" -s "$OUT/target/usr/bin/bluealsa" | grep -q "ldacBT_decode"; then
+                echo "ERROR: bluealsa references ldacBT_decode in public build" >&2
                 exit 1
               fi
               if "$READELF" -d "$OUT/target/usr/lib/libavcodec.so"* | grep -qi "fdk-aac"; then

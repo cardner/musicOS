@@ -189,6 +189,8 @@ typedef struct {
     char serial_source[32];
     char kernel[64];
     char kernel_sub[80];
+    char bt_codecs[32];
+    char bt_codecs_sub[96];
     char region[48];
 } SettingsAbout;
 
@@ -592,6 +594,15 @@ void build_rebuild(SettingsUI *s);
 void build_stats(SettingsUI *s);
 
 /* ---- status (settings_status.c) ------------------------------------ */
+typedef struct {
+    int has_aac;
+    int has_aptx;
+    int has_aptx_hd;
+    int has_ldac_enc;
+    int has_ldac_dec;
+} SettingsBtAddonCaps;
+
+void read_bt_addon_caps(SettingsBtAddonCaps *caps);
 void load_status(SettingsUI *s);
 /* True for the pages whose widgets read SettingsUI.bt. */
 int page_shows_bt(SettingsPage page);

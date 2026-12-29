@@ -231,7 +231,8 @@ static int m_bt_set_codec(RpcServer *srv, RpcClient *c, const JsonVal *params,
         return -1;
     }
     if (has_codec && bt_prefs_set_codec(codec) != 0) {
-        fail(code, msg, "BAD_PARAMS", "codec must be auto/LDAC/AAC/SBC");
+        fail(code, msg, "BAD_PARAMS",
+             "codec must be auto/LDAC/aptX-HD/aptX/AAC/SBC");
         return -1;
     }
     if (has_ldac && bt_prefs_set_ldac_quality(ldac_q) != 0) {

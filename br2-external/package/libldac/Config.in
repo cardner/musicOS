@@ -1,12 +1,25 @@
 config BR2_PACKAGE_LIBLDAC
-	bool "libldac (LDAC encoder + decoder)"
+	bool "libldac (AOSP LDAC encoder + ABR)"
 	depends on !BR2_STATIC_LIBS
 	help
-	  Sony LDAC Bluetooth audio codec library (Apache-2.0), built from
-	  the open-vela tree that carries Sony's decoder update.  Used by
-	  BlueALSA for A2DP LDAC source (encoder) and sink (decoder).
+	  Sony LDAC Bluetooth audio encoder library (Apache-2.0), built from
+	  upstream AOSP (platform/external/libldac).  Used by BlueALSA for
+	  A2DP LDAC source (encoder + ABR).
 
-	  The AOSP HEAD tree is encoder-only; see the package .mk for the
-	  pinned commit and provenance.
+	  https://android.googlesource.com/platform/external/libldac
 
-	  https://github.com/open-vela/external_libldac
+if BR2_PACKAGE_LIBLDAC
+
+config BR2_PACKAGE_LIBLDAC_DECODER
+	bool "Include LDAC A2DP sink decoder via open-vela/external_libldac (local/private builds only)"
+	default n
+	help
+	  Switch libldac source to open-vela/external_libldac and install
+	  ldacBT-dec.pc so BlueALSA compiles with HAVE_LDAC_DECODE (A2DP
+	  LDAC sink).
+
+	  Keep this disabled in public CI artifacts and public releases;
+	  for personal use, prefer building a local runtime addon with
+	  scripts/build-codec-addon.sh.
+
+endif

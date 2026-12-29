@@ -1,7 +1,7 @@
 # RFC-0003: Clean Public Base Rootfs & Local Optional Codec Addons
 
-- **Status**: Draft
-- **Date**: 2026-12-28
+- **Status**: Implemented
+- **Date**: 2026-12-28 (implemented 2026-12-30)
 - **Scope**: `br2-external/package/libldac/`, `br2-external/package/musicos-bluez-alsa/`, `br2-external/board/musicos/rootfs-overlay/etc/init.d/S41bluealsa`, `scripts/`, `.github/workflows/`
 
 ## 1. Context
@@ -61,8 +61,9 @@ Update [br2-external/package/libldac/libldac.mk](../../br2-external/package/libl
 ├── bin/
 │   └── bluealsa              # compiled against matching Buildroot staging
 └── lib/
-    ├── libfdk-aac.so.2*      # optional (if built with AAC)
-    ├── libldacBT.so.2*       # optional (if built with LDAC dec+enc)
+    ├── libfdk-aac.so.2*      # optional (if built with --aac)
+    ├── libfreeaptx.so.0*     # optional (if built with --aptx)
+    ├── libldacBT.so.2*       # optional (if built with --ldac-dec)
     └── libldacBT_abr.so.2*   # optional
 ```
 
@@ -102,15 +103,16 @@ If a future release ever splits optional FFmpeg decoders out of the base rootfs,
 Provide a self-contained recipe script for local user builds:
 ```sh
 # Example usage (runs inside GHCR base container, ~30 s, no full rootfs build):
-./scripts/build-codec-addon.sh --aac --ldac-dec --out ./musicos-addon-bluealsa-armv7.tar.gz
+./scripts/build-codec-addon.sh --aac --ldac-dec --aptx --out ./musicos-addon-bluealsa-armv7.tar.gz
 ```
 
 Steps performed inside `ghcr.io/musicos-for-walkman/musicos-br2-base:<tag>` (or a local `out/musicos` Buildroot tree when `--local-out` is passed):
 1. Uses the prebuilt `arm-buildroot-linux-gnueabihf` toolchain and staging sysroot (`/opt/musicos-br2/staging` containing `alsa-lib`, `bluez5_utils`, `glib2`, `sbc`).
 2. Downloads and verifies upstream tarballs/commits directly from upstream sources (with pinned SHA-256 / commit hash):
-   - `--aac`: Fraunhofer `fdk-aac` 2.0.3
-   - `--ldac-dec`: `open-vela/external_libldac` (combined encoder + decoder + ABR)
-3. Compiles `bluez-alsa` 4.3.1 against the temporary addon prefix with `--enable-aac` / `--enable-ldac`.
+   - `--aac`: Fraunhofer `fdk-aac` 2.0.3 (A2DP AAC source & sink)
+   - `--ldac-dec`: `open-vela/external_libldac` (combined LDAC encoder + decoder + ABR)
+   - `--aptx`: `libfreeaptx` 0.2.2 (LGPL-2.1+, A2DP aptX & aptX HD source & sink)
+3. Compiles `bluez-alsa` 4.3.1 against the temporary addon prefix with the requested `--enable-aac` / `--enable-ldac` / `--enable-aptx --enable-aptx-hd --with-libfreeaptx` flags.
 4. Packages `manifest.env`, `bin/bluealsa`, and `lib/*.so*` into `musicos-addon-bluealsa-armv7.tar.gz` + `.sha256`.
 5. Prints an explicit personal-use compliance reminder (do not redistribute binaries linking FDK-AAC with GPL `libbluetooth`).
 
@@ -120,9 +122,9 @@ Steps performed inside `ghcr.io/musicos-for-walkman/musicos-br2-base:<tag>` (or 
 - **ABI drift after Buildroot upgrade**: Enforced by comparing `BUILDROOT_VERSION` in `manifest.env` against `/etc/musicos-release`; stale addons are skipped cleanly with automatic fallback to `/usr/bin/bluealsa`.
 - **Crash loop protection**: If the addon fails to start, `S41bluealsa` immediately falls back to built-in `/usr/bin/bluealsa` rather than leaving Bluetooth dead.
 
-## 8. Open Questions for Review
+## 8. Resolved Decisions
 
-1. **Base `libldac` source**: Confirm switching public `libldac.mk` to official AOSP `platform/external/libldac` (encoder-only) while moving `open-vela/external_libldac` (decoder) to the local addon / opt-in Kconfig flag.
-2. **Drop-in USB install**: Include the `/contents/musicOS/addons/bluealsa.tar.gz` boot-time auto-installer in Phase 1, or start with SSH-only install + `S41bluealsa` loader first?
-3. **Web UI visibility**: Should `Settings -> Bluetooth` (or Web UI) show a small status indicator when a codec addon is active (e.g., reading `bluealsa-cli status` profiles, which `bt.get` already inspects dynamically)?
-4. **Local monolithic build flag**: Keep `MUSICOS_ENABLE_FDK_AAC=1` in [scripts/buildroot.sh](../../scripts/buildroot.sh) (plus an optional `MUSICOS_ENABLE_LDAC_DEC=1`) for developers who prefer baking everything into their private rootfs image, alongside the addon pack workflow?
+1. **Base `libldac` source**: Public `br2-external/package/libldac/libldac.mk` now defaults to upstream AOSP `platform/external/libldac` (pinned commit `eeee1a3f5f8df1282e3a6d297085885fd886737b`, installing `libldacBT_enc.so.2` + `libldacBT_abr.so.2` only, no `ldacBT-dec.pc`). `open-vela/external_libldac` is gated behind `BR2_PACKAGE_LIBLDAC_DECODER` (default `n`, local/private builds only) and the local addon builder.
+2. **Drop-in USB install**: Included in `S41bluealsa` alongside SSH installation, with strict 8 MiB size cap, archive entry type/path traversal checks, symlink escape rejection, non-executing `manifest.env` key-value parsing, atomic swap, `.installed`/`.rejected`+`.log` status handling, and `bluealsa.remove` uninstall trigger.
+3. **Device status visibility**: `S41bluealsa` writes `/run/musicos/bluealsa-addon.status` (`state=builtin|active|fallback`, `codecs=...`, optional `reason=...`), and the on-device `Settings -> About` page displays a **Bluetooth Codecs** row showing whether the built-in stack, a local addon (with its enabled codecs), or a fallback is active.
+4. **Local monolithic build flags**: Kept `MUSICOS_ENABLE_FDK_AAC=1` in [scripts/buildroot.sh](../../scripts/buildroot.sh) and added matching `MUSICOS_ENABLE_LDAC_DEC=1` for private monolithic builds, alongside `scripts/build-codec-addon.sh` for fast standalone addon bundles.
