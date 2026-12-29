@@ -114,7 +114,7 @@ interface TransferContextValue {
 const TransferContext = createContext<TransferContextValue | null>(null);
 
 export function TransferProvider({ children }: { children: ReactNode }) {
-  const { authenticated, demoMode } = useAuth();
+  const { authenticated } = useAuth();
   const { t, localizeToken } = useI18n();
 
   // --- Batch sync state ---
@@ -147,14 +147,6 @@ export function TransferProvider({ children }: { children: ReactNode }) {
   const uploadSeqRef = useRef(0);
 
   const refreshSyncStatus = useCallback(async () => {
-    if (demoMode) {
-      setSyncStatus({
-        active_session: null,
-        active_uploads: 0,
-        quiescing: false,
-      });
-      return;
-    }
     if (!authenticated) return;
     try {
       const s = await api.getSyncStatus();
@@ -166,11 +158,11 @@ export function TransferProvider({ children }: { children: ReactNode }) {
           : t("transfer.statusFailed")
       );
     }
-  }, [authenticated, demoMode, localizeToken, t]);
+  }, [authenticated, localizeToken, t]);
 
   // Reset and abort all in-flight browser transfers when session logs out.
   useEffect(() => {
-    if (authenticated || demoMode) return;
+    if (authenticated) return;
     syncAbortRef.current?.abort();
     syncAbortRef.current = null;
     syncRunningRef.current = false;
@@ -191,23 +183,23 @@ export function TransferProvider({ children }: { children: ReactNode }) {
     uploadControllersRef.current.clear();
     canceledUploadIdsRef.current.clear();
     setUploads([]);
-  }, [authenticated, demoMode]);
+  }, [authenticated]);
 
-  // Initial sync status fetch on login / demo switch.
+  // Initial sync status fetch on login.
   useEffect(() => {
-    if (authenticated || demoMode) {
+    if (authenticated) {
       void refreshSyncStatus();
     }
-  }, [authenticated, demoMode, refreshSyncStatus]);
+  }, [authenticated, refreshSyncStatus]);
 
   // Poll sync status while a batch sync or remote sync session is active.
   useEffect(() => {
-    if (demoMode || !authenticated || (!syncStatus?.active_session && !syncRunning)) {
+    if (!authenticated || (!syncStatus?.active_session && !syncRunning)) {
       return;
     }
     const timer = window.setInterval(() => void refreshSyncStatus(), 2500);
     return () => window.clearInterval(timer);
-  }, [demoMode, authenticated, syncStatus?.active_session, syncRunning, refreshSyncStatus]);
+  }, [authenticated, syncStatus?.active_session, syncRunning, refreshSyncStatus]);
 
   const selectSyncFolder = useCallback(
     async (files: FileList | null) => {
@@ -240,27 +232,6 @@ export function TransferProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      if (demoMode) {
-        setSyncPlan({
-          root: targetRoot,
-          missing: manifest.slice(0, 5).map((m) => ({
-            path: `/${targetRoot}/${m.path}`,
-            size: m.size,
-            reason: "missing",
-          })),
-          changed: [],
-          unchanged_count: Math.max(0, manifest.length - 5),
-          extra: [],
-          space: {
-            required_bytes: manifest.slice(0, 5).reduce((a, b) => a + b.size, 0),
-            available_bytes: 89.8 * 1024 ** 3,
-            reserve_bytes: 8 * 1024 ** 2,
-            fits: true,
-          },
-        });
-        return;
-      }
-
       setSyncPlanning(true);
       try {
         const res = await api.planSync({
@@ -281,11 +252,11 @@ export function TransferProvider({ children }: { children: ReactNode }) {
         setSyncPlanning(false);
       }
     },
-    [demoMode, localizeToken, syncRoot, t]
+    [localizeToken, syncRoot, t]
   );
 
   const runBatchSync = useCallback(async () => {
-    if (!syncPlan || demoMode || syncRunningRef.current) return;
+    if (!syncPlan || syncRunningRef.current) return;
     const planSnapshot = syncPlan;
     const queue = [...planSnapshot.missing, ...planSnapshot.changed];
     if (queue.length === 0) return;
@@ -397,14 +368,14 @@ export function TransferProvider({ children }: { children: ReactNode }) {
       setSyncRunning(false);
       void refreshSyncStatus();
     }
-  }, [demoMode, localizeToken, refreshSyncStatus, syncPlan, t]);
+  }, [localizeToken, refreshSyncStatus, syncPlan, t]);
 
   const abortBatchSync = useCallback(() => {
     syncAbortRef.current?.abort();
   }, []);
 
   const commitExistingSync = useCallback(async () => {
-    if (!syncStatus?.active_session || demoMode || syncRunningRef.current) return;
+    if (!syncStatus?.active_session || syncRunningRef.current) return;
     setSyncError(null);
     try {
       await api.commitSync(syncStatus.active_session.sync_id);
@@ -417,10 +388,10 @@ export function TransferProvider({ children }: { children: ReactNode }) {
           : t("transfer.commitFailed")
       );
     }
-  }, [demoMode, localizeToken, refreshSyncStatus, syncStatus?.active_session, t]);
+  }, [localizeToken, refreshSyncStatus, syncStatus?.active_session, t]);
 
   const cancelExistingSync = useCallback(async () => {
-    if (!syncStatus?.active_session || demoMode || syncRunningRef.current) return;
+    if (!syncStatus?.active_session || syncRunningRef.current) return;
     setSyncError(null);
     try {
       await api.cancelSync(syncStatus.active_session.sync_id);
@@ -433,7 +404,7 @@ export function TransferProvider({ children }: { children: ReactNode }) {
           : t("transfer.cancelFailed")
       );
     }
-  }, [demoMode, localizeToken, refreshSyncStatus, syncStatus?.active_session, t]);
+  }, [localizeToken, refreshSyncStatus, syncStatus?.active_session, t]);
 
   // --- Sequential upload queue worker for FilesPage ---
   const drainUploadQueue = useCallback(async () => {
@@ -518,9 +489,6 @@ export function TransferProvider({ children }: { children: ReactNode }) {
     ): string | null => {
       const files = Array.from(fileList);
       if (files.length === 0) return null;
-      if (demoMode) {
-        return t("transfer.offlineUploadHint");
-      }
 
       const cleanDir = targetDir.replace(/\/+$/, "");
       const queuedItems: QueuedUploadItem[] = [];
@@ -553,7 +521,7 @@ export function TransferProvider({ children }: { children: ReactNode }) {
       void drainUploadQueue();
       return null;
     },
-    [demoMode, drainUploadQueue, t]
+    [drainUploadQueue]
   );
 
   const cancelFileUpload = useCallback(

@@ -17,7 +17,7 @@ import {
   Wifi,
   X,
 } from "lucide-react";
-import type { OverviewSnapshot } from "../data/mockDevice";
+import type { OverviewSnapshot } from "../types/overview";
 import { useI18n, type TranslationKey } from "../i18n";
 
 export type ThemeMode = "dark" | "light";

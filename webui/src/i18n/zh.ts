@@ -69,15 +69,9 @@ export const zh = {
   "volume.sdPlaylists": "SD 卡 (/sd/Playlists)",
   "volume.internalPlaylists": "内置 (/internal/Playlists)",
 
-  // Demo scenarios
-  "demo.labelReady": "LAN",
-  "demo.labelSyncing": "同步中",
-  "demo.labelUms": "UMS",
-  "demo.labelTunnel": "Tunnel",
-  "demo.lastSyncSample": "今天 00:42 · +14 首 · 386 MB",
-  "demo.lastSyncRunning": "进行中",
-  "demo.lastSyncUms": "UMS 导出中",
-  "demo.scanAfterSync": "同步后更新",
+  // Offline state
+  "app.offlineTitle": "无法连接到 Walkman",
+  "app.offlineDesc": "请确认 musicOS Web 服务已启动，且设备与当前浏览器在同一网络中。",
 
   // Home page
   "home.ariaDevice": "设备",
@@ -86,7 +80,6 @@ export const zh = {
   "home.ariaSync": "同步",
   "home.ariaAccess": "接入",
   "home.ariaClients": "活跃凭据",
-  "home.ariaPreview": "离线预览",
   "home.statusUms": "UMS",
   "home.statusSyncing": "同步中",
   "home.statusReady": "就绪",
@@ -127,7 +120,6 @@ export const zh = {
   "home.activeClientsTitle": "活跃凭据",
   "home.manage": "管理",
   "home.noRecords": "暂无记录",
-  "home.previewBar": "离线预览",
   "home.retryConnect": "重试连接",
 
   // Files page
@@ -171,7 +163,6 @@ export const zh = {
   "transfer.cancelFailed": "取消失败",
   "transfer.canceled": "已取消",
   "transfer.uploadFailed": "上传失败",
-  "transfer.offlineUploadHint": "当前为离线演示模式，连接设备后可上传",
 
   // Library page
   "library.tabTracks": "曲目",
@@ -276,20 +267,16 @@ export const zh = {
   "eq.readFailed": "读取 EQ 失败",
   "eq.appliedHw": "已写入硬件 EQ",
   "eq.hwWriteFailed": "硬件写入失败",
-  "eq.appliedSynced": "已写入并同步到「{name}」",
-  "eq.curveValid": "曲线校验通过（Q37 稳定）",
   "eq.writeFailed": "写入失败",
   "eq.loadedProfile": "已载入「{name}」",
   "eq.loadProfileFailed": "载入配置失败",
   "eq.savedProfile": "已保存到「{name}」",
   "eq.saveProfileFailed": "保存配置失败",
   "eq.nameTooLong": "配置名最多 24 个字符",
-  "eq.nameDuplicate": "已存在同名配置",
   "eq.savedAsProfile": "已另存为「{name}」",
   "eq.renamedProfile": "已重命名为「{name}」",
   "eq.renameFailed": "重命名失败",
   "eq.deletedProfile": "已删除配置",
-  "eq.restoredFlat": "已恢复平坦",
   "eq.restoreFailed": "恢复失败",
   "eq.noFilterLines": "未识别到 Filter 行",
   "eq.importedTruncated": "已导入前 5 段（原共 {count} 段）",

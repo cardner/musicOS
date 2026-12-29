@@ -1,24 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { api, ApiError, type TrashEntry } from "../api/client";
-import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../i18n";
 import { formatBytes, formatEpoch } from "../utils/format";
 
-const DEMO_TRASH: TrashEntry[] = [
-  {
-    id: "tr_demo_1",
-    root: "sd",
-    original_path: "/sd/Ryuichi Sakamoto/1996/02 - Rain.flac",
-    name: "02 - Rain.flac",
-    kind: "file",
-    size: 31_200_000,
-    deleted_at: 1766589000,
-  },
-];
-
 export function TrashPage() {
-  const { demoMode } = useAuth();
   const { lang, t, localizeToken } = useI18n();
   const [items, setItems] = useState<TrashEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -27,10 +13,6 @@ export function TrashPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadTrash = useCallback(async () => {
-    if (demoMode) {
-      setItems(DEMO_TRASH);
-      return;
-    }
     setLoading(true);
     setError(null);
     try {
@@ -45,14 +27,13 @@ export function TrashPage() {
     } finally {
       setLoading(false);
     }
-  }, [demoMode, localizeToken, t]);
+  }, [localizeToken, t]);
 
   useEffect(() => {
     void loadTrash();
   }, [loadTrash]);
 
   const handleRestore = async (id: string, overwrite = false) => {
-    if (demoMode) return;
     setError(null);
     setConflictId(null);
     try {
@@ -73,7 +54,6 @@ export function TrashPage() {
   };
 
   const handleEmpty = async () => {
-    if (demoMode) return;
     if (!confirmEmpty) {
       setConfirmEmpty(true);
       return;
@@ -110,7 +90,7 @@ export function TrashPage() {
           <button
             type="button"
             className="btn btn-sm btn-danger"
-            disabled={items.length === 0 || demoMode}
+            disabled={items.length === 0}
             onClick={() => void handleEmpty()}
             onBlur={() => setConfirmEmpty(false)}
           >
@@ -168,7 +148,6 @@ export function TrashPage() {
                           type="button"
                           className="btn btn-sm"
                           onClick={() => void handleRestore(item.id, false)}
-                          disabled={demoMode}
                         >
                           <RotateCcw size={13} />
                           {t("trash.restore")}

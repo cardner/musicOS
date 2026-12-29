@@ -5,13 +5,16 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use subtle::ConstantTimeEq;
 
 use crate::media::{
-    MediaError, MediaService, RootKind, SPACE_RESERVE_BYTES, normalize_and_validate_segment,
-    random_hex_id, sha256_file, unix_now,
+    MediaError, MediaService, RootKind, SPACE_RESERVE_BYTES, hex_encode,
+    normalize_and_validate_segment, random_hex_id, sha256_file, unix_now,
 };
 
 pub const SYNC_IDLE_TIMEOUT: Duration = Duration::from_secs(300);
+pub const UPLOAD_TOKEN_MAX_TTL: Duration = Duration::from_secs(1800);
 pub const SINGLE_FILE_SCAN_DEBOUNCE: Duration = Duration::from_secs(3);
 pub const UPLOAD_LEASE_TTL_S: u32 = 180;
 pub const SYNC_LEASE_TTL_S: u32 = 300;
@@ -225,6 +228,14 @@ pub struct ActiveSyncSession {
     pub mutated_files: usize,
     pub started_at: u64,
     pub last_activity: Instant,
+    pub upload_token_hash: Option<String>,
+    pub upload_token_expires_at: Option<Instant>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UploadTokenError {
+    Invalid,
+    Expired,
 }
 
 impl ActiveSyncSession {
@@ -296,6 +307,8 @@ impl SyncCoordinator {
             mutated_files: 0,
             started_at: unix_now(),
             last_activity: Instant::now(),
+            upload_token_hash: None,
+            upload_token_expires_at: None,
         };
         let info = sess.info();
         self.active = Some(sess);
@@ -303,6 +316,80 @@ impl SyncCoordinator {
         self.pending_debounced_scan_at = None;
         self.lease_held = true;
         Ok(info)
+    }
+
+    /// Start a sync session and mint a short-lived upload-only token (`wmu_<sync_id>_<secret>`)
+    /// bound to this session's `sync_id` and storage `root`.
+    pub fn begin_with_upload_token(
+        &mut self,
+        owner_session_id: &str,
+        root: RootKind,
+        label: Option<&str>,
+    ) -> Result<(SyncSessionInfo, String, u64), SyncError> {
+        let info = self.begin(owner_session_id, root, label)?;
+        let secret_res = (|| -> Result<String, MediaError> {
+            let p1 = random_hex_id()?;
+            let p2 = random_hex_id()?;
+            Ok(format!("{p1}{p2}"))
+        })();
+        let secret = match secret_res {
+            Ok(s) => s,
+            Err(e) => {
+                self.active = None;
+                return Err(SyncError::Media(e));
+            }
+        };
+        let hash = hex_encode(&Sha256::digest(secret.as_bytes()));
+        if let Some(ref mut sess) = self.active {
+            sess.upload_token_hash = Some(hash);
+            sess.upload_token_expires_at = Some(Instant::now() + UPLOAD_TOKEN_MAX_TTL);
+        }
+        let token = format!("wmu_{}_{secret}", info.sync_id);
+        Ok((info, token, UPLOAD_TOKEN_MAX_TTL.as_secs()))
+    }
+
+    /// Verify a short-lived `wmu_<sync_id>_<secret>` upload token against the active sync session.
+    /// Returns `(owner_session_id, sync_id, root)` and refreshes `last_activity`.
+    pub fn verify_upload_token(
+        &mut self,
+        token: &str,
+    ) -> Result<(String, String, RootKind), UploadTokenError> {
+        let rest = token
+            .strip_prefix("wmu_")
+            .ok_or(UploadTokenError::Invalid)?;
+        let Some((sync_id, secret)) = rest.split_once('_') else {
+            return Err(UploadTokenError::Invalid);
+        };
+        let Some(ref mut sess) = self.active else {
+            return Err(UploadTokenError::Expired);
+        };
+        if sess.sync_id != sync_id {
+            return Err(UploadTokenError::Invalid);
+        }
+        let Some(ref expected_hash) = sess.upload_token_hash else {
+            return Err(UploadTokenError::Invalid);
+        };
+        let now = Instant::now();
+        if now.duration_since(sess.last_activity) > SYNC_IDLE_TIMEOUT {
+            self.active = None;
+            return Err(UploadTokenError::Expired);
+        }
+        if sess
+            .upload_token_expires_at
+            .is_some_and(|exp| now >= exp)
+        {
+            sess.upload_token_hash = None;
+            sess.upload_token_expires_at = None;
+            return Err(UploadTokenError::Expired);
+        }
+        let got_hash = hex_encode(&Sha256::digest(secret.as_bytes()));
+        if got_hash.len() != expected_hash.len()
+            || !bool::from(got_hash.as_bytes().ct_eq(expected_hash.as_bytes()))
+        {
+            return Err(UploadTokenError::Invalid);
+        }
+        sess.last_activity = now;
+        Ok((sess.owner_session_id.clone(), sess.sync_id.clone(), sess.root))
     }
 
     pub fn active_info(&self) -> Option<SyncSessionInfo> {
@@ -389,13 +476,19 @@ impl SyncCoordinator {
         let now = Instant::now();
         let mut trigger_scan = false;
 
-        if let Some(ref sess) = self.active
-            && now.duration_since(sess.last_activity) > SYNC_IDLE_TIMEOUT
-        {
-            if sess.mutated_files > 0 {
-                trigger_scan = true;
+        if let Some(ref mut sess) = self.active {
+            if now.duration_since(sess.last_activity) > SYNC_IDLE_TIMEOUT {
+                if sess.mutated_files > 0 {
+                    trigger_scan = true;
+                }
+                self.active = None;
+            } else if sess
+                .upload_token_expires_at
+                .is_some_and(|exp| now >= exp)
+            {
+                sess.upload_token_hash = None;
+                sess.upload_token_expires_at = None;
             }
-            self.active = None;
         }
 
         if self.active.is_none()

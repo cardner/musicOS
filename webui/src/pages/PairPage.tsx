@@ -19,7 +19,7 @@ function sanitizeNextPath(raw: string | null): string {
 }
 
 export function PairPage({ theme, onToggleTheme }: PairPageProps) {
-  const { status, authenticated, demoMode, refreshAuth } = useAuth();
+  const { status, authenticated, refreshAuth } = useAuth();
   const { lang, toggleLang, t, localizeToken } = useI18n();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -32,7 +32,7 @@ export function PairPage({ theme, onToggleTheme }: PairPageProps) {
 
   const nextPath = sanitizeNextPath(params.get("next"));
 
-  if (authenticated && !demoMode) {
+  if (authenticated) {
     return <Navigate to={nextPath} replace />;
   }
 

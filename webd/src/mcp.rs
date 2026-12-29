@@ -18,11 +18,13 @@ use serde_json::{Value, json};
 use crate::api_p2;
 use crate::auth::{AuthContext, Scope};
 use crate::http::{AppState, authenticate_scoped};
-use crate::media::RootKind;
+use crate::media::{MAX_SINGLE_PUT_BYTES, RootKind, SPACE_RESERVE_BYTES};
 use crate::playlists;
-use crate::sync::{SyncPlanRequest, compute_sync_plan};
+use crate::sync::{SYNC_LEASE_TTL_S, SyncError, SyncPlanRequest, compute_sync_plan};
+use crate::uploads::{MAX_CONCURRENT_UPLOADS, RECOMMENDED_CHUNK_BYTES};
 
 const SUPPORTED_VERSIONS: &[&str] = &["2025-03-26", "2024-11-05"];
+const SERVER_INSTRUCTIONS: &str = "This Walkman runs musicOS (musicos-webd). Audio files are NOT uploaded as base64 over MCP. To upload songs or albums to /sd or /internal, call `begin_upload_session` (requires write scope) to get the device HTTP `base_url`, a short-lived upload-only Bearer token (`wmu_...`), and exact REST/curl instructions (single PUT <= 32 MiB or chunked /api/v1/uploads for larger files), transfer files via HTTP, then call `commit_upload_session` to revoke the temporary token and trigger a library scan.";
 
 #[derive(Deserialize)]
 struct JsonRpcReq {
@@ -159,6 +161,7 @@ pub async fn post_mcp(
                         "name": "musicos-webd",
                         "version": env!("CARGO_PKG_VERSION"),
                     },
+                    "instructions": SERVER_INSTRUCTIONS,
                 }),
             )
         }
@@ -173,7 +176,7 @@ pub async fn post_mcp(
                 .get("arguments")
                 .cloned()
                 .unwrap_or_else(|| json!({}));
-            handle_tool_call(&state, &ctx, id, name, args).await
+            handle_tool_call(&state, &ctx, &headers, id, name, args).await
         }
         other => rpc_err(id, -32601, &format!("unknown method '{other}'"), None),
     }
@@ -196,9 +199,32 @@ fn require_tool_scope(ctx: &AuthContext, need: Scope) -> Result<(), (i32, &'stat
     ))
 }
 
+fn resolve_base_url(state: &AppState, headers: &HeaderMap) -> String {
+    if let Some(host) = headers.get(header::HOST).and_then(|v| v.to_str().ok()) {
+        let h = host.trim();
+        if !h.is_empty() {
+            return format!("http://{h}");
+        }
+    }
+    if let Some(ref ip) = state.lan_ip {
+        return format!("http://{ip}:8080");
+    }
+    format!("http://{}.local:8080", state.hostname)
+}
+
+fn sync_tool_err(err: SyncError) -> Value {
+    match err {
+        SyncError::Busy(m) => tool_err("conflict", &m),
+        SyncError::NotFound => tool_err("not_found", "upload session not found"),
+        SyncError::Forbidden => tool_err("denied", "upload session belongs to another credential"),
+        SyncError::Media(e) => tool_err("media_error", &format!("{e:?}")),
+    }
+}
+
 async fn handle_tool_call(
     state: &AppState,
     ctx: &AuthContext,
+    headers: &HeaderMap,
     id: Value,
     name: &str,
     args: Value,
@@ -350,6 +376,157 @@ async fn handle_tool_call(
                 Ok(plan) => rpc_ok(id, tool_ok(serde_json::to_value(plan).unwrap_or(Value::Null))),
                 Err(e) => rpc_ok(id, tool_err("media_error", &format!("{e:?}"))),
             }
+        }
+        "begin_upload_session" => {
+            if let Err((c, k, m)) = require_tool_scope(ctx, Scope::Write) {
+                return rpc_err(id, c, m, Some(json!({ "code": k })));
+            }
+            if quiescing {
+                return rpc_ok(id, tool_err("storage_busy", "storage is quiescing"));
+            }
+            let root = match args.get("root").and_then(Value::as_str) {
+                Some(s) => match RootKind::parse(s) {
+                    Some(k) => k,
+                    None => {
+                        return rpc_err(id, -32602, "root must be 'sd' or 'internal'", None);
+                    }
+                },
+                None => RootKind::Sd,
+            };
+            let label = args
+                .get("label")
+                .and_then(Value::as_str)
+                .or(Some("mcp-upload"));
+            if let Err(e) = state.media.ensure_writable_and_space(root, 0) {
+                return rpc_ok(id, tool_err("media_error", &format!("{e:?}")));
+            }
+            let res = state.sync.lock().unwrap().begin_with_upload_token(
+                &ctx.session_id,
+                root,
+                label,
+            );
+            match res {
+                Ok((info, upload_token, max_ttl_s)) => {
+                    api_p2::renew_lease(state, SYNC_LEASE_TTL_S);
+                    let base_url = resolve_base_url(state, headers);
+                    let root_status = state.media.root_status(root);
+                    let root_name = root.name();
+                    let sync_id = info.sync_id.clone();
+                    rpc_ok(
+                        id,
+                        tool_ok(json!({
+                            "sync_id": sync_id,
+                            "root": root_name,
+                            "virtual_root": root.prefix(),
+                            "base_url": base_url,
+                            "upload_token": upload_token,
+                            "auth_header": format!("Authorization: Bearer {upload_token}"),
+                            "idle_timeout_s": info.idle_timeout_s,
+                            "max_ttl_s": max_ttl_s,
+                            "limits": {
+                                "single_put_max_bytes": MAX_SINGLE_PUT_BYTES,
+                                "recommended_chunk_bytes": RECOMMENDED_CHUNK_BYTES,
+                                "max_concurrent_uploads": MAX_CONCURRENT_UPLOADS,
+                                "available_bytes": root_status.available_bytes,
+                                "space_reserve_bytes": SPACE_RESERVE_BYTES,
+                            },
+                            "endpoints": {
+                                "small_file_put": {
+                                    "method": "PUT",
+                                    "url_template": format!("{base_url}/api/v1/files/{root_name}/<relative_path>?sync_id={sync_id}"),
+                                    "max_bytes": MAX_SINGLE_PUT_BYTES,
+                                    "optional_query": "overwrite=1",
+                                    "optional_headers": ["X-Content-SHA256: <64-hex>"],
+                                    "notes": "Parent directories are created automatically. URL-encode path segments containing spaces or special characters. Files > 32 MiB must use chunked_upload.",
+                                },
+                                "chunked_upload": {
+                                    "create": format!("POST {base_url}/api/v1/uploads"),
+                                    "status": format!("GET {base_url}/api/v1/uploads/{{upload_id}}"),
+                                    "append": format!("PATCH {base_url}/api/v1/uploads/{{upload_id}}"),
+                                    "complete": format!("POST {base_url}/api/v1/uploads/{{upload_id}}/complete"),
+                                    "cancel": format!("DELETE {base_url}/api/v1/uploads/{{upload_id}}"),
+                                    "create_body_example": {
+                                        "path": format!("/{root_name}/Artist/Album/track.flac"),
+                                        "size": 50000000,
+                                        "sha256": "<optional-64-hex>",
+                                        "overwrite": false,
+                                        "sync_id": sync_id,
+                                    },
+                                    "append_headers": ["Authorization: Bearer <upload_token>", "Upload-Offset: <byte_offset>"],
+                                },
+                                "mkdir": format!("POST {base_url}/api/v1/files/mkdir"),
+                            },
+                            "examples": {
+                                "curl_small_file": format!(
+                                    "curl -fsS -X PUT -H 'Authorization: Bearer {upload_token}' --data-binary @/local/path/track.flac '{base_url}/api/v1/files/{root_name}/Artist/Album/track.flac?sync_id={sync_id}'"
+                                ),
+                            },
+                            "next_step": "Transfer files over HTTP using upload_token (serial or at most 2 concurrent uploads), then call commit_upload_session with sync_id to revoke the token and trigger a library scan.",
+                        })),
+                    )
+                }
+                Err(e) => rpc_ok(id, sync_tool_err(e)),
+            }
+        }
+        "commit_upload_session" => {
+            if let Err((c, k, m)) = require_tool_scope(ctx, Scope::Write) {
+                return rpc_err(id, c, m, Some(json!({ "code": k })));
+            }
+            if quiescing {
+                return rpc_ok(id, tool_err("storage_busy", "storage is quiescing"));
+            }
+            let Some(sync_id) = args.get("sync_id").and_then(Value::as_str) else {
+                return rpc_err(id, -32602, "missing sync_id", None);
+            };
+            let info = match state.sync.lock().unwrap().commit(sync_id, &ctx.session_id) {
+                Ok(i) => i,
+                Err(e) => return rpc_ok(id, sync_tool_err(e)),
+            };
+            let scan_res = state.rpc_handle().trigger_library_scan().await.ok();
+            let active_uploads = state.uploads.lock().unwrap().active_count();
+            if active_uploads == 0 {
+                api_p2::renew_lease(state, 0);
+            }
+            rpc_ok(
+                id,
+                tool_ok(json!({
+                    "sync_id": info.sync_id,
+                    "mutated_files": info.mutated_files,
+                    "scan_triggered": scan_res.is_some(),
+                    "job_id": "library-scan",
+                    "scan": scan_res,
+                })),
+            )
+        }
+        "cancel_upload_session" => {
+            if let Err((c, k, m)) = require_tool_scope(ctx, Scope::Write) {
+                return rpc_err(id, c, m, Some(json!({ "code": k })));
+            }
+            let Some(sync_id) = args.get("sync_id").and_then(Value::as_str) else {
+                return rpc_err(id, -32602, "missing sync_id", None);
+            };
+            let info = match state.sync.lock().unwrap().cancel(sync_id, &ctx.session_id) {
+                Ok(i) => i,
+                Err(e) => return rpc_ok(id, sync_tool_err(e)),
+            };
+            let scan_triggered = if info.mutated_files > 0 {
+                state.rpc_handle().trigger_library_scan().await.is_ok()
+            } else {
+                false
+            };
+            let active_uploads = state.uploads.lock().unwrap().active_count();
+            if active_uploads == 0 {
+                api_p2::renew_lease(state, 0);
+            }
+            rpc_ok(
+                id,
+                tool_ok(json!({
+                    "ok": true,
+                    "sync_id": info.sync_id,
+                    "mutated_files": info.mutated_files,
+                    "scan_triggered": scan_triggered,
+                })),
+            )
         }
         "list_playlists" => {
             if quiescing {
@@ -721,7 +898,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "plan_sync",
-            "description": "Compare a host file manifest against /sd or /internal without mutating files. Use REST /api/v1/uploads for actual audio transfer.",
+            "description": "Compare a host file manifest against /sd or /internal without mutating files. Use begin_upload_session to get an HTTP upload URL and short-lived upload token for actual audio transfer, then commit_upload_session.",
             "inputSchema": {
                 "type": "object",
                 "required": ["files"],
@@ -741,6 +918,39 @@ fn tool_definitions() -> Value {
                     },
                     "include_extra": { "type": "boolean" },
                     "verify_sha256": { "type": "boolean" }
+                }
+            }
+        },
+        {
+            "name": "begin_upload_session",
+            "description": "Start a song/file upload session on /sd or /internal (requires write scope). Returns the device HTTP base_url, a short-lived upload-only Bearer token (wmu_...), storage limits, and exact curl/REST upload instructions (single PUT <= 32 MiB or chunked /api/v1/uploads for larger files). Call commit_upload_session when finished.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "root": { "type": "string", "enum": ["sd", "internal"], "default": "sd" },
+                    "label": { "type": "string", "description": "Optional short label for this upload batch (max 48 chars)" }
+                }
+            }
+        },
+        {
+            "name": "commit_upload_session",
+            "description": "Finish an active upload session, revoke its temporary upload token, release the sleep-inhibit lease, and trigger an incremental library scan (requires write scope).",
+            "inputSchema": {
+                "type": "object",
+                "required": ["sync_id"],
+                "properties": {
+                    "sync_id": { "type": "string" }
+                }
+            }
+        },
+        {
+            "name": "cancel_upload_session",
+            "description": "Cancel an active upload session, revoke its temporary upload token, and release the sleep-inhibit lease (requires write scope).",
+            "inputSchema": {
+                "type": "object",
+                "required": ["sync_id"],
+                "properties": {
+                    "sync_id": { "type": "string" }
                 }
             }
         },

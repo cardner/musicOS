@@ -10,67 +10,12 @@ import {
   type PowerConfigDto,
   type RegionConfigDto,
 } from "../api/client";
-import { useAuth } from "../context/AuthContext";
 import {
   normalizeLang,
   useI18n,
   type Lang,
   type TranslationKey,
 } from "../i18n";
-
-const DEMO_SETTINGS: DeviceSettingsResponse = {
-  settings: [
-    { group: "@i18n:SET_GRP_PLAYBACK", key: "playback.persist", title: "@i18n:SET_PERSIST", type: "bool", min: 0, max: 1, value: 1 },
-    { group: "@i18n:SET_GRP_SOUND", key: "sound.volume_step", title: "@i18n:SET_VOL_STEP", type: "int", min: 1, max: 10, value: 2 },
-    { group: "@i18n:SET_GRP_SOUND", key: "sound.high_gain", title: "@i18n:SET_HIGH_GAIN", type: "bool", min: 0, max: 1, value: 0 },
-    { group: "@i18n:SET_GRP_SOUND", key: "sound.loudness", title: "@i18n:SET_LOUDNESS", type: "bool", min: 0, max: 1, value: 1 },
-    {
-      group: "@i18n:SET_GRP_SOUND",
-      key: "sound.loudness_target.player",
-      title: "@i18n:SET_LOUD_PLAYER",
-      type: "enum",
-      min: -16,
-      max: 0,
-      values: [0, -16, -14, -12],
-      labels: ["@i18n:SET_LBL_OFF", "-16 LUFS", "-14 LUFS", "-12 LUFS"],
-      value: -14,
-    },
-    { group: "@i18n:SET_GRP_SOUND", key: "sound.balance", title: "@i18n:SET_BALANCE", type: "int", min: -10, max: 10, value: 0 },
-    { group: "@i18n:SET_GRP_SOUND", key: "sound.mono", title: "@i18n:SET_MONO", type: "bool", min: 0, max: 1, value: 0 },
-    { group: "@i18n:SET_GRP_STORAGE", key: "storage.auto_mount", title: "@i18n:SET_AUTO_MOUNT", type: "bool", min: 0, max: 1, value: 1 },
-  ],
-  power: {
-    dim_after_s: 30,
-    screen_off_after_s: 60,
-    screen_off_on_power_s: 0,
-    auto_shutdown_s: 43200,
-    playback_counts_as_activity: 0,
-    auto_suspend: 1,
-    long_press_ms: 1500,
-    perf_mode: 0,
-    backlight_pct: 80,
-    vis_high_fps: 0,
-    vis_keep_awake: 1,
-    low_battery_warn_pct: 10,
-    low_battery_off_pct: 3,
-    low_battery_off_mv: 3400,
-    low_battery_off_delay_s: 10,
-  },
-  display: {
-    hw_accel: 1,
-    home: 1,
-    browser: 1,
-    playlist: 1,
-    settings: 1,
-    visualizer: 1,
-  },
-  region: {
-    timezone: "Asia/Shanghai",
-    locale: "en-US",
-    clock_24h: 1,
-    ntp_auto: 1,
-  },
-};
 
 const DISPLAY_FIELDS: Array<{
   key: keyof DisplayConfigDto;
@@ -103,7 +48,6 @@ const POWER_TOGGLES: Array<{
 ];
 
 export function SettingsPage() {
-  const { demoMode } = useAuth();
   const { lang, setLang, t, localizeToken } = useI18n();
   const [data, setData] = useState<DeviceSettingsResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -143,10 +87,6 @@ export function SettingsPage() {
   );
 
   const loadSettings = useCallback(async () => {
-    if (demoMode) {
-      setData(DEMO_SETTINGS);
-      return;
-    }
     setLoading(true);
     setError(null);
     try {
@@ -161,7 +101,7 @@ export function SettingsPage() {
     } finally {
       setLoading(false);
     }
-  }, [demoMode, localizeToken, t]);
+  }, [localizeToken, t]);
 
   useEffect(() => {
     void loadSettings();
@@ -178,10 +118,6 @@ export function SettingsPage() {
           }
         : prev
     );
-    if (demoMode) {
-      flashSaved();
-      return;
-    }
     setError(null);
     try {
       await api.patchSetting(item.key, nextVal);
@@ -200,10 +136,6 @@ export function SettingsPage() {
     setData((prev) =>
       prev && prev.power ? { ...prev, power: { ...prev.power, ...patch } } : prev
     );
-    if (demoMode) {
-      flashSaved();
-      return;
-    }
     setError(null);
     try {
       const next = await api.patchPowerSettings(patch);
@@ -225,10 +157,6 @@ export function SettingsPage() {
         ? { ...prev, display: { ...prev.display, ...patch } }
         : prev
     );
-    if (demoMode) {
-      flashSaved();
-      return;
-    }
     setError(null);
     try {
       const next = await api.patchDisplaySettings(patch);
@@ -252,10 +180,6 @@ export function SettingsPage() {
         ? { ...prev, region: { ...prev.region, ...patch } }
         : prev
     );
-    if (demoMode) {
-      flashSaved();
-      return;
-    }
     setError(null);
     try {
       const next = await api.patchRegionSettings(patch);
@@ -294,10 +218,6 @@ export function SettingsPage() {
           }
         : prev
     );
-    if (demoMode) {
-      flashSaved();
-      return;
-    }
     setError(null);
     try {
       await api.patchFrontendPrefs(namespace, { [item.key]: nextVal });

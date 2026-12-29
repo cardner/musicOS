@@ -71,15 +71,9 @@ export const en: Record<TranslationKey, string> = {
   "volume.sdPlaylists": "SD Card (/sd/Playlists)",
   "volume.internalPlaylists": "Internal (/internal/Playlists)",
 
-  // Demo scenarios
-  "demo.labelReady": "LAN",
-  "demo.labelSyncing": "Syncing",
-  "demo.labelUms": "UMS",
-  "demo.labelTunnel": "Tunnel",
-  "demo.lastSyncSample": "Today 00:42 · +14 tracks · 386 MB",
-  "demo.lastSyncRunning": "In progress",
-  "demo.lastSyncUms": "UMS exported",
-  "demo.scanAfterSync": "After sync",
+  // Offline state
+  "app.offlineTitle": "Cannot reach Walkman",
+  "app.offlineDesc": "Check that musicOS web service is running and your device is on the same network.",
 
   // Home page
   "home.ariaDevice": "Device",
@@ -88,7 +82,6 @@ export const en: Record<TranslationKey, string> = {
   "home.ariaSync": "Sync",
   "home.ariaAccess": "Access",
   "home.ariaClients": "Active credentials",
-  "home.ariaPreview": "Offline preview",
   "home.statusUms": "UMS",
   "home.statusSyncing": "Syncing",
   "home.statusReady": "Ready",
@@ -129,7 +122,6 @@ export const en: Record<TranslationKey, string> = {
   "home.activeClientsTitle": "Active Credentials",
   "home.manage": "Manage",
   "home.noRecords": "No records",
-  "home.previewBar": "Offline Preview",
   "home.retryConnect": "Retry",
 
   // Files page
@@ -173,7 +165,6 @@ export const en: Record<TranslationKey, string> = {
   "transfer.cancelFailed": "Cancel failed",
   "transfer.canceled": "Canceled",
   "transfer.uploadFailed": "Upload failed",
-  "transfer.offlineUploadHint": "Offline demo mode — connect a device to upload",
 
   // Library page
   "library.tabTracks": "Tracks",
@@ -278,20 +269,16 @@ export const en: Record<TranslationKey, string> = {
   "eq.readFailed": "Failed to read EQ",
   "eq.appliedHw": "Applied to hardware EQ",
   "eq.hwWriteFailed": "Hardware EQ write failed",
-  "eq.appliedSynced": "Applied and synced to \"{name}\"",
-  "eq.curveValid": "Curve valid (Q37 stable)",
   "eq.writeFailed": "Write failed",
   "eq.loadedProfile": "Loaded \"{name}\"",
   "eq.loadProfileFailed": "Failed to load profile",
   "eq.savedProfile": "Saved to \"{name}\"",
   "eq.saveProfileFailed": "Failed to save profile",
   "eq.nameTooLong": "Profile name max 24 characters",
-  "eq.nameDuplicate": "Profile name already exists",
   "eq.savedAsProfile": "Saved as \"{name}\"",
   "eq.renamedProfile": "Renamed to \"{name}\"",
   "eq.renameFailed": "Rename failed",
   "eq.deletedProfile": "Profile deleted",
-  "eq.restoredFlat": "Restored flat curve",
   "eq.restoreFailed": "Restore failed",
   "eq.noFilterLines": "No Filter lines found",
   "eq.importedTruncated": "Imported first 5 bands ({count} total)",

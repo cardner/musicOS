@@ -104,6 +104,20 @@ impl UploadManager {
         self.sessions.len()
     }
 
+    pub fn ensure_sync_binding(
+        &self,
+        upload_id: &str,
+        bound_sync_id: &str,
+    ) -> Result<(), UploadError> {
+        let sess = self.sessions.get(upload_id).ok_or(UploadError::NotFound)?;
+        if sess.sync_id.as_deref() != Some(bound_sync_id) {
+            return Err(UploadError::Forbidden(
+                "upload does not belong to this upload session".to_string(),
+            ));
+        }
+        Ok(())
+    }
+
     pub fn create(
         &mut self,
         media: &MediaService,

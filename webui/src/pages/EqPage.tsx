@@ -18,7 +18,6 @@ import {
   type EqProfileInfoDto,
   type EqStateDto,
 } from "../api/client";
-import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../i18n";
 import {
   BUILTIN_PRESETS,
@@ -26,7 +25,6 @@ import {
   FILTER_TYPE_LABEL_KEYS,
   clamp,
   defaultBands,
-  demoBands,
   eqComputeChain,
   formatAutoEqText,
   formatDb,
@@ -49,50 +47,6 @@ const DB_MAX = 15;
 
 const FREQ_TICKS = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
 const DB_TICKS = [12, 6, 0, -6, -12];
-
-interface DemoProfileEntry {
-  id: string;
-  name: string;
-  bands: EqBand[];
-  preampAuto: boolean;
-  preampManual: number;
-}
-
-const INITIAL_DEMO_PROFILES: DemoProfileEntry[] = [
-  {
-    id: "p0001",
-    name: "HD 600",
-    bands: demoBands(),
-    preampAuto: true,
-    preampManual: -3.0,
-  },
-  {
-    id: "p0002",
-    name: "WF-1000XM5",
-    bands: [
-      { index: 0, type: "low_shelf", fc: 90, q: 0.7, gain: -2.5, on: true },
-      { index: 1, type: "peak", fc: 220, q: 1.1, gain: -1.5, on: true },
-      { index: 2, type: "peak", fc: 2800, q: 1.4, gain: 2.2, on: true },
-      { index: 3, type: "peak", fc: 6400, q: 2.0, gain: 1.5, on: true },
-      { index: 4, type: "high_shelf", fc: 11000, q: 0.7, gain: 1.0, on: false },
-    ],
-    preampAuto: true,
-    preampManual: -2.2,
-  },
-  {
-    id: "p0003",
-    name: "IE 900 (4.4)",
-    bands: [
-      { index: 0, type: "low_shelf", fc: 60, q: 0.7, gain: -1.5, on: true },
-      { index: 1, type: "peak", fc: 2400, q: 1.3, gain: 3.0, on: true },
-      { index: 2, type: "peak", fc: 7800, q: 3.2, gain: -3.5, on: true },
-      { index: 3, type: "peak", fc: 4000, q: 1.0, gain: 0, on: false },
-      { index: 4, type: "high_shelf", fc: 12000, q: 0.7, gain: 0, on: false },
-    ],
-    preampAuto: true,
-    preampManual: -3.0,
-  },
-];
 
 function freqToX(f: number): number {
   const t = Math.log10(clamp(f, 20, 20000) / 20) / 3;
@@ -132,11 +86,8 @@ function dtoToBands(dto: EqStateDto): EqBand[] {
 }
 
 export function EqPage() {
-  const { demoMode } = useAuth();
   const { t, localizeToken } = useI18n();
-  const [bands, setBands] = useState<EqBand[]>(() =>
-    demoMode ? demoBands() : defaultBands()
-  );
+  const [bands, setBands] = useState<EqBand[]>(() => defaultBands());
   const [preampAuto, setPreampAuto] = useState(true);
   const [preampManual, setPreampManual] = useState(-3.0);
   const [family, setFamily] = useState(0);
@@ -145,17 +96,9 @@ export function EqPage() {
   const [dirty, setDirty] = useState(false);
 
   // Multi-profile state
-  const [demoStore, setDemoStore] = useState<DemoProfileEntry[]>(
-    INITIAL_DEMO_PROFILES
-  );
-  const [profiles, setProfiles] = useState<EqProfileInfoDto[]>(() =>
-    INITIAL_DEMO_PROFILES.map((p) => ({
-      id: p.id,
-      name: p.name,
-      enabled: p.bands.filter((b) => b.on).length,
-    }))
-  );
-  const [activeId, setActiveId] = useState<string>(demoMode ? "p0001" : "");
+  const [profiles, setProfiles] = useState<EqProfileInfoDto[]>([]);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [activeId, setActiveId] = useState<string>("");
   const [profileModal, setProfileModal] = useState<"save_as" | "rename" | null>(
     null
   );
@@ -175,12 +118,6 @@ export function EqPage() {
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   const loadEqAndProfiles = useCallback(async () => {
-    if (demoMode) {
-      setFamily(0);
-      setAvailable(true);
-      setAppliedComp(4.0);
-      return;
-    }
     setError(null);
     try {
       const [dto, profRes] = await Promise.all([
@@ -209,8 +146,10 @@ export function EqPage() {
           ? localizeToken(err.message)
           : t("eq.readFailed")
       );
+    } finally {
+      setInitialLoading(false);
     }
-  }, [demoMode, localizeToken, t]);
+  }, [localizeToken, t]);
 
   useEffect(() => {
     void loadEqAndProfiles();
@@ -274,24 +213,6 @@ export function EqPage() {
 
   const handleApply = async () => {
     if (!chain.allValid || applying) return;
-    if (demoMode) {
-      if (activeId) {
-        setDemoStore((prev) =>
-          prev.map((p) =>
-            p.id === activeId
-              ? { ...p, bands: bands.map((b) => ({ ...b })), preampAuto, preampManual }
-              : p
-          )
-        );
-      }
-      setStatusMsg(
-        activeProfile
-          ? t("eq.appliedSynced", { name: activeProfile.name })
-          : t("eq.curveValid")
-      );
-      setDirty(false);
-      return;
-    }
     setApplying(true);
     setError(null);
     setStatusMsg(null);
@@ -317,17 +238,6 @@ export function EqPage() {
   const handleSelectProfile = async (id: string) => {
     if (!id || id === activeId || applying) return;
     setConfirmDelete(false);
-    if (demoMode) {
-      const found = demoStore.find((p) => p.id === id);
-      if (!found) return;
-      setActiveId(found.id);
-      setBands(found.bands.map((b) => ({ ...b })));
-      setPreampAuto(found.preampAuto);
-      setPreampManual(found.preampManual);
-      setDirty(false);
-      setStatusMsg(t("eq.loadedProfile", { name: found.name }));
-      return;
-    }
     setApplying(true);
     setError(null);
     setStatusMsg(null);
@@ -358,25 +268,6 @@ export function EqPage() {
 
   const handleSaveCurrentProfile = async () => {
     if (!activeId || !chain.allValid || applying) return;
-    if (demoMode) {
-      setDemoStore((prev) =>
-        prev.map((p) =>
-          p.id === activeId
-            ? { ...p, bands: bands.map((b) => ({ ...b })), preampAuto, preampManual }
-            : p
-        )
-      );
-      setProfiles((prev) =>
-        prev.map((p) =>
-          p.id === activeId
-            ? { ...p, enabled: bands.filter((b) => b.on).length }
-            : p
-        )
-      );
-      setDirty(false);
-      setStatusMsg(t("eq.savedProfile", { name: activeProfile?.name ?? activeId }));
-      return;
-    }
     setError(null);
     try {
       await pushCurveToDaemon(false);
@@ -403,37 +294,6 @@ export function EqPage() {
     setError(null);
 
     if (profileModal === "save_as") {
-      if (demoMode) {
-        if (demoStore.some((p) => p.name.toLowerCase() === clean.toLowerCase())) {
-          setError(t("eq.nameDuplicate"));
-          return;
-        }
-        const nextNum = demoStore.length + 1;
-        const newId = `p${String(nextNum).padStart(4, "0")}`;
-        const entry: DemoProfileEntry = {
-          id: newId,
-          name: clean,
-          bands: bands.map((b) => ({ ...b })),
-          preampAuto,
-          preampManual,
-        };
-        const nextStore = [...demoStore, entry].sort((a, b) =>
-          a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
-        );
-        setDemoStore(nextStore);
-        setProfiles(
-          nextStore.map((p) => ({
-            id: p.id,
-            name: p.name,
-            enabled: p.bands.filter((b) => b.on).length,
-          }))
-        );
-        setActiveId(newId);
-        setDirty(false);
-        setProfileModal(null);
-        setStatusMsg(t("eq.savedAsProfile", { name: clean }));
-        return;
-      }
       try {
         await pushCurveToDaemon(false);
         const created = await api.createEqProfile(clean);
@@ -450,24 +310,6 @@ export function EqPage() {
         );
       }
     } else if (profileModal === "rename" && activeId) {
-      if (demoMode) {
-        const nextStore = demoStore
-          .map((p) => (p.id === activeId ? { ...p, name: clean } : p))
-          .sort((a, b) =>
-            a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
-          );
-        setDemoStore(nextStore);
-        setProfiles(
-          nextStore.map((p) => ({
-            id: p.id,
-            name: p.name,
-            enabled: p.bands.filter((b) => b.on).length,
-          }))
-        );
-        setProfileModal(null);
-        setStatusMsg(t("eq.renamedProfile", { name: clean }));
-        return;
-      }
       try {
         await api.renameEqProfile(activeId, clean);
         setProfileModal(null);
@@ -490,20 +332,6 @@ export function EqPage() {
       return;
     }
     setConfirmDelete(false);
-    if (demoMode) {
-      const nextStore = demoStore.filter((p) => p.id !== activeId);
-      setDemoStore(nextStore);
-      setProfiles(
-        nextStore.map((p) => ({
-          id: p.id,
-          name: p.name,
-          enabled: p.bands.filter((b) => b.on).length,
-        }))
-      );
-      setActiveId("");
-      setStatusMsg(t("eq.deletedProfile"));
-      return;
-    }
     setError(null);
     try {
       await api.deleteEqProfile(activeId);
@@ -521,13 +349,6 @@ export function EqPage() {
 
   const handleRestore = async () => {
     if (applying) return;
-    if (demoMode) {
-      setBands(defaultBands());
-      setPreampAuto(true);
-      setDirty(false);
-      setStatusMsg(t("eq.restoredFlat"));
-      return;
-    }
     setApplying(true);
     setError(null);
     setStatusMsg(null);
@@ -625,6 +446,66 @@ export function EqPage() {
       )
       .join(" ");
   }, [chain, selected, bands]);
+
+  if (initialLoading) {
+    return (
+      <div className="page-stack" aria-busy="true">
+        <section className="card" style={{ padding: "12px 16px" }}>
+          <div className="toolbar">
+            <div className="toolbar-group">
+              <Headphones size={15} style={{ color: "var(--c-accent)" }} />
+              <span className="skeleton" style={{ width: 92, height: 28 }} />
+              <span className="skeleton" style={{ width: 84, height: 28 }} />
+            </div>
+            <div className="toolbar-group">
+              <span className="skeleton" style={{ width: 78, height: 28 }} />
+            </div>
+          </div>
+        </section>
+
+        <div className="toolbar">
+          <div className="toolbar-group">
+            <span className="skeleton" style={{ width: 196, height: 30 }} />
+            <span className="skeleton skeleton-pill" style={{ width: 74, height: 24 }} />
+            <span className="skeleton skeleton-pill" style={{ width: 104, height: 24 }} />
+            <span className="skeleton skeleton-pill" style={{ width: 88, height: 24 }} />
+          </div>
+          <div className="toolbar-group">
+            <span className="skeleton" style={{ width: 76, height: 28 }} />
+            <span className="skeleton" style={{ width: 86, height: 28 }} />
+            <span className="skeleton" style={{ width: 82, height: 28 }} />
+          </div>
+        </div>
+
+        <section className="card" style={{ padding: "14px 16px" }}>
+          <span
+            className="skeleton skeleton-block"
+            style={{ height: 260, borderRadius: "var(--radius-sm)" }}
+          />
+        </section>
+
+        <section className="card">
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {[0, 1, 2, 3, 4].map((idx) => (
+              <div
+                key={idx}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                }}
+              >
+                <span className="skeleton" style={{ width: 64, height: 22 }} />
+                <span className="skeleton" style={{ flex: 1, height: 22 }} />
+                <span className="skeleton" style={{ width: 84, height: 22 }} />
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="page-stack">
@@ -768,7 +649,7 @@ export function EqPage() {
             type="button"
             className="btn btn-primary btn-sm"
             onClick={() => void handleApply()}
-            disabled={applying || !chain.allValid || (!available && !demoMode)}
+            disabled={applying || !chain.allValid || !available}
           >
             {applying ? (
               <RefreshCw size={13} className="spin" />

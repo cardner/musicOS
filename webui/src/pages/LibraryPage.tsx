@@ -7,20 +7,13 @@ import {
   type LibraryArtist,
   type LibraryTrack,
 } from "../api/client";
-import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../i18n";
 import { formatDuration } from "../utils/format";
 
 type LibraryTab = "tracks" | "albums" | "artists";
 const PAGE_SIZE = 100;
 
-const DEMO_TRACKS: LibraryTrack[] = [
-  { id: 1, title: "Merry Christmas Mr. Lawrence", artist: "Ryuichi Sakamoto", album: "1996", duration: 287, path: "/contents_ext/MUSIC/Ryuichi Sakamoto/1996/10.flac" },
-  { id: 2, title: "First Love", artist: "Hikaru Utada", album: "First Love", duration: 257, path: "/contents_ext/MUSIC/Hikaru Utada/First Love/01.flac" },
-];
-
 export function LibraryPage() {
-  const { demoMode } = useAuth();
   const { t, localizeToken } = useI18n();
   const [tab, setTab] = useState<LibraryTab>("tracks");
   const [query, setQuery] = useState("");
@@ -42,21 +35,6 @@ export function LibraryPage() {
   }>({ running: false, done: 0, total: 0 });
 
   const loadData = useCallback(async () => {
-    if (demoMode) {
-      setTracks(DEMO_TRACKS);
-      setAlbums([
-        { album: "1996", album_artist: "Ryuichi Sakamoto", track_count: 16, total_duration_s: 4320 },
-        { album: "First Love", album_artist: "Hikaru Utada", track_count: 12, total_duration_s: 3290 },
-      ]);
-      setArtists([
-        { artist: "Ryuichi Sakamoto", track_count: 42, album_count: 4 },
-        { artist: "Hikaru Utada", track_count: 38, album_count: 3 },
-      ]);
-      setTotal(2);
-      setError(null);
-      return;
-    }
-
     setLoading(true);
     setError(null);
     try {
@@ -88,14 +66,14 @@ export function LibraryPage() {
     } finally {
       setLoading(false);
     }
-  }, [demoMode, tab, query, albumFilter, artistFilter, offset, localizeToken, t]);
+  }, [tab, query, albumFilter, artistFilter, offset, localizeToken, t]);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
 
   useEffect(() => {
-    if (!scanStatus.running || demoMode) return;
+    if (!scanStatus.running) return;
     let alive = true;
     const timer = window.setInterval(async () => {
       try {
@@ -114,10 +92,9 @@ export function LibraryPage() {
       alive = false;
       window.clearInterval(timer);
     };
-  }, [scanStatus.running, demoMode, loadData]);
+  }, [scanStatus.running, loadData]);
 
   const handleTriggerScan = async () => {
-    if (demoMode) return;
     setError(null);
     try {
       await api.triggerScan();
@@ -203,7 +180,7 @@ export function LibraryPage() {
           type="button"
           className="btn"
           onClick={() => void handleTriggerScan()}
-          disabled={scanStatus.running || demoMode}
+          disabled={scanStatus.running}
         >
           <RefreshCw size={14} className={scanStatus.running ? "spin" : undefined} />
           {scanStatus.running
