@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+  pull_request:
   workflow_run:
     workflows: ['Rootfs Base Image']
     types: [completed]
@@ -33,6 +34,7 @@ jobs:
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -155,7 +157,7 @@ jobs:
         with:
           name: musicos-rootfs-zx300a
           path: release/zx300a/
-          retention-days: 30
+          retention-days: ${{ github.event_name == 'pull_request' && 7 || 30 }}
           if-no-files-found: error
 
       - name: Upload NW-WM1A rootfs artifact
@@ -163,5 +165,5 @@ jobs:
         with:
           name: musicos-rootfs-wm1a
           path: release/wm1a/
-          retention-days: 30
+          retention-days: ${{ github.event_name == 'pull_request' && 7 || 30 }}
           if-no-files-found: error
