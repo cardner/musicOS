@@ -14,16 +14,9 @@ import {
   type PlaylistSummary,
   type RootName,
 } from "../api/client";
-import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../i18n";
 
-const DEMO_PLAYLISTS: PlaylistSummary[] = [
-  { name: "Night Drive", path: "/sd/Playlists/Night Drive.m3u", root: "sd", track_count: 2 },
-  { name: "Piano Works", path: "/sd/Playlists/Piano Works.m3u", root: "sd", track_count: 1 },
-];
-
 export function PlaylistsPage() {
-  const { demoMode } = useAuth();
   const { t, localizeToken } = useI18n();
   const [list, setList] = useState<PlaylistSummary[]>([]);
   const [selectedName, setSelectedName] = useState<string | null>(null);
@@ -39,13 +32,6 @@ export function PlaylistsPage() {
   const [createRoot, setCreateRoot] = useState<RootName>("sd");
 
   const loadList = useCallback(async () => {
-    if (demoMode) {
-      setList(DEMO_PLAYLISTS);
-      if (!selectedName && DEMO_PLAYLISTS.length > 0) {
-        setSelectedName(DEMO_PLAYLISTS[0].name);
-      }
-      return;
-    }
     setError(null);
     try {
       const res = await api.listPlaylists();
@@ -67,7 +53,7 @@ export function PlaylistsPage() {
           : t("common.loadFailed")
       );
     }
-  }, [demoMode, localizeToken, selectedName, t]);
+  }, [localizeToken, selectedName, t]);
 
   useEffect(() => {
     void loadList();
@@ -77,24 +63,6 @@ export function PlaylistsPage() {
     if (!selectedName) {
       setDetail(null);
       setTracks([]);
-      setDirty(false);
-      return;
-    }
-    if (demoMode) {
-      const demoTracks =
-        selectedName === "Night Drive"
-          ? [
-              "/sd/Ryuichi Sakamoto/1996/10 - Merry Christmas Mr. Lawrence.flac",
-              "/sd/Hikaru Utada/First Love/01 - First Love.flac",
-            ]
-          : ["/sd/Ryuichi Sakamoto/1996/01 - A Day a Gorilla Gives a Banana.flac"];
-      setDetail({
-        name: selectedName,
-        path: `/sd/Playlists/${selectedName}.m3u`,
-        root: "sd",
-        tracks: demoTracks,
-      });
-      setTracks(demoTracks);
       setDirty(false);
       return;
     }
@@ -120,7 +88,7 @@ export function PlaylistsPage() {
     return () => {
       alive = false;
     };
-  }, [selectedName, demoMode, localizeToken, t]);
+  }, [selectedName, localizeToken, t]);
 
   const moveTrack = (index: number, delta: -1 | 1) => {
     const next = index + delta;
@@ -148,7 +116,7 @@ export function PlaylistsPage() {
   };
 
   const handleSave = async () => {
-    if (!detail || demoMode) return;
+    if (!detail) return;
     setSaving(true);
     setError(null);
     try {
@@ -169,7 +137,7 @@ export function PlaylistsPage() {
   };
 
   const handleDelete = async () => {
-    if (!detail || demoMode) return;
+    if (!detail) return;
     setError(null);
     try {
       await api.deletePlaylist(detail.name);
@@ -186,7 +154,7 @@ export function PlaylistsPage() {
 
   const handleCreate = async () => {
     const clean = createName.trim();
-    if (!clean || demoMode) return;
+    if (!clean) return;
     setError(null);
     try {
       const created = await api.putPlaylist(clean, [], createRoot);
@@ -265,7 +233,7 @@ export function PlaylistsPage() {
                     type="button"
                     className="btn btn-primary btn-sm"
                     onClick={() => void handleSave()}
-                    disabled={!dirty || saving || demoMode}
+                    disabled={!dirty || saving}
                   >
                     <Save size={13} />
                     {saving ? t("common.saving") : t("common.save")}
@@ -274,7 +242,6 @@ export function PlaylistsPage() {
                     type="button"
                     className="btn btn-sm btn-danger"
                     onClick={() => void handleDelete()}
-                    disabled={demoMode}
                   >
                     <Trash2 size={13} />
                     {t("common.delete")}

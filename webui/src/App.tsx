@@ -9,7 +9,6 @@ import {
 import { AppShell, type ThemeMode } from "./components/AppShell";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { TransferProvider, useTransfer } from "./context/TransferContext";
-import { buildScenarios, type PrototypeScenarioId } from "./data/mockDevice";
 import { I18nProvider, useI18n } from "./i18n";
 import { EqPage } from "./pages/EqPage";
 import { FilesPage } from "./pages/FilesPage";
@@ -42,12 +41,11 @@ function AppRoutes({
   theme: ThemeMode;
   onToggleTheme: () => void;
 }) {
-  const { reachability, authenticated, status, me, demoMode } = useAuth();
+  const { reachability, authenticated, status, me, refreshAuth } = useAuth();
   const { syncStatus, syncRunning, syncProgress, activeFileUploadCount } =
     useTransfer();
   const { t } = useI18n();
   const location = useLocation();
-  const [scenario, setScenario] = useState<PrototypeScenarioId>("ready_lan");
 
   if (reachability === "checking") {
     return (
@@ -59,8 +57,30 @@ function AppRoutes({
     );
   }
 
+  if (reachability === "offline" || !status) {
+    return (
+      <div className="auth-center">
+        <div className="auth-card" style={{ textAlign: "center" }}>
+          <h2 className="card-title" style={{ marginBottom: 8 }}>
+            {t("app.offlineTitle")}
+          </h2>
+          <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--c-dim)" }}>
+            {t("app.offlineDesc")}
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => void refreshAuth()}
+          >
+            {t("home.retryConnect")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   // When live backend is reachable and browser is unauthenticated, gate on /pair.
-  if (!demoMode && !authenticated) {
+  if (!authenticated) {
     if (location.pathname !== "/pair") {
       const next = encodeURIComponent(location.pathname + location.search);
       return <Navigate to={`/pair?next=${next}`} replace />;
@@ -68,7 +88,6 @@ function AppRoutes({
     return <PairPage theme={theme} onToggleTheme={onToggleTheme} />;
   }
 
-  const demoSnap = buildScenarios(t)[scenario].snapshot;
   const liveSync =
     syncRunning && syncProgress
       ? {
@@ -105,29 +124,32 @@ function AppRoutes({
           totalBytes: 0,
         };
 
-  const shellSnapshot =
-    !demoMode && status
-      ? {
-          ...demoSnap,
-          source: "live" as const,
-          model: status.model,
-          serial: status.serial,
-          hostname: me?.hostname
-            ? `${me.hostname}.local`
-            : window.location.hostname,
-          ipAddress: me?.lan_ip || window.location.hostname,
-          port: Number(window.location.port) || 8080,
-          apiVersion: status.api,
-          mode: (status.mode === "tunnel" ? "tunnel" : "lan") as "lan" | "tunnel",
-          highSecurity: status.auth.high_security,
-          storageState: (syncStatus?.quiescing ? "quiesced" : "ready") as
-            | "ready"
-            | "quiesced",
-          avahiPublished: status.mode === "lan",
-          volumes: [],
-          sync: liveSync,
-        }
-      : demoSnap;
+  const shellSnapshot = {
+    model: status.model,
+    serial: status.serial,
+    hostname: me?.hostname ? `${me.hostname}.local` : window.location.hostname,
+    ipAddress: me?.lan_ip || window.location.hostname,
+    port: Number(window.location.port) || 8080,
+    apiVersion: status.api,
+    mode: (status.mode === "tunnel" ? "tunnel" : "lan") as "lan" | "tunnel",
+    highSecurity: status.auth.high_security,
+    storageState: (syncStatus?.quiescing ? "quiesced" : "ready") as
+      | "ready"
+      | "quiesced",
+    avahiPublished: status.mode === "lan",
+    library: {
+      tracks: 0,
+      albums: 0,
+      artists: 0,
+      playlists: 0,
+      totalDurationHours: 0,
+      lastScanLabel: "",
+    },
+    volumes: [],
+    sync: liveSync,
+    lastSyncSummary: "",
+    clients: [],
+  };
 
   return (
     <Routes>
@@ -142,19 +164,10 @@ function AppRoutes({
             theme={theme}
             onToggleTheme={onToggleTheme}
             snapshot={shellSnapshot}
-            activeUploads={demoMode ? 0 : activeFileUploadCount}
+            activeUploads={activeFileUploadCount}
           >
             <Routes>
-              <Route
-                path="/"
-                element={
-                  <HomePage
-                    scenario={scenario}
-                    onChangeScenario={setScenario}
-                    demoSnapshot={demoSnap}
-                  />
-                }
-              />
+              <Route path="/" element={<HomePage />} />
               <Route path="/files" element={<FilesPage />} />
               <Route path="/library" element={<LibraryPage />} />
               <Route path="/playlists" element={<PlaylistsPage />} />

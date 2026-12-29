@@ -21,8 +21,6 @@ interface AuthContextValue {
   status: StatusResponse | null;
   me: AuthMeResponse | null;
   authenticated: boolean;
-  demoMode: boolean;
-  setDemoMode: (on: boolean) => void;
   refreshAuth: () => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -34,7 +32,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useState<BackendReachability>("checking");
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [me, setMe] = useState<AuthMeResponse | null>(null);
-  const [demoMode, setDemoMode] = useState(false);
   const reqSeqRef = useRef(0);
 
   const refreshAuth = useCallback(async () => {
@@ -49,7 +46,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStatus(null);
       setMe(null);
       setCsrfToken(null);
-      setDemoMode(true);
       return;
     }
 
@@ -66,7 +62,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus(st);
     setMe(profile);
     setCsrfToken(profile?.csrf_token ?? null);
-    setDemoMode(false);
     setReachability("online");
   }, []);
 
@@ -92,8 +87,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         status,
         me,
         authenticated: me !== null,
-        demoMode,
-        setDemoMode,
         refreshAuth,
         logout,
       }}

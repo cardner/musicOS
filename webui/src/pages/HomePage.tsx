@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import {
   AlertTriangle,
@@ -14,26 +14,12 @@ import {
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useTransfer } from "../context/TransferContext";
-import {
-  buildScenarios,
-  type OverviewSnapshot,
-  type PrototypeScenarioId,
-} from "../data/mockDevice";
+import type { OverviewSnapshot } from "../types/overview";
 import { useI18n } from "../i18n";
 import { formatBytes, formatCountdown, formatEpoch } from "../utils/format";
 
-interface HomePageProps {
-  scenario: PrototypeScenarioId;
-  onChangeScenario: (id: PrototypeScenarioId) => void;
-  demoSnapshot: OverviewSnapshot;
-}
-
-export function HomePage({
-  scenario,
-  onChangeScenario,
-  demoSnapshot,
-}: HomePageProps) {
-  const { status, me, demoMode, refreshAuth } = useAuth();
+export function HomePage() {
+  const { status, me } = useAuth();
   const { syncRunning, syncProgress } = useTransfer();
   const { lang, t, localizeToken } = useI18n();
   const navigate = useNavigate();
@@ -45,10 +31,8 @@ export function HomePage({
   const [scanLabel, setScanLabel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const scenarios = useMemo(() => buildScenarios(t), [t]);
-
   const loadLiveOverview = useCallback(async () => {
-    if (demoMode || !status || !me) return;
+    if (!status || !me) return;
     setError(null);
     const [storageRes, statsRes, plRes, syncRes, trashRes, sessRes] =
       await Promise.allSettled([
@@ -108,7 +92,6 @@ export function HomePage({
     setScanning(Boolean(stats?.summary.scanning));
 
     setLiveSnapshot({
-      source: "live",
       model: status.model,
       serial: status.serial,
       hostname: host,
@@ -166,14 +149,14 @@ export function HomePage({
         current: s.id === me.session_id,
       })),
     });
-  }, [demoMode, status, me, lang, t]);
+  }, [status, me, lang, t]);
 
   useEffect(() => {
     void loadLiveOverview();
   }, [loadLiveOverview]);
 
   useEffect(() => {
-    if (!scanning || demoMode) return;
+    if (!scanning) return;
     let alive = true;
     const timer = window.setInterval(async () => {
       try {
@@ -198,16 +181,265 @@ export function HomePage({
       alive = false;
       window.clearInterval(timer);
     };
-  }, [scanning, demoMode, loadLiveOverview, t]);
+  }, [scanning, loadLiveOverview, t]);
 
-  const baseSnapshot = demoMode ? demoSnapshot : (liveSnapshot ?? demoSnapshot);
+  if (liveSnapshot === null) {
+    const knownHost = me?.hostname
+      ? `${me.hostname}.local`
+      : window.location.hostname;
+    const knownIp = me?.lan_ip || window.location.hostname;
+    const knownPort = Number(window.location.port) || 8080;
+    const knownMode = status?.mode === "tunnel" ? "tunnel" : "lan";
+
+    return (
+      <div className="home-stack" aria-busy="true">
+        {error && <div className="banner banner-warn">{error}</div>}
+
+        {/* 1. Device Hero (show real status/me identity immediately; skeleton pending state) */}
+        <section className="hero-card" aria-label={t("home.ariaDevice")}>
+          <div className="hero-top">
+            <div className="hero-identity">
+              <div className="walkman-glyph" aria-hidden="true">
+                <div className="walkman-screen">
+                  <div className="walkman-bar" />
+                  <div className="walkman-bar-dim" />
+                </div>
+                <div className="walkman-chin">
+                  <div className="walkman-chin-dot" />
+                </div>
+              </div>
+
+              <div className="hero-meta">
+                <div className="hero-title-row">
+                  {status ? (
+                    <>
+                      <h2 className="hero-model">{status.model}</h2>
+                      <span className="mono hero-serial">#{status.serial}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="skeleton" style={{ width: 112, height: 22 }} />
+                      <span className="skeleton" style={{ width: 58, height: 15 }} />
+                    </>
+                  )}
+                  <span
+                    className="skeleton skeleton-pill"
+                    style={{ width: 68, height: 24 }}
+                  />
+                </div>
+
+                <div className="hero-endpoints mono">
+                  {status ? (
+                    <>
+                      <span className="endpoint-item">
+                        <Radio size={12} />
+                        {knownMode === "lan"
+                          ? `${knownHost}:${knownPort}`
+                          : `127.0.0.1:${knownPort}`}
+                      </span>
+                      {knownMode === "lan" && (
+                        <span className="endpoint-item">
+                          <Wifi size={12} />
+                          {knownIp}:{knownPort}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="skeleton" style={{ width: 220, height: 15 }} />
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="hero-actions">
+              <button type="button" className="btn btn-primary" disabled>
+                <FolderUp size={14} />
+                {t("home.uploadMusic")}
+              </button>
+              <button type="button" className="btn" disabled>
+                <RefreshCw size={14} />
+                {t("home.scanLibrary")}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Compact Stats Strip Skeleton */}
+        <section className="stat-strip" aria-label={t("home.ariaStats")}>
+          <div className="card stat-card">
+            <span className="stat-label">{t("home.statLibrary")}</span>
+            <span className="skeleton" style={{ width: 108, height: 28 }} />
+            <span className="skeleton" style={{ width: 72, height: 14 }} />
+          </div>
+          <div className="card stat-card">
+            <span className="stat-label">{t("home.statPlaylists")}</span>
+            <span className="skeleton" style={{ width: 88, height: 28 }} />
+            <span className="skeleton" style={{ width: 64, height: 14 }} />
+          </div>
+          <div className="card stat-card">
+            <span className="stat-label">{t("home.statCredentials")}</span>
+            <span className="skeleton" style={{ width: 76, height: 28 }} />
+            <span className="skeleton" style={{ width: 112, height: 14 }} />
+          </div>
+        </section>
+
+        {/* 3. Main Two-Column Grid Skeleton */}
+        <div className="home-grid">
+          <div className="col-stack">
+            <section className="card" aria-label={t("home.ariaStorage")}>
+              <div className="card-header">
+                <h3 className="card-title">{t("home.storageTitle")}</h3>
+                <span className="skeleton" style={{ width: 78, height: 26 }} />
+              </div>
+
+              <div className="vol-list">
+                {[0, 1].map((idx) => (
+                  <div className="vol-item" key={idx}>
+                    <div className="vol-top">
+                      <div className="vol-name-wrap">
+                        <span
+                          className="skeleton"
+                          style={{ width: idx === 0 ? 74 : 88, height: 16 }}
+                        />
+                        <span
+                          className="skeleton"
+                          style={{ width: 46, height: 13 }}
+                        />
+                      </div>
+                      <span
+                        className="skeleton"
+                        style={{ width: 48, height: 15 }}
+                      />
+                    </div>
+                    <div className="meter-track">
+                      <span
+                        className="skeleton skeleton-block"
+                        style={{ height: 6 }}
+                      />
+                    </div>
+                    <div className="vol-foot">
+                      <span
+                        className="skeleton"
+                        style={{ width: 108, height: 14 }}
+                      />
+                      <span
+                        className="skeleton"
+                        style={{ width: 72, height: 14 }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="card" aria-label={t("home.ariaSync")}>
+              <div className="card-header">
+                <h3 className="card-title">{t("home.syncTitle")}</h3>
+                <span className="skeleton" style={{ width: 56, height: 26 }} />
+              </div>
+
+              <div className="kv-list">
+                <div className="kv-row">
+                  <span className="kv-label">{t("home.syncState")}</span>
+                  <span className="skeleton" style={{ width: 64, height: 15 }} />
+                </div>
+                <div className="kv-row">
+                  <span className="kv-label">{t("home.syncLease")}</span>
+                  <span className="skeleton" style={{ width: 52, height: 15 }} />
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div className="col-stack">
+            <section className="card" aria-label={t("home.ariaAccess")}>
+              <div className="card-header">
+                <h3 className="card-title">{t("home.accessTitle")}</h3>
+              </div>
+
+              <div className="kv-list">
+                <div className="kv-row">
+                  <span className="kv-label">mDNS</span>
+                  {status ? (
+                    <span className="kv-val mono">
+                      {knownMode === "lan"
+                        ? knownHost
+                        : t("home.mdnsNotPublished")}
+                    </span>
+                  ) : (
+                    <span className="skeleton" style={{ width: 128, height: 15 }} />
+                  )}
+                </div>
+                <div className="kv-row">
+                  <span className="kv-label">REST</span>
+                  <span className="kv-val mono">/api/v1</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-label">MCP</span>
+                  <span className="kv-val mono">POST /mcp</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-label">{t("home.deviceConfirm")}</span>
+                  {status ? (
+                    <span className="kv-val">
+                      {status.auth.high_security
+                        ? t("home.highSecurity")
+                        : t("home.standardSecurity")}
+                    </span>
+                  ) : (
+                    <span className="skeleton" style={{ width: 96, height: 15 }} />
+                  )}
+                </div>
+              </div>
+            </section>
+
+            <section className="card" aria-label={t("home.ariaClients")}>
+              <div className="card-header">
+                <h3 className="card-title">{t("home.activeClientsTitle")}</h3>
+                <span className="skeleton" style={{ width: 56, height: 26 }} />
+              </div>
+
+              <div>
+                {[0, 1, 2].map((idx) => (
+                  <div className="client-row" key={idx}>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 6,
+                        minWidth: 0,
+                      }}
+                    >
+                      <span
+                        className="skeleton"
+                        style={{ width: idx === 0 ? 116 : 92, height: 15 }}
+                      />
+                      <span
+                        className="skeleton"
+                        style={{ width: 148, height: 12 }}
+                      />
+                    </div>
+                    <span
+                      className="skeleton skeleton-pill"
+                      style={{ width: 48, height: 24 }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const snapshot: OverviewSnapshot =
-    !demoMode && syncRunning && syncProgress
+    syncRunning && syncProgress
       ? {
-          ...baseSnapshot,
+          ...liveSnapshot,
           sync: {
             active: true,
-            syncId: syncProgress.syncId ?? baseSnapshot.sync.syncId,
+            syncId: syncProgress.syncId ?? liveSnapshot.sync.syncId,
             clientName: "webui-folder-sync",
             completedFiles: syncProgress.done,
             totalFiles: syncProgress.total,
@@ -220,20 +452,12 @@ export function HomePage({
                 : undefined,
           },
         }
-      : baseSnapshot;
+      : liveSnapshot;
   const isQuiesced = snapshot.storageState === "quiesced";
   const totalTrash = snapshot.volumes.reduce((sum, v) => sum + v.trashItems, 0);
 
   const handleScan = async () => {
     if (isQuiesced || scanning || snapshot.sync.active) return;
-    if (demoMode) {
-      setScanning(true);
-      window.setTimeout(() => {
-        setScanning(false);
-        setScanLabel(t("common.justNow"));
-      }, 900);
-      return;
-    }
     setError(null);
     try {
       await api.triggerScan();
@@ -664,32 +888,6 @@ export function HomePage({
           </section>
         </div>
       </div>
-
-      {/* Show offline demo switcher only when no live musicos-webd is connected */}
-      {demoMode && (
-        <footer className="proto-bar" aria-label={t("home.ariaPreview")}>
-          <span className="proto-label">{t("home.previewBar")}</span>
-          <div className="proto-controls">
-            {(Object.keys(scenarios) as PrototypeScenarioId[]).map((id) => (
-              <button
-                key={id}
-                type="button"
-                className={`seg-btn${scenario === id ? " active" : ""}`}
-                onClick={() => onChangeScenario(id)}
-              >
-                {scenarios[id].label}
-              </button>
-            ))}
-            <button
-              type="button"
-              className="seg-btn"
-              onClick={() => void refreshAuth()}
-            >
-              {t("home.retryConnect")}
-            </button>
-          </div>
-        </footer>
-      )}
     </div>
   );
 }

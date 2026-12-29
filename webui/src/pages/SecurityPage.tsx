@@ -21,31 +21,8 @@ import { formatEpoch } from "../utils/format";
 
 const TOKEN_SCOPES: Scope[] = ["read", "write", "delete", "control"];
 
-const DEMO_SESSIONS: PublicSession[] = [
-  {
-    id: "sess_current",
-    kind: "browser",
-    label: "Firefox · Linux",
-    scopes: ["read", "write", "delete", "manage"],
-    created_at: 1766500000,
-    last_used_at: 1766595000,
-    expires_at: 1769180000,
-    persistent: true,
-  },
-  {
-    id: "tok_beets",
-    kind: "agent",
-    label: "beets-sync",
-    scopes: ["read", "write"],
-    created_at: 1766400000,
-    last_used_at: 1766592000,
-    expires_at: 1768990000,
-    persistent: true,
-  },
-];
-
 export function SecurityPage() {
-  const { me, demoMode, logout } = useAuth();
+  const { me, logout } = useAuth();
   const { lang, t, localizeToken } = useI18n();
   const navigate = useNavigate();
 
@@ -61,10 +38,6 @@ export function SecurityPage() {
   const [copied, setCopied] = useState(false);
 
   const loadSessions = useCallback(async () => {
-    if (demoMode) {
-      setSessions(DEMO_SESSIONS);
-      return;
-    }
     setLoading(true);
     setError(null);
     try {
@@ -79,14 +52,14 @@ export function SecurityPage() {
     } finally {
       setLoading(false);
     }
-  }, [demoMode, localizeToken, t]);
+  }, [localizeToken, t]);
 
   useEffect(() => {
     void loadSessions();
   }, [loadSessions]);
 
   useEffect(() => {
-    if (!pendingConfirmId || demoMode) return;
+    if (!pendingConfirmId) return;
     let alive = true;
     const timer = window.setInterval(async () => {
       try {
@@ -111,7 +84,7 @@ export function SecurityPage() {
       alive = false;
       window.clearInterval(timer);
     };
-  }, [pendingConfirmId, demoMode, loadSessions, localizeToken, t]);
+  }, [pendingConfirmId, loadSessions, localizeToken, t]);
 
   const toggleScope = (sc: Scope) => {
     setTokenScopes((prev) =>
@@ -122,7 +95,7 @@ export function SecurityPage() {
   const handleCreateToken = async (e: FormEvent) => {
     e.preventDefault();
     const clean = tokenName.trim();
-    if (!clean || tokenScopes.length === 0 || demoMode) return;
+    if (!clean || tokenScopes.length === 0) return;
     setCreating(true);
     setError(null);
     setIssuedToken(null);
@@ -147,7 +120,6 @@ export function SecurityPage() {
   };
 
   const handleRevoke = async (id: string) => {
-    if (demoMode) return;
     setError(null);
     try {
       await api.revokeSession(id);
@@ -210,16 +182,14 @@ export function SecurityPage() {
             {t("security.approveAgentCode")}
           </button>
         </div>
-        {!demoMode && (
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={() => void handleLogout()}
-          >
-            <LogOut size={14} />
-            {t("security.logoutCurrent")}
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn btn-danger"
+          onClick={() => void handleLogout()}
+        >
+          <LogOut size={14} />
+          {t("security.logoutCurrent")}
+        </button>
       </div>
 
       {error && <div className="banner banner-warn">{error}</div>}
@@ -296,7 +266,6 @@ export function SecurityPage() {
                           type="button"
                           className="btn btn-sm btn-ghost"
                           onClick={() => void handleRevoke(s.id)}
-                          disabled={demoMode}
                           title={t("security.revoke")}
                         >
                           <Trash2 size={13} />
@@ -390,7 +359,7 @@ export function SecurityPage() {
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={creating || !tokenName.trim() || tokenScopes.length === 0 || demoMode}
+              disabled={creating || !tokenName.trim() || tokenScopes.length === 0}
             >
               {creating ? t("security.submitting") : t("security.generateToken")}
             </button>

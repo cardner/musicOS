@@ -18,25 +18,11 @@ import {
   type DirEntryItem,
   type RootName,
 } from "../api/client";
-import { useAuth } from "../context/AuthContext";
 import { useTransfer } from "../context/TransferContext";
 import { useI18n } from "../i18n";
 import { formatBytes, formatEpoch } from "../utils/format";
 
-const DEMO_ENTRIES: Record<string, DirEntryItem[]> = {
-  "/sd": [
-    { name: "Playlists", path: "/sd/Playlists", kind: "dir", size: 0, mtime: 1766590000 },
-    { name: "Ryuichi Sakamoto", path: "/sd/Ryuichi Sakamoto", kind: "dir", size: 0, mtime: 1766580000 },
-    { name: "Hikaru Utada", path: "/sd/Hikaru Utada", kind: "dir", size: 0, mtime: 1766500000 },
-    { name: "01 - Opening.flac", path: "/sd/01 - Opening.flac", kind: "file", size: 28_400_000, mtime: 1766585000 },
-  ],
-  "/internal": [
-    { name: "Demo", path: "/internal/Demo", kind: "dir", size: 0, mtime: 1766400000 },
-  ],
-};
-
 export function FilesPage() {
-  const { demoMode } = useAuth();
   const { lang, t, localizeToken } = useI18n();
   const {
     uploads,
@@ -65,13 +51,6 @@ export function FilesPage() {
 
   const loadDir = useCallback(
     async (target: string) => {
-      if (demoMode) {
-        const list = DEMO_ENTRIES[target] ?? [];
-        setEntries(list);
-        setTotal(list.length);
-        setError(null);
-        return;
-      }
       setLoading(true);
       setError(null);
       try {
@@ -90,7 +69,7 @@ export function FilesPage() {
         setLoading(false);
       }
     },
-    [demoMode, localizeToken, t]
+    [localizeToken, t]
   );
 
   useEffect(() => {
@@ -132,7 +111,7 @@ export function FilesPage() {
 
   const handleMkdir = async () => {
     const clean = mkdirName.trim();
-    if (!clean || demoMode) return;
+    if (!clean) return;
     setError(null);
     try {
       await api.mkdir(`${dirPath}/${clean}`);
@@ -149,7 +128,7 @@ export function FilesPage() {
   };
 
   const handleMove = async () => {
-    if (!moveTarget || !moveDest.trim() || demoMode) return;
+    if (!moveTarget || !moveDest.trim()) return;
     setError(null);
     try {
       await api.movePath(moveTarget.path, moveDest.trim(), overwrite);
@@ -166,7 +145,6 @@ export function FilesPage() {
   };
 
   const handleDelete = async (entry: DirEntryItem) => {
-    if (demoMode) return;
     setError(null);
     try {
       await api.deleteFile(entry.path);
@@ -405,7 +383,7 @@ export function FilesPage() {
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="row-actions">
-                        {entry.kind === "file" && !demoMode && (
+                        {entry.kind === "file" && (
                           <a
                             className="btn btn-sm btn-ghost"
                             href={`/api/v1/files/${encodeVirtualPath(entry.path)}`}

@@ -69,16 +69,6 @@ export function defaultBands(): EqBand[] {
   ];
 }
 
-export function demoBands(): EqBand[] {
-  return [
-    { index: 0, type: "low_shelf", fc: 70, q: 0.7, gain: 4.0, on: true },
-    { index: 1, type: "peak", fc: 320, q: 1.2, gain: -2.0, on: true },
-    { index: 2, type: "peak", fc: 1100, q: 1.0, gain: 1.5, on: true },
-    { index: 3, type: "peak", fc: 5200, q: 2.2, gain: -3.0, on: true },
-    { index: 4, type: "high_shelf", fc: 10500, q: 0.7, gain: 2.0, on: true },
-  ];
-}
-
 export const BUILTIN_PRESETS: Array<{
   id: string;
   labelKey: TranslationKey;

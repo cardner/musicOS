@@ -7,13 +7,11 @@ import {
   Square,
   Upload,
 } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
 import { useTransfer } from "../context/TransferContext";
 import { useI18n } from "../i18n";
 import { formatBytes, formatEpoch } from "../utils/format";
 
 export function SyncPage() {
-  const { demoMode } = useAuth();
   const { lang, t } = useI18n();
   const {
     syncStatus: status,
@@ -258,7 +256,7 @@ export function SyncPage() {
                   type="button"
                   className="btn btn-primary"
                   onClick={() => void handleRunBatchSync()}
-                  disabled={!plan.space.fits || running || demoMode}
+                  disabled={!plan.space.fits || running}
                 >
                   <Play size={14} />
                   {t("sync.startSync", { count: toTransferCount })}
