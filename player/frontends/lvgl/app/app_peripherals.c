@@ -28,7 +28,8 @@ void periph_bt_status(PlayerUI *ui, SettingsBtStatus *st) {
     st->initializing = !strcmp(b->state, "init");
     st->powered = b->powered;
     st->scanning = !strcmp(b->state, "scanning") || b->discovering;
-    st->pairing = !strcmp(b->state, "pairing") || !strcmp(b->state, "connecting");
+    st->pairing = !strcmp(b->state, "pairing");
+    st->connecting = !strcmp(b->state, "connecting");
     st->connected = !strcmp(b->state, "connected") || b->current[0];
     snprintf(st->current, sizeof(st->current), "%s", b->current);
     snprintf(st->codec, sizeof(st->codec), "%s", b->codec[0] ? b->codec : "SBC");

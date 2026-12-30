@@ -179,29 +179,44 @@ static void live_scan_cb(lv_event_t *e) {
     }
 }
 
+static int bt_addr_is_paired(const SettingsUI *s, const char *addr) {
+    if (!s || !addr || !addr[0]) return 0;
+    for (int i = 0; i < s->bt.device_count; i++)
+        if (!strcmp(s->bt.devices[i].address, addr))
+            return s->bt.devices[i].paired ? 1 : 0;
+    return 0;
+}
+
 static void live_row_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
     lv_obj_t *row = lv_event_get_current_target_obj(e);
     const char *addr = (const char *)lv_obj_get_user_data(row);
     if (!addr || !addr[0]) return;
+    int paired = 0;
     snprintf(s->bt_last_addr, sizeof(s->bt_last_addr), "%s", addr);
     for (int i = 0; i < s->bt.device_count; i++)
-        if (!strcmp(s->bt.devices[i].address, addr))
+        if (!strcmp(s->bt.devices[i].address, addr)) {
             snprintf(s->bt_pair_name, sizeof(s->bt_pair_name), "%s",
                      s->bt.devices[i].name);
+            paired = s->bt.devices[i].paired ? 1 : 0;
+            break;
+        }
     if (s->bt.connected && !strcmp(addr, s->bt.current)) {
         s->bt_details = 1;
         settings_build_page(s);
         return;
     }
-    snprintf(s->bt_last_addr, sizeof(s->bt_last_addr), "%s", addr);
-    if (s->hooks.bt_pair && s->hooks.bt_pair(s->hooks.ctx, addr) >= 0) {
-        s->bt.pairing = 1;
+    int (*act)(void *, const char *) =
+        (paired && s->hooks.bt_connect) ? s->hooks.bt_connect : s->hooks.bt_pair;
+    if (act && act(s->hooks.ctx, addr) >= 0) {
+        s->bt.pairing = paired ? 0 : 1;
+        s->bt.connecting = paired ? 1 : 0;
         s->bt_modal_dismissed = 0;
         s->bt_error_dismissed = 0;
         settings_build_page(s);
     } else {
-        show_toast(s, TR(STR_BT_PAIR_START_ERR));
+        show_toast(s, TR(paired ? STR_BT_CONNECT_START_ERR
+                                : STR_BT_PAIR_START_ERR));
     }
 }
 
@@ -222,6 +237,7 @@ static void live_details_cb(lv_event_t *e) {
 static void live_modal_close_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
     s->bt.pairing = 0;
+    s->bt.connecting = 0;
     s->bt_modal_dismissed = 1;
     settings_build_page(s);
 }
@@ -235,10 +251,13 @@ static void live_error_close_cb(lv_event_t *e) {
 
 static void live_retry_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
-    if (s->hooks.bt_pair && s->bt_last_addr[0] &&
-        s->hooks.bt_pair(s->hooks.ctx, s->bt_last_addr) >= 0) {
+    int paired = bt_addr_is_paired(s, s->bt_last_addr);
+    int (*act)(void *, const char *) =
+        (paired && s->hooks.bt_connect) ? s->hooks.bt_connect : s->hooks.bt_pair;
+    if (act && s->bt_last_addr[0] && act(s->hooks.ctx, s->bt_last_addr) >= 0) {
         s->bt.error[0] = 0;
-        s->bt.pairing = 1;
+        s->bt.pairing = paired ? 0 : 1;
+        s->bt.connecting = paired ? 1 : 0;
         s->bt_modal_dismissed = 0;
         s->bt_error_dismissed = 0;
     } else {
@@ -429,8 +448,10 @@ static void bt_pair_modal_make(SettingsUI *s) {
     /* The page used to build this modal twice, and the second copy - the
      * one drawn on top - was the centred one.  Keep one block, centred,
      * with the pairing target name preferred over the connected one. */
-    lv_obj_t *t = ui_label_new(panel, TR(STR_BT_PAIRING), s->fonts->text_lg,
-                               C_STRONG, 0, 96);
+    lv_obj_t *t = ui_label_new(panel,
+                               s->bt.pairing ? TR(STR_BT_PAIRING)
+                                             : TR(STR_BT_CONNECTING),
+                               s->fonts->text_lg, C_STRONG, 0, 96);
     lv_obj_set_width(t, 360);
     lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
     const char *who = s->bt_pair_name[0] ? s->bt_pair_name
@@ -441,6 +462,7 @@ static void bt_pair_modal_make(SettingsUI *s) {
     ui_label_dot(dn, 312, 28, LV_TEXT_ALIGN_CENTER);
     bt_live_button(s, panel, 24, 196, 312, 44, TR(STR_CLOSE), 0,
                    live_modal_close_cb, s);
+    s->pg.bt.pair_modal_title = t;
     s->pg.bt.pair_modal_name = dn;
 }
 
@@ -516,7 +538,8 @@ void build_bt_pair(SettingsUI *s) {
     s->pg.bt.scan_btn = scan;
     s->pg.bt.scan_label = lv_obj_get_child(scan, 0);
 
-    if (s->bt.pairing && !s->bt_modal_dismissed) bt_pair_modal_make(s);
+    if ((s->bt.pairing || s->bt.connecting) && !s->bt_modal_dismissed)
+        bt_pair_modal_make(s);
     if (s->bt_details) live_details_panel(s);
 
     bt_pair_layout(s);
@@ -626,17 +649,24 @@ void refresh_bt(SettingsUI *s) {
         lv_label_set_text(s->pg.bt.scan_label,
                           s->bt.scanning ? TR(STR_BT_STOP_SCAN) : TR(STR_BT_SCAN_NEARBY));
 
-    int want_pair = s->bt.pairing && !s->bt_modal_dismissed;
+    int want_pair = (s->bt.pairing || s->bt.connecting) && !s->bt_modal_dismissed;
     if (want_pair && !s->bt_modal) bt_pair_modal_make(s);
     else if (!want_pair && s->bt_modal) {
         lv_obj_delete(s->bt_modal);
         s->bt_modal = NULL;
+        s->pg.bt.pair_modal_title = NULL;
         s->pg.bt.pair_modal_name = NULL;
-    } else if (want_pair && s->pg.bt.pair_modal_name) {
-        const char *who = s->bt_pair_name[0] ? s->bt_pair_name
-                        : (s->bt.current_name[0] ? s->bt.current_name
-                                                 : TR(STR_BT_DEVICE_FALLBACK));
-        lv_label_set_text(s->pg.bt.pair_modal_name, who);
+    } else if (want_pair) {
+        if (s->pg.bt.pair_modal_title)
+            lv_label_set_text(s->pg.bt.pair_modal_title,
+                              s->bt.pairing ? TR(STR_BT_PAIRING)
+                                            : TR(STR_BT_CONNECTING));
+        if (s->pg.bt.pair_modal_name) {
+            const char *who = s->bt_pair_name[0] ? s->bt_pair_name
+                            : (s->bt.current_name[0] ? s->bt.current_name
+                                                     : TR(STR_BT_DEVICE_FALLBACK));
+            lv_label_set_text(s->pg.bt.pair_modal_name, who);
+        }
     }
 
     if (!s->bt_details && s->bt_sheet) {

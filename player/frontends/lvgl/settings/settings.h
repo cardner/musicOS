@@ -40,6 +40,7 @@ typedef struct {
     int powered;
     int scanning;
     int pairing;
+    int connecting;
     int connected;
     char current[SETTINGS_BT_ADDR];
     char current_name[SETTINGS_BT_NAME];

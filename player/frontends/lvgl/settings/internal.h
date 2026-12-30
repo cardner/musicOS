@@ -324,6 +324,7 @@ typedef struct {              /* PAGE_BLUETOOTH and its sub-pages */
     lv_obj_t *header_scan;
     lv_obj_t *details_rate;
     lv_obj_t *details_delay;
+    lv_obj_t *pair_modal_title;
     lv_obj_t *pair_modal_name;
     lv_obj_t *init_label;
 } SettingsBtRefs;

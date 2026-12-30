@@ -107,7 +107,8 @@ int settings_bt_equal(const SettingsBtStatus *a, const SettingsBtStatus *b) {
      * per-device rows below are the part the old check missed. */
     if (a->available != b->available || a->initializing != b->initializing ||
         a->powered != b->powered || a->scanning != b->scanning ||
-        a->pairing != b->pairing || a->connected != b->connected ||
+        a->pairing != b->pairing || a->connecting != b->connecting ||
+        a->connected != b->connected ||
         a->auto_off_s != b->auto_off_s || a->device_count != b->device_count)
         return 0;
     if (strcmp(a->current, b->current) || strcmp(a->error, b->error) ||

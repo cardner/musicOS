@@ -601,7 +601,7 @@ int settings_ui_page_is_text(const SettingsUI *s) {
 int settings_ui_overlay_modal_active(const SettingsUI *s) {
     if (!s) return 0;
     return s->bt_details ||
-           (s->bt.pairing && !s->bt_modal_dismissed) ||
+           ((s->bt.pairing || s->bt.connecting) && !s->bt_modal_dismissed) ||
            s->usb_dac_modal != NULL ||
            /* The 60 Hz touch-helper dialog is a modal too: it sits under
             * s->overlay, so the panel scene painted over it (UI-01). */

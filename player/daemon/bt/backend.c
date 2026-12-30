@@ -1224,8 +1224,17 @@ int bt_backend_request_pair(const char *address)
     snprintf(c.address, sizeof(c.address), "%s", address ? address : "");
     if (!c.address[0]) return -1;
     if (already_queued(CMD_PAIR, c.address)) return 0;
+    int paired = 0;
+    pthread_mutex_lock(&g_bt_snap_mu);
+    for (int i = 0; i < g_bt_snap.device_count; i++)
+        if (!strcmp(g_bt_snap.devices[i].address, c.address) &&
+            g_bt_snap.devices[i].paired) {
+            paired = 1;
+            break;
+        }
+    pthread_mutex_unlock(&g_bt_snap_mu);
     int rc = submit_async(&c);
-    if (rc == 0) snap_state(BT_STATE_PAIRING);
+    if (rc == 0) snap_state(paired ? BT_STATE_CONNECTING : BT_STATE_PAIRING);
     return rc;
 }
 
