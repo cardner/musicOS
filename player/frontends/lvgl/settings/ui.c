@@ -433,8 +433,8 @@ static SettingsPage page_from_name(const char *name, int *option_kind) {
         return PAGE_WIFI;
     if (!strcmp(name, "airplay") || !strcmp(name, "settings-airplay"))
         return PAGE_AIRPLAY;
-    if (!strcmp(name, "web") || !strcmp(name, "settings-web"))
-        return PAGE_WEB;
+    if (!strncmp(name, "web", 3) || !strcmp(name, "settings-web"))
+        return !strcmp(name, "web-sync") ? PAGE_WEB_SYNC : PAGE_WEB;
     if (!strncmp(name, "bluetooth-", 10) || !strncmp(name, "settings-bluetooth-", 19) ||
         !strncmp(name, "bt-", 3) || !strncmp(name, "settings-bt-", 12))
         return PAGE_BT_PAIR;

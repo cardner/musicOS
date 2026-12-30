@@ -220,6 +220,24 @@ void periph_web_status(PlayerUI *ui, SettingsWebStatus *st) {
     st->lease_remaining_s = w->lease_remaining_s;
     st->quiescing = w->quiescing ? 1 : 0;
     (void)i18n_localize(w->error, st->error, sizeof(st->error));
+    for (int i = 0; i < w->sync_host_count && i < SETTINGS_SYNC_HOSTS_MAX; i++) {
+        const MfSyncHost *h = &w->sync_hosts[i];
+        SettingsSyncHost *o = &st->sync_hosts[st->sync_host_count++];
+        snprintf(o->id, sizeof(o->id), "%s", h->id);
+        snprintf(o->name, sizeof(o->name), "%s", h->name);
+        o->ready = h->ready ? 1 : 0;
+        o->expired = h->expired ? 1 : 0;
+        o->last_seen = h->last_seen;
+    }
+    const MfSyncRequest *r = &w->sync_request;
+    SettingsSyncRequest *q = &st->sync_request;
+    snprintf(q->host_id, sizeof(q->host_id), "%s", r->host_id);
+    snprintf(q->name, sizeof(q->name), "%s", r->name);
+    snprintf(q->state, sizeof(q->state), "%s", r->state);
+    snprintf(q->reason, sizeof(q->reason), "%s", r->reason);
+    snprintf(q->message, sizeof(q->message), "%s", r->message);
+    q->done = r->done;
+    q->total = r->total;
 }
 
 int periph_web_cmd(PlayerUI *ui, int kind, const char *arg, int flag) {
@@ -232,6 +250,7 @@ int periph_web_cmd(PlayerUI *ui, int kind, const char *arg, int flag) {
     case 2: rc = mf_cmd_web_pair_start(ui->mf, &op); break;
     case 3: rc = mf_cmd_web_pair_stop(ui->mf, &op); break;
     case 4: rc = mf_cmd_web_revoke_all(ui->mf, &op); break;
+    case 5: rc = mf_cmd_web_sync_request(ui->mf, arg, &op); break;
     default: return -1;
     }
     return rc == MF_OK ? 1 : -1;
