@@ -18,6 +18,7 @@
 #include "frontends/lvgl/ui/ui_list.h"
 #include "frontends/lvgl/ui/ui_shell.h"
 #include "frontends/lvgl/ui/ui_theme.h"
+#include "frontends/lvgl/ui/ui_transition.h"
 #include "frontends/lvgl/ui/ui_widgets.h"
 
 #include <ctype.h>
@@ -124,11 +125,17 @@ struct BrowserUI {
     lv_obj_t *title;
     lv_obj_t *subtitle;
     lv_obj_t *back_btn;
+    lv_obj_t *sort_btn;          /* header dropdown of the artist lists */
+    lv_obj_t *sort_label;
+    lv_obj_t *sort_scrim;        /* holds the open menu */
+    lv_obj_t *sort_item[ARTIST_LIST_COUNT];
+    int sort_open;
     lv_obj_t *host;
     UiList list;                 /* windowed row pool (ui_list.c) */
     PoolRow pool[B_POOL];
 
     int visible;
+    int artist_list;             /* ArtistList */
     BrowserPage page;
     BrowserPage stack[B_STACK_MAX];
     int depth;
@@ -228,13 +235,29 @@ void browser_bind_row(UiList *l, int slot, int index);
 void build_lib_root(BrowserUI *b);
 void build_lib_tracks(BrowserUI *b);
 void build_lib_albums(BrowserUI *b);
-void build_lib_artists(BrowserUI *b);
 void build_lib_hires_root(BrowserUI *b);
 void build_lib_hires_tracks(BrowserUI *b);
 void build_lib_hires_albums(BrowserUI *b);
-void build_lib_hires_artists(BrowserUI *b);
 void build_lib_filter(BrowserUI *b, int by_album, int hires_only);
 void build_lib_artist_albums(BrowserUI *b, int hires_only);
+
+/* Fill b->sort_buf with the visible tracks in display order. */
+int browser_lib_order(BrowserUI *b, int hires_only);
+/* Albums in a run of library indices that is in display order. */
+int browser_count_albums(const int *idx, int n);
+const char *artist_name(const MfTrackInfo *t);
+const char *album_artist_name(const MfTrackInfo *t);
+const char *album_artist_display(const char *name);
+
+/* ---- artist lists (artists.c) and their header switch --------------- */
+void build_lib_artists(BrowserUI *b);
+void build_lib_hires_artists(BrowserUI *b);
+/* Artists among the first `n` tracks of b->sort_buf. */
+int browser_count_artists(const BrowserUI *b, int n);
+void sort_menu_create(BrowserUI *b);
+int sort_menu_close(BrowserUI *b);   /* 1 when it was open */
+/* Show the switch on the artist lists only, and mark the current choice. */
+void sort_menu_update(BrowserUI *b);
 
 /* Origin arg2 of a queue started from an artist's flat track list; an artist
  * origin without it opens the artist's album page. */
@@ -252,8 +275,9 @@ int browser_item_track(BrowserItem *it);
  *      with / \ : * ? " < > | in the name written as _
  *   2. artist.{jpg,jpeg,png} in an album's folder or up to two levels above
  *   3. folder.{jpg,jpeg,png} in such a folder when it is named after the
- *      artist */
-const char *album_artist_name(const MfTrackInfo *t);
+ *      artist
+ * Only albums credited to the artist are searched: the folder of an album they
+ * are a guest on holds somebody else's picture. */
 const char *browser_artist_image(BrowserItem *it);
 
 /* On the All Tracks pages, fill queue_buf with every track in display order,

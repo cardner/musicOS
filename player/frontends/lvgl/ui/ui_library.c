@@ -71,6 +71,10 @@ static int key_cmp(const char *a, const char *b, const char *unknown_tok) {
     return text_cmp(a, b);
 }
 
+int ui_lib_artist_cmp(const char *a, const char *b) {
+    return key_cmp(a, b, UI_LIB_UNKNOWN_ARTIST);
+}
+
 static const char *album_artist_key(const MfTrackInfo *t) {
     if (t->album_artist[0]) return t->album_artist;
     if (t->artist[0]) return t->artist;

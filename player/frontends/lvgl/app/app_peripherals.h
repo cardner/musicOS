@@ -46,6 +46,8 @@ int  periph_lockscreen_get(PlayerUI *ui);
 int  periph_lockscreen_set(PlayerUI *ui, int on);
 int  periph_battery_pct_get(PlayerUI *ui);
 int  periph_battery_pct_set(PlayerUI *ui, int on);
+int  periph_artist_list_get(PlayerUI *ui);
+void periph_artist_list_set(PlayerUI *ui, int list);
 
 void periph_usbdac_status(PlayerUI *ui, UsbDacStatus *out);
 int periph_usbdac_scope(PlayerUI *ui, int32_t *dst, int max_frames,
