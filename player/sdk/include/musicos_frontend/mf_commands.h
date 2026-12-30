@@ -137,6 +137,11 @@ MfError mf_cmd_bt_forget(MfClient *mf, const char *address, MfOpId *op_out);
 MfError mf_cmd_bt_set_auto_off(MfClient *mf, int seconds, MfOpId *op_out);
 MfError mf_cmd_bt_set_codec(MfClient *mf, const char *codec,
                             const char *ldac_quality, MfOpId *op_out);
+/* Confirm (apply) or cancel+delete a pending BlueALSA codec addon drop-in.
+ * action: "install" | "remove".  confirm=true applies it; confirm=false
+ * cancels and deletes the drop-in file. */
+MfError mf_cmd_bt_addon_decide(MfClient *mf, const char *action, bool confirm,
+                               MfOpId *op_out);
 
 /* CONSYS Wi-Fi & wireless SSH (wifi.*, ADR-0101). */
 MfError mf_cmd_wifi_power(MfClient *mf, bool on, MfOpId *op_out);

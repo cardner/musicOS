@@ -367,7 +367,9 @@ static void settings_open_btsink_async(void *ctx) {
 }
 
 static void settings_open_btsink_cb(void *ctx) {
-    if (ctx) lv_async_call(settings_open_btsink_async, ctx);
+    if (!ctx) return;
+    lv_async_call_cancel(settings_open_btsink_async, ctx);
+    lv_async_call(settings_open_btsink_async, ctx);
 }
 
 static void settings_get_wifi_cb(void *ctx, SettingsWifiStatus *st) { periph_wifi_status((PlayerUI *)ctx, st); }

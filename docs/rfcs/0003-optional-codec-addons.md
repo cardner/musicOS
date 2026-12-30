@@ -89,11 +89,12 @@ Update [S41bluealsa](../../br2-external/board/musicos/rootfs-overlay/etc/init.d/
 Two zero-friction ways for users to install their locally built `musicos-addon-bluealsa-armv7.tar.gz`:
 1. **SSH install (immediate)**:
    - Unpack into `/opt3/musicOS/addons/bluealsa/` and run `/etc/init.d/S41bluealsa restart`.
-2. **Optional USB / internal-storage drop-in installer (no SSH required)**:
-   - On boot (in `S41bluealsa` or a small helper invoked before it), if `/contents/musicOS/addons/bluealsa.tar.gz` exists:
-     - Validate archive structure (no absolute paths, no `..`, regular files/symlinks only, bounded size ≤ 8 MiB, valid `manifest.env` matching `BUILDROOT_VERSION`).
-     - Extract atomically into `/opt3/musicOS/addons/bluealsa.new`, swap into `/opt3/musicOS/addons/bluealsa`, and rename the source file to `bluealsa.tar.gz.installed` (or `.rejected` with a short `.log` on failure).
-   - Uninstall by deleting `/opt3/musicOS/addons/bluealsa/` (or placing an empty `/contents/musicOS/addons/bluealsa.remove` trigger) and rebooting.
+2. **Optional USB / internal-storage drop-in installer (no SSH required, on-device confirmation required)**:
+   - `S41bluealsa start` **never** silently extracts or applies drop-in files on boot (preventing unattended code execution if a file is written to internal storage over UMS).
+   - Instead, `musicosd` detects `/contents/musicOS/addons/bluealsa.tar.gz` (install) or `/contents/musicOS/addons/bluealsa.remove` (uninstall) via `lstat()` only (without reading or decompressing the archive) and surfaces a blocking confirmation modal on the main UI (`musicos-shell`).
+   - The user must explicitly choose between:
+     - **Install / Uninstall (Continue)**: `musicos-shell` sends `bt.addon_decide` (`primary`/`controller` only; blocked for `webd` and `observer`), and `musicosd` runs `/etc/init.d/S41bluealsa apply-install` or `apply-remove` asynchronously. `apply-install` validates archive structure (no symlinks, no absolute paths, no `..`, regular files/symlinks only, bounded size ≤ 8 MiB, valid `manifest.env` matching `BUILDROOT_VERSION`), swaps atomically into `/opt3/musicOS/addons/bluealsa`, renames the archive to `bluealsa.tar.gz.installed` (or `.rejected` with `.log` on failure), and restarts `bluealsa` immediately (no reboot required).
+     - **Cancel & Delete**: `musicosd` unlinks the pending drop-in file (`bluealsa.tar.gz` or `bluealsa.remove`) without modifying `/opt3/musicOS/addons/bluealsa/` or invoking any script.
 
 ### 5.4 Future Extensibility (FFmpeg)
 If a future release ever splits optional FFmpeg decoders out of the base rootfs, the same `/opt3/musicOS/addons/<name>/` convention applies cleanly: `/opt3/musicOS/addons/ffmpeg/lib/libavcodec.so.*` loaded via `LD_LIBRARY_PATH` in the `musicosd` init script, gated by the same `BUILDROOT_VERSION` manifest check and fallback.
@@ -118,13 +119,14 @@ Steps performed inside `ghcr.io/musicos-for-walkman/musicos-br2-base:<tag>` (or 
 
 ## 7. Security & Failure Modes
 
-- **Archive traversal / symlink escape**: Drop-in `/contents/musicOS/addons/bluealsa.tar.gz` extraction must validate tar entries (reject leading `/`, `..`, device nodes, or symlinks pointing outside the addon directory) and enforce a strict size limit (≤ 8 MiB) before swapping into `/opt3/musicOS/addons/bluealsa`.
+- **Unattended drop-in RCE mitigation**: Drop-in files under `/contents/musicOS/addons/` (`bluealsa.tar.gz` / `bluealsa.remove`) are never auto-installed or auto-removed during `S41bluealsa start`, and `musicosd` never reads or decompresses an unconfirmed archive (`lstat()` only). Execution requires explicit on-device confirmation via `bt.addon_decide` (restricted to `primary` / `controller` roles; denied to `webd` and `observer`), and tapping outside the modal scrim does not trigger deletion.
+- **Archive traversal / symlink escape**: Confirmed `apply-install` extraction validates tar entries (rejects symlink archives, leading `/`, `..`, device nodes, or symlinks pointing outside the addon directory) and enforces a strict size limit (≤ 8 MiB) before swapping into `/opt3/musicOS/addons/bluealsa`.
 - **ABI drift after Buildroot upgrade**: Enforced by comparing `BUILDROOT_VERSION` in `manifest.env` against `/etc/musicos-release`; stale addons are skipped cleanly with automatic fallback to `/usr/bin/bluealsa`.
 - **Crash loop protection**: If the addon fails to start, `S41bluealsa` immediately falls back to built-in `/usr/bin/bluealsa` rather than leaving Bluetooth dead.
 
 ## 8. Resolved Decisions
 
 1. **Base `libldac` source**: Public `br2-external/package/libldac/libldac.mk` now defaults to upstream AOSP `platform/external/libldac` (pinned commit `eeee1a3f5f8df1282e3a6d297085885fd886737b`, installing `libldacBT_enc.so.2` + `libldacBT_abr.so.2` only, no `ldacBT-dec.pc`). `open-vela/external_libldac` is gated behind `BR2_PACKAGE_LIBLDAC_DECODER` (default `n`, local/private builds only) and the local addon builder.
-2. **Drop-in USB install**: Included in `S41bluealsa` alongside SSH installation, with strict 8 MiB size cap, archive entry type/path traversal checks, symlink escape rejection, non-executing `manifest.env` key-value parsing, atomic swap, `.installed`/`.rejected`+`.log` status handling, and `bluealsa.remove` uninstall trigger.
+2. **Drop-in USB install**: Supported via `S41bluealsa apply-install` / `apply-remove` gated behind an on-device confirmation modal (`musicosd` `lstat()` monitor + `bt.addon_decide` RPC restricted to `primary`/`controller` + main-UI modal offering **Install/Uninstall** vs **Cancel & Delete**). `S41bluealsa start` never silently processes drop-ins on boot; confirmed installs enforce the 8 MiB size cap, archive entry type/path traversal checks, symlink escape rejection, non-executing `manifest.env` key-value parsing, atomic swap, and `.installed`/`.rejected`+`.log` status handling.
 3. **Device status visibility**: `S41bluealsa` writes `/run/musicos/bluealsa-addon.status` (`state=builtin|active|fallback`, `codecs=...`, optional `reason=...`), and the on-device `Settings -> About` page displays a **Bluetooth Codecs** row showing whether the built-in stack, a local addon (with its enabled codecs), or a fallback is active.
 4. **Local monolithic build flags**: Kept `MUSICOS_ENABLE_FDK_AAC=1` in [scripts/buildroot.sh](../../scripts/buildroot.sh) and added matching `MUSICOS_ENABLE_LDAC_DEC=1` for private monolithic builds, alongside `scripts/build-codec-addon.sh` for fast standalone addon bundles.

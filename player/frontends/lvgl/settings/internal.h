@@ -313,6 +313,7 @@ typedef struct {              /* PAGE_BLUETOOTH and its sub-pages */
     lv_obj_t *dev_empty;
     struct {
         lv_obj_t *row;
+        lv_obj_t *icon;
         lv_obj_t *name;
         lv_obj_t *state;
     } dev[SETTINGS_BT_MAX];
@@ -562,6 +563,14 @@ void web_close_modals(SettingsUI *s);
 int  web_modal_active(const SettingsUI *s);
 int  web_handle_back(SettingsUI *s);
 /* 1 Hz in-place update of the Bluetooth page/rows (REF-12). */
+lv_obj_t *bt_live_card(lv_obj_t *parent, int x, int y, int w, int h);
+lv_obj_t *bt_live_button(SettingsUI *s, lv_obj_t *parent, int x, int y,
+                         int w, int h, const char *text, int filled,
+                         lv_event_cb_t cb, void *user);
+void bt_live_sink_cb(lv_event_t *e);
+const char *bt_auto_off_label(int seconds);
+int bt_power_display_on(const SettingsUI *s);
+const char *bt_power_display_text(const SettingsUI *s);
 void refresh_bt(SettingsUI *s);
 void build_bt_pair(SettingsUI *s);
 void build_bt_source(SettingsUI *s);

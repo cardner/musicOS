@@ -113,6 +113,17 @@ static void parse_bt(const JsonVal *obj, MfBtView *out) {
                  sizeof(out->sink_addr));
     mf__json_str(json_get(obj, "sink_codec"), out->sink_codec,
                  sizeof(out->sink_codec));
+    mf__json_str(json_get(obj, "addon_pending"), out->addon_pending,
+                 sizeof(out->addon_pending));
+    mf__json_str(json_get(obj, "addon_file"), out->addon_file,
+                 sizeof(out->addon_file));
+    out->addon_size = json_i64(obj, "addon_size", 0);
+    out->addon_busy = json_boolv(obj, "addon_busy", false);
+    mf__json_str(json_get(obj, "addon_result"), out->addon_result,
+                 sizeof(out->addon_result));
+    out->addon_result_seq = json_i32(obj, "addon_result_seq", out->addon_result_seq);
+    mf__json_str(json_get(obj, "addon_error"), out->addon_error,
+                 sizeof(out->addon_error));
     mf__json_str(json_get(obj, "error"), out->error, sizeof(out->error));
     const JsonVal *devs = json_get(obj, "devices");
     int n = 0;

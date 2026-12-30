@@ -138,14 +138,15 @@ Request parameters: `protocol_version: 2` (integer, must equal `2`), `client` (s
 | `region.set` | W | Update and persist `timezone` / `clock_24h` / `ntp_auto` (`region.conf`) |
 | `region.set_time` | W | Set system clock manually (`epoch_s`, syncs RTC on device; `NOT_SUPPORTED` on desktop) |
 | `region.ntp_sync` | W | Trigger async NTP time sync (`BUSY` if already running) |
-| `bt.get` | R | Bluetooth adapter, peer list, negotiated/preferred codec, LDAC quality, and auto-off timer |
+| `bt.get` | R | Bluetooth adapter, peer list, negotiated/preferred codec, LDAC quality, auto-off timer, and pending codec add-on drop-in status |
 | `bt.power` | W | Power Bluetooth adapter on/off |
 | `bt.scan` | W | Start/stop device discovery |
 | `bt.pair` | W | Pair with peer |
 | `bt.connect` | W | Connect or disconnect peer |
 | `bt.forget` | W | Remove paired device (`address`) |
 | `bt.set_auto_off` | W | Set idle auto-off timeout in seconds (`bt.conf`) |
-| `bt.set_codec` | W | Set preferred A2DP codec (`auto`/`LDAC`/`AAC`/`SBC`) and LDAC quality (`abr`/`hq`/`sq`/`mq`), hot-switching when connected |
+| `bt.set_codec` | W | Set preferred A2DP codec (`auto`/`LDAC`/`aptX-HD`/`aptX`/`AAC`/`SBC`) and LDAC quality (`abr`/`hq`/`sq`/`mq`), hot-switching when connected |
+| `bt.addon_decide` | W | Confirm (`apply-install`/`apply-remove`) or cancel and delete a pending BlueALSA codec add-on drop-in (`action: "install"\|"remove"`, `confirm: 0\|1`; `primary` / `controller` only) |
 | `wifi.get` | R | Wi-Fi status, scan results, saved networks, and wireless SSH state |
 | `wifi.power` | W | Toggle Wi-Fi power (`on: 0\|1`, default off, persisted in `prefs.json`) |
 | `wifi.scan` | W | Trigger active 2.4 GHz scan |

@@ -17,6 +17,10 @@
 #   - Runtime addon directory: /opt3/musicOS/addons/bluealsa/
 #   - Optional USB/internal drop-in archive: /contents/musicOS/addons/bluealsa.tar.gz
 #   - Optional uninstall trigger: /contents/musicOS/addons/bluealsa.remove
+#   - Drop-ins are NEVER silently applied during `start`/`restart` (prevents
+#     unattended code execution from internal storage).  They are only applied
+#     after explicit on-device user confirmation via `apply-install` /
+#     `apply-remove`.
 #   - Strictly validates Buildroot ABI (`BUILDROOT_VERSION`) and archive safety,
 #     automatically falling back to built-in /usr/bin/bluealsa on any mismatch
 #     or startup failure.
@@ -206,25 +210,35 @@ reject_dropin() {
 	fi
 }
 
-handle_dropin() {
-	expected_br="$1"
+apply_remove() {
+	rm -rf "$ADDON_DIR" "$ADDON_DIR.old" "$ADDON_BASE/.bluealsa.staging" 2>/dev/null || true
+	rm -f "$DROPIN_REMOVE" 2>/dev/null || true
+	sync 2>/dev/null || true
+	log_info "removed bluealsa addon via confirmed request"
+	stop >/dev/null 2>&1 || true
+	start
+}
 
-	if [ -e "$DROPIN_REMOVE" ]; then
-		rm -rf "$ADDON_DIR" "$ADDON_DIR.old" "$ADDON_BASE/.bluealsa.staging" 2>/dev/null || true
-		rm -f "$DROPIN_REMOVE" 2>/dev/null || true
-		log_info "removed bluealsa addon via $DROPIN_REMOVE"
+apply_install() {
+	expected_br="$(read_kv "$MUSICOS_RELEASE" buildroot)"
+
+	if [ -L "$DROPIN_TAR" ]; then
+		reject_dropin "drop-in archive must not be a symlink"
+		return 1
 	fi
-
-	[ -f "$DROPIN_TAR" ] || return 0
+	if [ ! -f "$DROPIN_TAR" ]; then
+		log_warn "no drop-in archive at $DROPIN_TAR"
+		return 1
+	fi
 
 	if ! mkdir -p "$ADDON_BASE" 2>/dev/null || [ ! -w "$ADDON_BASE" ]; then
 		log_warn "$ADDON_BASE is not writable; skipping drop-in install"
-		return 0
+		return 1
 	fi
 
 	if ! err="$(validate_dropin_tar "$DROPIN_TAR")"; then
 		reject_dropin "$err"
-		return 0
+		return 1
 	fi
 
 	staging="$ADDON_BASE/.bluealsa.staging"
@@ -233,7 +247,7 @@ handle_dropin() {
 	if ! (gzip -dc "$DROPIN_TAR" | tar -xof - -C "$staging") 2>/dev/null; then
 		rm -rf "$staging"
 		reject_dropin "tar extraction failed"
-		return 0
+		return 1
 	fi
 
 	# Support either top-level `manifest.env` or a single `bluealsa/` wrapper dir.
@@ -245,7 +259,7 @@ handle_dropin() {
 	if ! err="$(validate_addon_dir "$payload" "$expected_br")"; then
 		rm -rf "$staging"
 		reject_dropin "$err"
-		return 0
+		return 1
 	fi
 
 	rm -rf "$ADDON_DIR.old"
@@ -267,7 +281,20 @@ handle_dropin() {
 		fi
 		rm -rf "$staging"
 		reject_dropin "atomic swap into $ADDON_DIR failed"
+		return 1
 	fi
+
+	stop >/dev/null 2>&1 || true
+	start || return 1
+	st="$(read_kv "$STATUS_FILE" state)"
+	if [ "$st" != "active" ]; then
+		reason="$(read_kv "$STATUS_FILE" reason)"
+		if [ -w "$DROPIN_DIR" ]; then
+			printf 'rejected: %s\n' "${reason:-startup_failed}" > "$DROPIN_TAR.log" 2>/dev/null || true
+		fi
+		return 1
+	fi
+	return 0
 }
 
 launch_daemon() {
@@ -298,7 +325,6 @@ pid_alive() {
 
 start() {
 	br_ver="$(read_kv "$MUSICOS_RELEASE" buildroot)"
-	handle_dropin "$br_ver"
 	fallback_reason=""
 
 	if [ -d "$ADDON_DIR" ]; then
@@ -363,5 +389,11 @@ case "$1" in
 	start|stop|restart)
 		if [ "$1" = restart ]; then stop; start; else "$1"; fi
 		;;
-	*) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+	apply-install)
+		apply_install
+		;;
+	apply-remove)
+		apply_remove
+		;;
+	*) echo "Usage: $0 {start|stop|restart|apply-install|apply-remove}"; exit 1 ;;
 esac

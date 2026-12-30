@@ -159,13 +159,16 @@ void btsink_build_waiting(BtSinkUI *u) {
                                        p->name[0] ? i18n_localize(p->name, ploc, sizeof(ploc))
                                                   : TR(STR_BTSINK_BT_DEVICE),
                                        u->fonts->text_base, C_STRONG, 24, 12);
-            ui_label_dot(n, 300, 26, LV_TEXT_ALIGN_LEFT);
+            ui_label_dot(n, 316, 26, LV_TEXT_ALIGN_LEFT);
             ui_label_new(row, p->address, u->fonts->text_xs, C_DIM, 24, 44);
-            if (p->connected)
-                ui_label_new(row, TR(STR_CONNECTED), u->fonts->text_xs, C_ACCENT, 288, 44);
-            lv_obj_t *forget = ui_button(row, 344, 22, 100, 40, TR(STR_FORGET),
-                                         u->fonts->text_sm, UI_BTN_OUTLINE,
-                                         btsink_forget_cb, u);
+            if (p->connected) {
+                lv_obj_t *conn = ui_label_new(row, TR(STR_CONNECTED),
+                                              u->fonts->text_xs, C_ACCENT, 216, 44);
+                ui_label_dot(conn, 128, 22, LV_TEXT_ALIGN_LEFT);
+            }
+            lv_obj_t *forget = ui_button(row, UI_SCREEN_W - 24 - 100, 22, 100, 40,
+                                         TR(STR_FORGET), u->fonts->text_sm,
+                                         UI_BTN_OUTLINE, btsink_forget_cb, u);
             snprintf(u->peer_addr[i], sizeof(u->peer_addr[i]), "%s", p->address);
             lv_obj_set_user_data(forget, u->peer_addr[i]);
             btsink_add_line(u->body, y + 83);

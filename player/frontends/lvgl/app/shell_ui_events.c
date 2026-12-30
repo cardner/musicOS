@@ -15,6 +15,7 @@
 #include "frontends/lvgl/ui/ui_art.h"
 #include "frontends/lvgl/ui/ui_internal.h"
 #include "frontends/lvgl/ui/web_confirm_ui.h"
+#include "frontends/lvgl/ui/bt_addon_ui.h"
 #include "musicos_frontend/mf.h"
 #include "musicos_platform/present.h"
 #include "frontends/lvgl/app/indev_lvgl.h"
@@ -37,6 +38,64 @@ int g_ui_ready;
 static int g_batt_pct = -1;
 static int g_batt_chg;
 static int g_batt_mv = -1;
+static int32_t g_seen_addon_result_seq = -1;
+
+static void on_bt_addon_decide(void *ctx, const char *action, int confirm) {
+    (void)ctx;
+    if (!g_mf || !action || !action[0]) return;
+    MfOpId op = 0;
+    MfError rc = mf_cmd_bt_addon_decide(g_mf, action, confirm != 0, &op);
+    if (rc != MF_OK) {
+        ui_show_toast(&g_ui, TR(STR_BT_ADDON_TOAST_FAILED));
+        return;
+    }
+    if (confirm) {
+        int is_remove = !strcmp(action, "remove");
+        ui_show_toast(&g_ui, TR(is_remove ? STR_BT_ADDON_TOAST_REMOVING
+                                          : STR_BT_ADDON_TOAST_INSTALLING));
+    }
+}
+
+void shell_sync_bt_addon_modal(const MfBtView *bt) {
+    if (!bt || !bt->present) return;
+    if (g_seen_addon_result_seq < 0) {
+        g_seen_addon_result_seq = bt->addon_result_seq;
+    } else if (bt->addon_result_seq > g_seen_addon_result_seq) {
+        g_seen_addon_result_seq = bt->addon_result_seq;
+        if (!strcmp(bt->addon_result, "installed")) {
+            ui_show_toast(&g_ui, TR(STR_BT_ADDON_TOAST_INSTALLED));
+        } else if (!strcmp(bt->addon_result, "removed")) {
+            ui_show_toast(&g_ui, TR(STR_BT_ADDON_TOAST_REMOVED));
+        } else if (!strcmp(bt->addon_result, "discarded")) {
+            ui_show_toast(&g_ui, TR(STR_BT_ADDON_TOAST_DISCARDED));
+        } else if (!strcmp(bt->addon_result, "failed")) {
+            if (bt->addon_error[0]) {
+                char msg[192];
+                snprintf(msg, sizeof(msg), TR(STR_BT_ADDON_TOAST_FAILED_FMT),
+                         bt->addon_error);
+                ui_show_toast(&g_ui, msg);
+            } else {
+                ui_show_toast(&g_ui, TR(STR_BT_ADDON_TOAST_FAILED));
+            }
+        }
+    }
+
+    int want = !bt->addon_busy &&
+               (!strcmp(bt->addon_pending, "install") ||
+                !strcmp(bt->addon_pending, "remove"));
+    if (!want) {
+        if (g_ui.bt_addon) bt_addon_ui_hide(g_ui.bt_addon);
+        return;
+    }
+    if (!g_ui.bt_addon && g_ui.content) {
+        g_ui.bt_addon = bt_addon_ui_create(g_ui.content, &g_ui.fonts,
+                                           on_bt_addon_decide, NULL);
+    }
+    if (g_ui.bt_addon) {
+        bt_addon_ui_show(g_ui.bt_addon, bt->addon_pending, bt->addon_file,
+                         bt->addon_size);
+    }
+}
 
 static void on_web_confirm_decide(void *ctx, const char *confirm_id,
                                   int approved) {
@@ -85,7 +144,10 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
         (void)ui_lib_reload();
         shell_region_apply();
         player_ui_sync_view(&g_ui);
-        if (g_mf) sync_web_confirm_modal(&mf_view(g_mf)->web);
+        if (g_mf) {
+            sync_web_confirm_modal(&mf_view(g_mf)->web);
+            shell_sync_bt_addon_modal(&mf_view(g_mf)->bt);
+        }
         shell_sync_screen_from_snapshot(g_mf, &g_ui, &g_screen_off);
         sync_key_capture();
         break;
@@ -106,6 +168,10 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
                 shell_restore_set_mem_resume_wait(0);
                 g_panel_error = present_panel_on() != 0;
                 display_set_paused(0);
+                /* MTKFB_POWEROFF resets command-mode panel GRAM (OTM8018B on
+                 * WM1A); static LVGL modals/pages stay black with backlight on
+                 * until the next dirty tick unless we commit a frame now. */
+                if (!g_panel_error) display_force_redraw();
             }
         } else {
             g_screen_off = 1;
@@ -128,6 +194,7 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
             shell_restore_set_mem_resume_wait(0);
             g_panel_error = present_panel_on() != 0;
             display_set_paused(0);
+            if (!g_panel_error) display_force_redraw();
             sync_key_capture();
         }
         break;
@@ -153,6 +220,7 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
     case MF_EV_BT_CHANGED:
         player_ui_set_bt_indicator(&g_ui, ev->u.bt.bt.powered ? 1 : 0,
                                    ev->u.bt.bt.source_connected ? 1 : 0);
+        shell_sync_bt_addon_modal(&ev->u.bt.bt);
         break;
     case MF_EV_POWER_DIALOG:
         player_ui_power_dialog(&g_ui, ev->u.dialog.open ? 1 : 0);

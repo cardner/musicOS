@@ -553,6 +553,8 @@ void settings_ui_open(SettingsUI *s, const char *page) {
 
 void settings_ui_close(SettingsUI *s) {
     if (!s || !s->visible) return;
+    /* Finish any in-flight transition so cleanup cannot unhide s->overlay later. */
+    ui_transition_finish();
     if (s->page == PAGE_CAL) cal_page_reset(s);
     if (settings_ums_modal_active(s)) {
         /* The modal owns a live UMS session; only hide Settings after the
@@ -585,13 +587,8 @@ void settings_ui_close(SettingsUI *s) {
 lv_obj_t *settings_ui_host(const SettingsUI *s) { return s ? s->host : NULL; }
 lv_obj_t *settings_ui_header(const SettingsUI *s) { return s ? s->header : NULL; }
 
-int settings_ui_is_open(const SettingsUI *s) {
-    return s && s->visible;
-}
-
-unsigned settings_ui_page_gen(const SettingsUI *s) {
-    return s ? s->page_gen : 0;
-}
+int settings_ui_is_open(const SettingsUI *s) { return s && s->visible; }
+unsigned settings_ui_page_gen(const SettingsUI *s) { return s ? s->page_gen : 0; }
 
 int settings_ui_page_is_text(const SettingsUI *s) {
     /* The log viewer and the touch test own full-content widgets; the GPU row

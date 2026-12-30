@@ -157,7 +157,8 @@ static int rpc_method_counts_as_activity(const char *method) {
         "frontend.prefs_set",
         /* device / session */
         "session.set",       "bt.connect",        "bt.pair",
-        "bt.scan",           "bt.power",          "btsink.set",
+        "bt.scan",           "bt.power",          "bt.addon_decide",
+        "btsink.set",
         "wifi.power",        "wifi.scan",         "wifi.connect",
         "wifi.disconnect",   "wifi.forget",       "wifi.config",
         "airplay.enable",    "airplay.scan",      "airplay.connect",

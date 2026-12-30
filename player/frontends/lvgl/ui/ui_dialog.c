@@ -56,7 +56,10 @@ void ui_dialog_create(UiDialog *out, lv_obj_t *parent, const UiFonts *fonts,
     lv_obj_set_style_bg_opa(shade, LV_OPA_70, 0);
     lv_obj_add_flag(shade, LV_OBJ_FLAG_CLICKABLE);
     ui_mark_interactive(shade);
-    lv_obj_add_event_cb(shade, p->cancel_cb, LV_EVENT_CLICKED, p->user);
+    lv_obj_add_event_cb(shade,
+                        p->no_scrim_cancel ? ui_dialog_stop_cb : p->cancel_cb,
+                        LV_EVENT_CLICKED,
+                        p->no_scrim_cancel ? NULL : p->user);
     out->shade = shade;
 
     lv_obj_t *card = ui_obj_new(shade, (UI_SCREEN_W - DIALOG_CARD_W) / 2,
@@ -97,6 +100,23 @@ void ui_dialog_create(UiDialog *out, lv_obj_t *parent, const UiFonts *fonts,
                         p->user);
 
     ui_set_hidden(shade, 1);
+}
+
+void ui_dialog_set_buttons(UiDialog *d, const char *cancel_text,
+                           const char *ok_text, int ok_danger) {
+    if (!d) return;
+    if (d->cancel && cancel_text) {
+        lv_obj_t *l = lv_obj_get_child(d->cancel, 0);
+        if (l) lv_label_set_text(l, cancel_text);
+    }
+    if (d->ok) {
+        if (ok_text) {
+            lv_obj_t *l = lv_obj_get_child(d->ok, 0);
+            if (l) lv_label_set_text(l, ok_text);
+        }
+        lv_obj_set_style_bg_color(d->ok, ok_danger ? C_WARN : C_ACCENT, 0);
+        ui_style_pressed(d->ok, ok_danger ? C_PRESS : C_ACCENT_HI);
+    }
 }
 
 void ui_dialog_hide(UiDialog *d) {

@@ -23,6 +23,7 @@
 
 #include "daemon/audio/audio.h"
 #include "daemon/audio/sfx.h"
+#include "daemon/bt/addon.h"
 #include "daemon/bt/backend.h"
 #include "daemon/bt/prefs.h"
 #include "daemon/wifi/backend.h"
@@ -139,6 +140,27 @@ void daemon_poll(MusicosDaemon *d, int timeout_ms) {
         if (now - d->next_heartbeat_ms >= 5000) {
             d->next_heartbeat_ms = now;
             rpc_server_emit(d->rpc, "state.heartbeat", "{}");
+        }
+        /* Check drop-in codec addon status: reap finished installer every 100 ms,
+         * and lstat() the drop-in dir on the 1 s cadence (skipped while UMS holds
+         * /contents).  Never decompresses or executes drop-ins without confirmation. */
+        {
+            int do_scan = (now - d->next_bt_indicator_ms >= 1000);
+            int woke_prompt = 0;
+            if (bt_addon_tick(storage_ums_active(), do_scan, &woke_prompt)) {
+                if (woke_prompt && d->rpc && rpc_server_has_primary(d->rpc) &&
+                    d->rpc->pm_touch)
+                    d->rpc->pm_touch(d->rpc->pm_ctx);
+                BtSnapshot bs_now;
+                memset(&bs_now, 0, sizeof(bs_now));
+                bt_backend_snapshot(&bs_now);
+                int b_on = bs_now.powered && bs_now.state != BT_STATE_OFF;
+                int b_act = bs_now.current[0] || bs_now.sink_connected;
+                char doc[64];
+                snprintf(doc, sizeof(doc), "{\"on\":%d,\"active\":%d}",
+                         b_on ? 1 : 0, b_act ? 1 : 0);
+                rpc_server_emit(d->rpc, "bt.changed", doc);
+            }
         }
         /* Push the three-state BT indicator instead of letting the frontend
          * poll bt.get: a synchronous poll during A2DP teardown could block the

@@ -61,6 +61,15 @@ static void write_status(JsonWriter *out, const BtSinkStatus *s) {
     json_int(out, "endpoint_ready", s->endpoint_ready);
     json_int(out, "bluealsa_present", s->bluealsa_present);
     json_int(out, "peer_count", s->peer_count);
+    json_arr_open(out, "peers");
+    for (int i = 0; i < s->peer_count && i < BT_SINK_MAX_PEERS; i++) {
+        json_obj_open(out, NULL);
+        json_str(out, "name", s->peers[i].name);
+        json_str(out, "address", s->peers[i].address);
+        json_bool(out, "connected", s->peers[i].connected != 0);
+        json_obj_close(out);
+    }
+    json_arr_close(out);
     json_obj_close(out);
 }
 
