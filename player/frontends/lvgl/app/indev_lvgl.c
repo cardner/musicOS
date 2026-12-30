@@ -9,7 +9,13 @@ static int g_y;
 static int g_down;
 static int g_swallow;
 static int g_quit;
+/* The slider can bounce when it is knocked.  g_hold_raw follows it at once and
+ * is enough to refuse a touch; g_hold, and the message that goes with it, only
+ * changes after the slider has been still for HOLD_SETTLE_MS. */
+#define HOLD_SETTLE_MS 300
 static int g_hold;
+static int g_hold_raw;
+static uint32_t g_hold_moved;
 /* True once touch_read_cb() has actually reported the current press to LVGL.
  * If a complete press+release arrives before the next LVGL read, tap_pending
  * replays one PRESSED frame followed by one RELEASED frame. */
@@ -45,13 +51,18 @@ static void set_hold(int on) {
     if (g_hold_cb) g_hold_cb(g_hold_ctx, on, 1);
 }
 
+static void settle_hold(void) {
+    if (g_hold_raw != g_hold && lv_tick_elaps(g_hold_moved) >= HOLD_SETTLE_MS)
+        set_hold(g_hold_raw);
+}
+
 static void drain_platform(void) {
     MpInputEvent ev;
     while (mp_input_poll(&ev)) {
         switch (ev.kind) {
         case MP_IN_PRESS: {
-            if (g_hold) {
-                if (g_hold_cb) g_hold_cb(g_hold_ctx, 1, 0);
+            if (g_hold || (g_hold_raw && !g_down)) {
+                if (g_hold && g_hold_cb) g_hold_cb(g_hold_ctx, 1, 0);
                 break;
             }
             int was_down = g_down;
@@ -91,7 +102,8 @@ static void drain_platform(void) {
             if (g_key_cb) g_key_cb(ev.keycode, g_key_ctx);
             break;
         case MP_IN_HOLD:
-            set_hold(ev.pressed ? 1 : 0);
+            g_hold_raw = ev.pressed ? 1 : 0;
+            g_hold_moved = lv_tick_get();
             break;
         case MP_IN_QUIT:
             g_quit = 1;
@@ -100,6 +112,7 @@ static void drain_platform(void) {
             break;
         }
     }
+    settle_hold();
 }
 
 static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data) {
@@ -136,6 +149,7 @@ int indev_lvgl_init(lv_display_t *disp) {
     g_swallow = 0;
     g_quit = 0;
     g_hold = 0;
+    g_hold_raw = 0;
     g_reported_pressed = 0;
     g_tap_pending = 0;
 

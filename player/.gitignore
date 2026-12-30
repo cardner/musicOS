@@ -19,6 +19,7 @@ browser_test
 volume_test
 visualizer_test
 eq_test
+hold_test
 jack_test
 queue_order_test
 volume_cal_test

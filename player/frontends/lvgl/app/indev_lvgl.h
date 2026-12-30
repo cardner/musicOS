@@ -10,7 +10,7 @@
 typedef void (*IndevKeyCb)(int keycode, void *ctx);
 typedef int  (*IndevActivityCb)(void *ctx);
 typedef void (*IndevTouchStateCb)(void *ctx, int down);
-/* moved=1: the HOLD switch changed to `on`.  moved=0: a touch was refused. */
+/* moved=1: the HOLD switch settled at `on`.  moved=0: a touch was refused. */
 typedef void (*IndevHoldCb)(void *ctx, int on, int moved);
 
 int  indev_lvgl_init(lv_display_t *disp);
