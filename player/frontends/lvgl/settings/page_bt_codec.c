@@ -49,6 +49,7 @@ static const UiStrId k_ldac_title_ids[] = {
 static const char *const k_ldac_subs[] = {
     NULL, NULL, NULL, NULL,
 };
+#define LDAC_QUALITY_COUNT ((int)(sizeof(k_ldac_values) / sizeof(k_ldac_values[0])))
 
 static void codec_pick_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
@@ -78,7 +79,7 @@ static void ldac_pick_cb(lv_event_t *e) {
     lv_obj_t *row = lv_event_get_current_target_obj(e);
     if (!s) return;
     int idx = (int)(intptr_t)lv_obj_get_user_data(row);
-    if (idx < 0 || idx >= CODEC_COUNT) return;
+    if (idx < 0 || idx >= LDAC_QUALITY_COUNT) return;
     if (!s->hooks.bt_set_codec) {
         show_toast(s, TR(STR_UNAVAILABLE));
         return;
@@ -156,7 +157,7 @@ void build_bt_codec(SettingsUI *s) {
 
     if (caps.has_ldac_enc) {
         y = add_section(s, y + 16, TR(STR_BT_LDAC_SEC));
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < LDAC_QUALITY_COUNT; i++) {
             int active = !strcmp(ldac, k_ldac_values[i]);
             int rh = 80;
             SettingsRow r = add_row(s, y, rh, NULL, TR(k_ldac_title_ids[i]),
