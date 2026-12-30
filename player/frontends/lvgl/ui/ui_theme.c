@@ -30,13 +30,16 @@
  * per table, chosen for at least 4.5:1 against that table's C_BG because the
  * accent is used as text and as a button fill under C_BG text; the edge, row
  * and pressed shades are mixed from it.  No preset is red: C_WARN has to stay
- * recognisable as the error colour.
+ * recognisable as the error colour.  A custom accent is one colour for both
+ * tables and gets the same 4.5:1 from ui_theme_readable().
  */
 
 #include "frontends/lvgl/ui/ui_theme.h"
 #include "shared/fsutil.h"
 
+#include <math.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 
 static const uint32_t k_dark[UI_C_COUNT] = {
@@ -114,23 +117,26 @@ static const uint32_t k_light[UI_C_COUNT] = {
 typedef struct {
     const char *name;      /* theme.conf value */
     uint32_t dark, light;
-    int cool;              /* close to C_SCOPE_R: the right trace turns amber */
 } AccentPreset;
 
 static const AccentPreset k_accents[UI_ACCENT_COUNT] = {
-    [UI_ACCENT_AMBER] =  { "amber",  0xd9ac78, 0x8a5a24, 0 },
-    [UI_ACCENT_ORANGE] = { "orange", 0xf0924a, 0x9a4a10, 0 },
-    [UI_ACCENT_YELLOW] = { "yellow", 0xe8d06a, 0x75600f, 0 },
-    [UI_ACCENT_GREEN] =  { "green",  0x96c983, 0x3f7030, 0 },
-    [UI_ACCENT_TEAL] =   { "teal",   0x6fc7bd, 0x1f7069, 1 },
-    [UI_ACCENT_BLUE] =   { "blue",   0x86b4f0, 0x2a62a8, 1 },
-    [UI_ACCENT_VIOLET] = { "violet", 0xb7a1ec, 0x6a4bb0, 0 },
-    [UI_ACCENT_ROSE] =   { "rose",   0xe89abb, 0x9c3f66, 0 },
+    [UI_ACCENT_AMBER] =  { "amber",  0xd9ac78, 0x8a5a24 },
+    [UI_ACCENT_ORANGE] = { "orange", 0xf0924a, 0x9a4a10 },
+    [UI_ACCENT_YELLOW] = { "yellow", 0xe8d06a, 0x75600f },
+    [UI_ACCENT_GREEN] =  { "green",  0x96c983, 0x3f7030 },
+    [UI_ACCENT_TEAL] =   { "teal",   0x6fc7bd, 0x1f7069 },
+    [UI_ACCENT_BLUE] =   { "blue",   0x86b4f0, 0x2a62a8 },
+    [UI_ACCENT_VIOLET] = { "violet", 0xb7a1ec, 0x6a4bb0 },
+    [UI_ACCENT_ROSE] =   { "rose",   0xe89abb, 0x9c3f66 },
+    [UI_ACCENT_CUSTOM] = { "custom", 0, 0 },   /* g_custom_shown */
 };
 
 static const uint32_t *g_palette = k_dark;
 static UiThemeMode g_mode = UI_THEME_DARK;
 static UiAccent g_accent = UI_ACCENT_AMBER;
+static uint32_t g_custom = 0xd9ac78;
+/* g_custom made readable on each table; ui_theme_rgb() runs per draw. */
+static uint32_t g_custom_shown[2] = { 0xd9ac78, 0x8a5a24 };
 
 /* `pct` percent of `to` over `from`, per channel. */
 static uint32_t mix_rgb(uint32_t from, uint32_t to, int pct) {
@@ -142,7 +148,59 @@ static uint32_t mix_rgb(uint32_t from, uint32_t to, int pct) {
     return out;
 }
 
+static float luminance(uint32_t rgb) {
+    float v[3];
+    for (int i = 0; i < 3; i++) {
+        float x = (float)((rgb >> (16 - 8 * i)) & 0xff) / 255.0f;
+        v[i] = x <= 0.03928f ? x / 12.92f : powf((x + 0.055f) / 1.055f, 2.4f);
+    }
+    return 0.2126f * v[0] + 0.7152f * v[1] + 0.0722f * v[2];
+}
+
+static uint32_t readable_on(uint32_t rgb, int light) {
+    float bg = luminance((light ? k_light : k_dark)[UI_C_BG]) + 0.05f;
+    /* Darkening keeps the hue as it is.  Lightening first raises the
+     * brightness and only then adds white, which would wash the colour out. */
+    uint32_t r = rgb >> 16 & 0xff, g = rgb >> 8 & 0xff, b = rgb & 0xff;
+    uint32_t top = r > g ? r : g;
+    if (b > top) top = b;
+    uint32_t bright = top ? (r * 255 / top) << 16 | (g * 255 / top) << 8 |
+                                b * 255 / top
+                          : 0xffffff;
+    uint32_t out = rgb;
+    for (int pct = light ? 100 : 0; pct <= 200; pct += 2) {
+        if (pct <= 100) out = light ? rgb : mix_rgb(rgb, bright, pct);
+        else out = light ? mix_rgb(rgb, 0x000000, pct - 100)
+                         : mix_rgb(bright, 0xffffff, pct - 100);
+        float c = luminance(out) + 0.05f;
+        if ((light ? bg / c : c / bg) >= 4.5f) break;
+    }
+    return out;
+}
+
+/* Two traces drawn in nearly the same colour cannot be told apart. */
+static int looks_like(uint32_t a, uint32_t b) {
+    int d = 0;
+    for (int shift = 0; shift <= 16; shift += 8)
+        d += abs((int)((a >> shift) & 0xff) - (int)((b >> shift) & 0xff));
+    return d < 75;
+}
+
+uint32_t ui_theme_readable(uint32_t rgb) {
+    return readable_on(rgb & 0xffffff, g_mode == UI_THEME_LIGHT);
+}
+
+uint32_t ui_theme_custom(void) { return g_custom; }
+
+void ui_theme_set_custom(uint32_t rgb) {
+    g_custom = rgb & 0xffffff;
+    g_custom_shown[0] = readable_on(g_custom, 0);
+    g_custom_shown[1] = readable_on(g_custom, 1);
+}
+
 uint32_t ui_theme_accent_rgb(UiAccent accent) {
+    if (accent == UI_ACCENT_CUSTOM)
+        return g_custom_shown[g_mode == UI_THEME_LIGHT];
     if ((unsigned)accent >= (unsigned)UI_ACCENT_COUNT) accent = UI_ACCENT_AMBER;
     return g_mode == UI_THEME_LIGHT ? k_accents[accent].light
                                     : k_accents[accent].dark;
@@ -161,8 +219,8 @@ uint32_t ui_theme_rgb(UiColorId id) {
     case UI_C_ACCENT_EDGE: return light ? mix_rgb(c, 0xffffff, 45)
                                         : mix_rgb(c, 0x000000, 60);
     case UI_C_SCOPE_R:
-        return k_accents[g_accent].cool ? g_palette[UI_C_ACCENT]
-                                        : g_palette[id];
+        return looks_like(c, g_palette[id]) ? g_palette[UI_C_ACCENT]
+                                            : g_palette[id];
     default:               return g_palette[id];
     }
 }
@@ -208,6 +266,13 @@ int ui_theme_set_name(const char *name) {
     return -1;
 }
 
+static int set_custom_hex(const char *hex) {
+    if (strlen(hex) != 6 || strspn(hex, "0123456789abcdefABCDEF") != 6)
+        return -1;
+    ui_theme_set_custom((uint32_t)strtoul(hex, NULL, 16));
+    return 0;
+}
+
 int ui_theme_load(const char *path) {
     char buf[256];
     if (!path || fsutil_read_text(path, buf, sizeof(buf)) < 0) return -1;
@@ -225,6 +290,8 @@ int ui_theme_load(const char *path) {
                 applied |= ui_theme_set_name(value) == 0;
             else if (strcmp(key, "accent") == 0)
                 applied |= set_accent_name(value) == 0;
+            else if (strcmp(key, "custom") == 0)
+                applied |= set_custom_hex(value) == 0;
         }
         line = nl;
     }
@@ -234,7 +301,7 @@ int ui_theme_load(const char *path) {
 int ui_theme_save(const char *path) {
     if (!path) return -1;
     return fsutil_write_atomic_fmt(
-        path, "theme=%s\naccent=%s\n",
+        path, "theme=%s\naccent=%s\ncustom=%06x\n",
         ui_theme_mode() == UI_THEME_LIGHT ? "light" : "dark",
-        k_accents[g_accent].name);
+        k_accents[g_accent].name, (unsigned)g_custom);
 }

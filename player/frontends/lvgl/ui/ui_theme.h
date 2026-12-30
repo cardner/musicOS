@@ -127,6 +127,7 @@ typedef enum {
     UI_ACCENT_BLUE,
     UI_ACCENT_VIOLET,
     UI_ACCENT_ROSE,
+    UI_ACCENT_CUSTOM,     /* the user's own colour, see below */
     UI_ACCENT_COUNT
 } UiAccent;
 
@@ -135,9 +136,17 @@ void       ui_theme_set_accent(UiAccent accent);
 /* The colour `accent` would have in the active mode, for the picker. */
 uint32_t   ui_theme_accent_rgb(UiAccent accent);
 
-/* theme.conf ("theme=light", "accent=blue").  load returns 0 when a value was
- * applied, -1 when the file is missing, unreadable or has nothing usable; save
- * writes both keys atomically. */
+/* UI_ACCENT_CUSTOM: the 0xRRGGBB the user picked, exactly as picked.  It is
+ * kept while a preset is active, so switching back finds it again. */
+uint32_t   ui_theme_custom(void);
+void       ui_theme_set_custom(uint32_t rgb);
+/* `rgb` as it would be shown in the active mode: moved towards white (dark) or
+ * black (light) just far enough to stay readable on C_BG. */
+uint32_t   ui_theme_readable(uint32_t rgb);
+
+/* theme.conf ("theme=light", "accent=blue", "custom=ff8800").  load returns 0
+ * when a value was applied, -1 when the file is missing, unreadable or has
+ * nothing usable; save writes all keys atomically. */
 int        ui_theme_load(const char *path);
 int        ui_theme_save(const char *path);
 

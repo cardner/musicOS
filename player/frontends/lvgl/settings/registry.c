@@ -43,6 +43,8 @@ const SettingsPageDef SETTINGS_PAGE_DEFS[] = {
       { PAGE_ROOT, PAGE_DISPLAY }, 2 },
     { PAGE_ACCENT, STR_SET_PAGE_ACCENT, STR_NONE, build_accent, NULL, 0,
       { PAGE_ROOT, PAGE_DISPLAY }, 2 },
+    { PAGE_ACCENT_CUSTOM, STR_SET_PAGE_ACCENT_CUSTOM, STR_NONE,
+      build_accent_custom, NULL, 0, { PAGE_ROOT, PAGE_DISPLAY, PAGE_ACCENT }, 3 },
     { PAGE_POWER, STR_SET_PAGE_POWER, STR_NONE, build_power, refresh_power,
       0, { PAGE_ROOT }, 1 },
     { PAGE_PLAYBACK, STR_SET_PAGE_PLAYBACK, STR_NONE, build_playback, refresh_playback, 0,

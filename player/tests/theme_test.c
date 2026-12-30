@@ -69,6 +69,27 @@ int main(void) {
         }
     }
 
+    /* Any custom colour ends up readable, and a readable one is not touched. */
+    ui_theme_set_accent(UI_ACCENT_CUSTOM);
+    for (int m = 0; m < 2; m++) {
+        ui_theme_set_mode((UiThemeMode)m);
+        for (uint32_t i = 0; i < 9 * 9 * 9; i++) {
+            uint32_t r = i % 9 * 255 / 8, g = i / 9 % 9 * 255 / 8,
+                     b = i / 81 * 255 / 8, rgb = r << 16 | g << 8 | b;
+            ui_theme_set_custom(rgb);
+            CHECK(ui_theme_custom() == rgb);
+            CHECK(C_ACCENT_RGB == ui_theme_readable(rgb));
+            CHECK(contrast(C_ACCENT_RGB, C_BG_RGB) >= 4.49);
+            CHECK(C_ACCENT_RGB != C_SCOPE_R_RGB);
+            if (contrast(rgb, C_BG_RGB) >= 4.51) CHECK(C_ACCENT_RGB == rgb);
+        }
+    }
+
+    /* Lightening a dark violet leaves it violet, not grey. */
+    ui_theme_set_mode(UI_THEME_DARK);
+    uint32_t v = ui_theme_readable(0x301060);
+    CHECK((v & 0xff) == 0xff && (v & 0xff) - (v >> 8 & 0xff) > 0x60);
+
     char path[] = "/tmp/theme-test.XXXXXX";
     int fd = mkstemp(path);
     CHECK(fd >= 0);
@@ -77,12 +98,15 @@ int main(void) {
         for (int a = 0; a < UI_ACCENT_COUNT; a++) {
             ui_theme_set_mode((UiThemeMode)m);
             ui_theme_set_accent((UiAccent)a);
+            ui_theme_set_custom(0x0a8f3cu);
             CHECK(ui_theme_save(path) == 0);
+            ui_theme_set_custom(0xffffff);
             ui_theme_set_mode(m ? UI_THEME_DARK : UI_THEME_LIGHT);
             ui_theme_set_accent((UiAccent)((a + 1) % UI_ACCENT_COUNT));
             CHECK(ui_theme_load(path) == 0);
             CHECK(ui_theme_mode() == (UiThemeMode)m);
             CHECK(ui_theme_accent() == (UiAccent)a);
+            CHECK(ui_theme_custom() == 0x0a8f3cu);
         }
 
     /* A file from before accents, unknown names, junk, no file. */
@@ -96,6 +120,14 @@ int main(void) {
     CHECK(ui_theme_load(path) == 0);
     CHECK(ui_theme_mode() == UI_THEME_DARK);
     CHECK(ui_theme_accent() == UI_ACCENT_AMBER);
+    ui_theme_set_custom(0x123456);
+    put(path, "custom=12345\n");
+    CHECK(ui_theme_load(path) == -1);
+    put(path, "custom=0x1234\n");
+    CHECK(ui_theme_load(path) == -1);
+    put(path, "custom=\n");
+    CHECK(ui_theme_load(path) == -1);
+    CHECK(ui_theme_custom() == 0x123456);
     put(path, "junk\n");
     CHECK(ui_theme_load(path) == -1);
     unlink(path);
