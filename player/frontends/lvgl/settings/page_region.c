@@ -78,6 +78,24 @@ static void clock_24h_switch_cb(lv_event_t *e) {
                         : STR_SET_REGION_TOAST_24H_OFF));
 }
 
+static void sb_clock_switch_cb(lv_event_t *e) {
+    SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
+    if (!s || !s->pg.region.sb_clock_sw || s->pg.region.updating) return;
+    int on = lv_obj_has_state(s->pg.region.sb_clock_sw, LV_STATE_CHECKED) ? 1 : 0;
+    if (s->hooks.pause_gpu) s->hooks.pause_gpu(s->hooks.ctx, 450.0);
+    if (!s->hooks.region_set_statusbar_clock ||
+        s->hooks.region_set_statusbar_clock(s->hooks.ctx, on) < 0) {
+        s->pg.region.updating = 1;
+        lv_obj_set_state(s->pg.region.sb_clock_sw, LV_STATE_CHECKED, on ? 0 : 1);
+        s->pg.region.updating = 0;
+        show_toast(s, TR(STR_SET_REGION_TOAST_SB_CLOCK_ERR));
+        return;
+    }
+    s->region.statusbar_clock = on;
+    show_toast(s, TR(on ? STR_SET_REGION_TOAST_SB_CLOCK_ON
+                        : STR_SET_REGION_TOAST_SB_CLOCK_OFF));
+}
+
 static void ntp_auto_switch_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
     if (!s || !s->pg.region.ntp_auto_sw || s->pg.region.updating) return;
@@ -168,6 +186,14 @@ void build_region(SettingsUI *s) {
         settings_make_switch(s, &c24, s->region.clock_24h, clock_24h_switch_cb);
     y += 84;
 
+    SettingsRow sbc = add_row(s, y, 84, NULL, TR(STR_SET_REGION_SB_CLOCK),
+                              NULL, NULL, 0, NULL, NULL);
+    ui_label_dot(sbc.title, 300, 34, LV_TEXT_ALIGN_LEFT);
+    s->pg.region.sb_clock_sw =
+        settings_make_switch(s, &sbc, s->region.statusbar_clock,
+                             sb_clock_switch_cb);
+    y += 84;
+
     SettingsRow manual = add_row(s, y, 84, NULL, TR(STR_SET_REGION_MANUAL_TIME),
                                  NULL, NULL, 1,
                                  open_time_editor_cb, s);
@@ -228,6 +254,9 @@ void refresh_region(SettingsUI *s) {
     if (s->pg.region.clock_24h_sw)
         lv_obj_set_state(s->pg.region.clock_24h_sw, LV_STATE_CHECKED,
                          s->region.clock_24h ? 1 : 0);
+    if (s->pg.region.sb_clock_sw)
+        lv_obj_set_state(s->pg.region.sb_clock_sw, LV_STATE_CHECKED,
+                         s->region.statusbar_clock ? 1 : 0);
     if (s->pg.region.ntp_auto_sw)
         lv_obj_set_state(s->pg.region.ntp_auto_sw, LV_STATE_CHECKED,
                          s->region.ntp_auto ? 1 : 0);

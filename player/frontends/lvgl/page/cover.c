@@ -100,6 +100,10 @@ void cover_art_set_long_press_cb(CoverArt *c, lv_event_cb_t cb, void *user) {
 
 lv_obj_t *cover_art_obj(const CoverArt *c) { return c ? c->frame : NULL; }
 
+const lv_image_dsc_t *cover_art_dsc(const CoverArt *c) {
+    return (c && c->data) ? &c->dsc : NULL;
+}
+
 unsigned cover_art_version(const CoverArt *c) { return c ? c->version : 0; }
 
 lv_draw_buf_t *cover_art_snapshot(CoverArt *c, int size)

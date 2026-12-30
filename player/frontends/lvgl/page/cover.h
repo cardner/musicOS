@@ -35,6 +35,9 @@ void cover_art_set_long_press_cb(CoverArt *c, lv_event_cb_t cb, void *user);
 
 /* Root frame, for GPU scenes that snapshot the tile. */
 lv_obj_t *cover_art_obj(const CoverArt *c);
+/* Borrowed descriptor for the active cover image, or NULL when showing the
+ * placeholder.  Valid until the next cover_art_clear() / cover_art_set_image(). */
+const lv_image_dsc_t *cover_art_dsc(const CoverArt *c);
 /* Bumped whenever the artwork or placeholder changes (async cover load). */
 unsigned cover_art_version(const CoverArt *c);
 

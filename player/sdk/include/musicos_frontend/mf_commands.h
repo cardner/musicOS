@@ -208,6 +208,8 @@ MfError mf_cmd_display_set(MfClient *mf, const MfDisplayConfig *config,
  * For mf_cmd_region_set(), NULL timezone or < 0 flags leave fields unchanged. */
 MfError mf_cmd_region_set(MfClient *mf, const char *timezone, int clock_24h,
                           int ntp_auto, MfOpId *op_out);
+MfError mf_cmd_region_set_statusbar_clock(MfClient *mf, bool show,
+                                          MfOpId *op_out);
 MfError mf_cmd_region_set_locale(MfClient *mf, const char *locale,
                                  MfOpId *op_out);
 MfError mf_cmd_region_set_time(MfClient *mf, int64_t epoch_s, MfOpId *op_out);

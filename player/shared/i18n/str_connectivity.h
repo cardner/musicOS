@@ -83,8 +83,8 @@ I18N_ENTRY(STR_BT_LDAC_NOTE, "LDAC 音质需重启蓝牙后生效。", "LDAC qua
 
 /* Wi-Fi (page_wifi.c) */
 I18N_ENTRY(STR_WIFI_SEC_OPEN, "开放", "Open")
-I18N_ENTRY(STR_WIFI_SEC_WPA3_ONLY, "仅 WPA3（不支持）", "WPA3-only (Unsupported)")
-I18N_ENTRY(STR_WIFI_SEC_EAP, "企业网 802.1X（不支持）", "802.1X (Unsupported)")
+I18N_ENTRY(STR_WIFI_SEC_WPA3_ONLY, "仅 WPA3", "WPA3-only")
+I18N_ENTRY(STR_WIFI_SEC_EAP, "企业网 802.1X", "WPA Enterprise")
 I18N_ENTRY(STR_WIFI_HW_NOT_READY, "硬件未就绪", "Hardware not ready")
 I18N_ENTRY(STR_WIFI_STARTING, "正在开启…", "Turning on…")
 I18N_ENTRY(STR_WIFI_CONNECTING, "正在连接…", "Connecting…")

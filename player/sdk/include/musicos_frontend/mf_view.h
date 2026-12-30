@@ -449,6 +449,7 @@ typedef struct MfRegionView {
     char timezone[48];
     char locale[16];
     bool clock_24h;
+    bool statusbar_clock;
     bool ntp_auto;
     bool ntp_syncing;
     int64_t ntp_last_ok;

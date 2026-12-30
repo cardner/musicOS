@@ -351,6 +351,8 @@ static SettingsPage page_from_name(const char *name, int *option_kind) {
     if (!strcmp(name, "ums") || !strcmp(name, "settings-ums")) return PAGE_USB;
     if (!strcmp(name, "root") || !strcmp(name, "settings")) return PAGE_ROOT;
     if (!strcmp(name, "about") || !strcmp(name, "settings-about")) return PAGE_ABOUT;
+    if (!strcmp(name, "connectivity") || !strcmp(name, "settings-connectivity"))
+        return PAGE_CONNECTIVITY;
     if (!strcmp(name, "licenses") || !strcmp(name, "license") ||
         !strcmp(name, "settings-licenses")) return PAGE_LICENSES;
     if (!strcmp(name, "device-info") || !strcmp(name, "settings-device-info") ||

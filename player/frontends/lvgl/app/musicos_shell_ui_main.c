@@ -21,6 +21,7 @@
 
 #include "lvgl/lvgl.h"
 
+#include "frontends/lvgl/app/app_peripherals.h"
 #include "frontends/lvgl/app/app_runtime.h"
 #include "frontends/lvgl/eq/eq_frontend.h"
 #include "frontends/lvgl/app/shell_restore.h"
@@ -367,13 +368,15 @@ int main(int argc, char **argv) {
     sync_key_capture();
     shell_battery_update();
     shell_region_apply();
+    periph_shell_prefs_register(&g_ui);
     {
         const MfView *v = mf_view(g_mf);
         if (v) {
             player_ui_set_bt_indicator(&g_ui, v->bt.powered ? 1 : 0,
                                        v->bt.source_connected ? 1 : 0);
             player_ui_set_wifi_indicator(&g_ui, v->wifi.powered ? 1 : 0,
-                                         v->wifi.connected ? 1 : 0);
+                                         v->wifi.connected ? 1 : 0,
+                                         v->wifi.rssi);
             player_ui_set_airplay_indicator(&g_ui, v->airplay.connected ? 1 : 0);
             shell_sync_bt_addon_modal(&v->bt);
         }
