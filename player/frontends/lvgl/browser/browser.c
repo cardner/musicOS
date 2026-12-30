@@ -155,6 +155,7 @@ static void make_shell(BrowserUI *b, lv_obj_t *parent) {
     b->title = sh.title;
     b->subtitle = sh.subtitle;
     b->host = sh.host;
+    sort_menu_create(b);
 
     UiListParams lp = {
         .row_h = B_ROW_H,
@@ -400,7 +401,7 @@ static void browser_gpu_sync(BrowserUI *b)
     /* Every browser page is a row list (library root/tracks/albums/artists,
      * m3u, files), so the GPU row scene applies to all of them. */
     int want = b->gpu && b->visible && !ui_transition_busy() &&
-               !b->modal && !b->drawer_open && !b->folder_open;
+               !b->modal && !b->drawer_open && !b->folder_open && !b->sort_open;
     if (want && !b->gpu_active) {
         if (browser_gpu_start(b) != 0) {
             /* No scene on this target (host / wasm): fall back to LVGL and
@@ -696,6 +697,7 @@ void build_page(BrowserUI *b) {
     lv_obj_set_y(b->title, no_sub ? 26 : 10);
     ui_set_hidden(b->subtitle, no_sub);
     ui_set_hidden(b->back_btn, 0);
+    sort_menu_update(b);
 
     switch (b->page.type) {
     case BP_M3U_TRACKS: build_m3u_tracks(b); break;
@@ -804,6 +806,7 @@ static void browser_transition(BrowserUI *b, int direction) {
 static void back_cb(lv_event_t *e) {
     BrowserUI *b = (BrowserUI *)lv_event_get_user_data(e);
     if (!b || ui_transition_busy()) return;
+    if (sort_menu_close(b)) return;
     LOG_I("browser", "back depth=%d page=%d\n", b->depth, b->page.type);
     if (b->depth > 0) {
         b->page = b->stack[--b->depth];
@@ -1329,6 +1332,7 @@ void browser_ui_close(BrowserUI *b) {
     if (!b || !b->visible) return;
     folder_sheet_close(b);
     m3u_menu_close(b);
+    sort_menu_close(b);
     browser_gpu_stop(b);
     b->visible = 0;
     ui_set_hidden(b->overlay, 1);

@@ -56,7 +56,7 @@ int track_has_artist(const MfTrackInfo *t, const char *name) {
         if (!strcmp(t->artists[i], name)) return 1;
     /* Files without an ARTISTS tag fall back to the display credit, exactly
      * like the store's library_track_artists(). */
-    return n == 0 && !strcmp(t->artist, name);
+    return n == 0 && !strcmp(artist_name(t), name);
 }
 
 int album_matches(const MfTrackInfo *t, const char *album,
@@ -78,17 +78,18 @@ static int track_by_artist(const MfTrackInfo *t, const char *name, int mode) {
     return track_has_artist(t, name);
 }
 
-/* Artist pages show the albums credited to the artist.  Song info can also
- * open an artist who only appears on other people's albums; those pages fall
- * back to the track credits instead of being empty. */
-static int artist_mode(const char *name) {
+/* Artist pages follow the grouping chosen for the artist list.  Song info and
+ * older queues can also open a name that only exists in the other grouping
+ * (a guest, or "Various Artists"); those pages use it instead of being empty. */
+static int artist_mode(const BrowserUI *b, const char *name) {
+    int by_track = b->artist_list == ARTIST_LIST_TRACK_ARTIST;
+    int want = by_track ? LIST_ARTIST : LIST_ALBUM_ARTIST;
     int total = ui_lib_count();
     for (int i = 0; i < total; i++) {
         const MfTrackInfo *t = ui_lib_borrow(i);
-        if (t && !t->ignored && track_by_artist(t, name, LIST_ALBUM_ARTIST))
-            return LIST_ALBUM_ARTIST;
+        if (t && !t->ignored && track_by_artist(t, name, want)) return want;
     }
-    return LIST_ARTIST;
+    return by_track ? LIST_ALBUM_ARTIST : LIST_ARTIST;
 }
 
 static int track_index_cmp(const void *pa, const void *pb) {
@@ -118,6 +119,11 @@ static int collect_order(int *out, int cap, int mode,
     return n;
 }
 
+int browser_lib_order(BrowserUI *b, int hires_only) {
+    return collect_order(b->sort_buf, UI_LIB_MAX_TRACKS, LIST_ALL, NULL, NULL,
+                         hires_only);
+}
+
 /* End of the album run starting at `i` in a sorted index array. */
 static int album_run_end(const int *idx, int n, int i) {
     const MfTrackInfo *t = ui_lib_borrow(idx[i]);
@@ -133,30 +139,13 @@ static int album_run_end(const int *idx, int n, int i) {
     return j;
 }
 
-static int count_albums_in_order(const int *idx, int n) {
+int browser_count_albums(const int *idx, int n) {
     int albums = 0;
     for (int i = 0; i < n; ) {
         i = album_run_end(idx, n, i);
         albums++;
     }
     return albums;
-}
-
-/* End of the album-artist run starting at `i`; the display order sorts by
- * album artist first, so each name forms exactly one run. */
-static int artist_run_end(const int *idx, int n, int i) {
-    const MfTrackInfo *t = ui_lib_borrow(idx[i]);
-    int j = i + 1;
-    while (t && j < n && track_by_artist(ui_lib_borrow(idx[j]),
-                                         album_artist_name(t),
-                                         LIST_ALBUM_ARTIST)) j++;
-    return j;
-}
-
-static int count_artists_in_order(const int *idx, int n) {
-    int artists = 0;
-    for (int i = 0; i < n; artists++) i = artist_run_end(idx, n, i);
-    return artists;
 }
 
 int browser_item_track(BrowserItem *it) {
@@ -238,8 +227,8 @@ int browser_page_add_shuffle(BrowserUI *b) {
 
 void build_lib_root(BrowserUI *b) {
     int n = collect_order(b->sort_buf, UI_LIB_MAX_TRACKS, LIST_ALL, NULL, NULL, 0);
-    int albums = count_albums_in_order(b->sort_buf, n);
-    int artists = count_artists_in_order(b->sort_buf, n);
+    int albums = browser_count_albums(b->sort_buf, n);
+    int artists = browser_count_artists(b, n);
     int hires = collect_order(b->sort_buf, UI_LIB_MAX_TRACKS, LIST_ALL, NULL, NULL, 1);
     char val[32];
     set_section(b, TR(STR_BR_BROWSE));
@@ -281,7 +270,7 @@ void build_lib_albums(BrowserUI *b) {
     int n = collect_order(b->sort_buf, UI_LIB_MAX_TRACKS, LIST_ALL, NULL, NULL, 0);
     char sub[64], val[32];
     snprintf(sub, sizeof(sub), TR(STR_BR_COUNT_ALBUMS),
-             count_albums_in_order(b->sort_buf, n));
+             browser_count_albums(b->sort_buf, n));
     set_section(b, sub);
     for (int i = 0; i < n && b->item_count < B_MAX_ITEMS; ) {
         const MfTrackInfo *t = ui_lib_borrow(b->sort_buf[i]);
@@ -303,44 +292,10 @@ void build_lib_albums(BrowserUI *b) {
     if (b->item_count == 0) set_empty(b, TR(STR_BR_EMPTY_NOT_SCANNED));
 }
 
-static void build_artist_index(BrowserUI *b, int hires_only) {
-    int n = collect_order(b->sort_buf, UI_LIB_MAX_TRACKS, LIST_ALL, NULL, NULL,
-                          hires_only);
-    char sub[64], val[32];
-    snprintf(sub, sizeof(sub), TR(hires_only ? STR_BR_COUNT_HIRES_ARTISTS
-                                             : STR_BR_COUNT_ARTISTS),
-             count_artists_in_order(b->sort_buf, n));
-    set_section(b, sub);
-    for (int i = 0; i < n && b->item_count < B_MAX_ITEMS; ) {
-        const MfTrackInfo *t = ui_lib_borrow(b->sort_buf[i]);
-        if (!t) { i++; continue; }
-        int end = artist_run_end(b->sort_buf, n, i);
-        /* The row's art when there is no artist image: prefer an album with a
-         * cover file over one that may only have embedded art. */
-        int art = b->sort_buf[i];
-        for (int j = i; j < end; j++) {
-            const MfTrackInfo *u = ui_lib_borrow(b->sort_buf[j]);
-            if (u && u->cover[0]) { art = b->sort_buf[j]; break; }
-        }
-        const char *name = album_artist_name(t);
-        snprintf(val, sizeof(val), TR(STR_BR_COUNT_ALBUMS),
-                 count_albums_in_order(b->sort_buf + i, end - i));
-        item_add(b, IT_ARTIST, art, NULL, name, LV_SYMBOL_DIRECTORY,
-                 album_artist_display(name), NULL, val, 1);
-        i = end;
-    }
-    if (b->item_count == 0)
-        set_empty(b, TR(hires_only ? STR_BR_EMPTY_NO_HIRES_ARTISTS
-                                   : STR_BR_EMPTY_NOT_SCANNED));
-}
-
-void build_lib_artists(BrowserUI *b) { build_artist_index(b, 0); }
-void build_lib_hires_artists(BrowserUI *b) { build_artist_index(b, 1); }
-
 void build_lib_hires_root(BrowserUI *b) {
     int n = collect_order(b->sort_buf, UI_LIB_MAX_TRACKS, LIST_ALL, NULL, NULL, 1);
-    int albums = count_albums_in_order(b->sort_buf, n);
-    int artists = count_artists_in_order(b->sort_buf, n);
+    int albums = browser_count_albums(b->sort_buf, n);
+    int artists = browser_count_artists(b, n);
     char val[32];
     set_section(b, TR(STR_BR_BROWSE));
 
@@ -374,7 +329,7 @@ void build_lib_hires_albums(BrowserUI *b) {
     int n = collect_order(b->sort_buf, UI_LIB_MAX_TRACKS, LIST_ALL, NULL, NULL, 1);
     char sub[64], val[32];
     snprintf(sub, sizeof(sub), TR(STR_BR_COUNT_HIRES_ALBUMS),
-             count_albums_in_order(b->sort_buf, n));
+             browser_count_albums(b->sort_buf, n));
     set_section(b, sub);
     for (int i = 0; i < n && b->item_count < B_MAX_ITEMS; ) {
         const MfTrackInfo *t = ui_lib_borrow(b->sort_buf[i]);
@@ -396,7 +351,7 @@ void build_lib_hires_albums(BrowserUI *b) {
 void build_lib_filter(BrowserUI *b, int by_album, int hires_only) {
     const char *name = b->page.arg;
     const char *album_artist = b->page.arg2;
-    int mode = by_album ? LIST_ALBUM : artist_mode(name);
+    int mode = by_album ? LIST_ALBUM : artist_mode(b, name);
     int n = collect_order(b->sort_buf, UI_LIB_MAX_TRACKS, mode,
                           name, album_artist, hires_only);
     char sub[64];
@@ -424,7 +379,7 @@ void build_lib_artist_albums(BrowserUI *b, int hires_only) {
     int n = collect_order(b->sort_buf, UI_LIB_MAX_TRACKS, LIST_ALL, NULL, NULL,
                           hires_only);
     char val[32], sub[64];
-    int albums = 0, tracks = 0, mode = artist_mode(b->page.arg);
+    int albums = 0, tracks = 0, mode = artist_mode(b, b->page.arg);
     item_add(b, IT_ARTIST_TRACKS, -1, NULL, b->page.arg, LV_SYMBOL_AUDIO,
              TR(STR_BR_ALL_TRACKS), NULL, "", 1);
     for (int i = 0; i < n && b->item_count < B_MAX_ITEMS; ) {

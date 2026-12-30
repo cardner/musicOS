@@ -12,6 +12,12 @@
  * one page-stack and one row style; only the data source differs.
  */
 
+typedef enum {
+    ARTIST_LIST_ALBUM_ARTIST = 0,   /* one entry per album artist */
+    ARTIST_LIST_TRACK_ARTIST,       /* every artist credited on a track */
+    ARTIST_LIST_COUNT
+} ArtistList;
+
 typedef struct BrowserUI BrowserUI;
 
 
@@ -37,6 +43,11 @@ typedef struct {
     /* Long-press a track row: open the song-info sheet for this library
      * index.  The browser stays open underneath. */
     void (*on_track_info)(void *ctx, int library_index);
+
+    /* How the artist lists are grouped (ArtistList).  The owner keeps the
+     * choice across restarts. */
+    int (*get_artist_list)(void *ctx);
+    void (*set_artist_list)(void *ctx, int list);
 
     /* Status-bar / shell actions the GPU header strip and its debug env hooks
      * need.  They are injected here instead of calling player_ui_*() from
@@ -72,6 +83,8 @@ int  browser_ui_is_open(const BrowserUI *b);
 void browser_ui_tick(BrowserUI *b);
 /* Scan/DB refresh: rebuild the m3u root and open playlist pages in place. */
 void browser_ui_playlist_index_changed(BrowserUI *b);
+/* The stored grouping of the artist lists arrived or was changed elsewhere. */
+void browser_ui_artist_list_changed(BrowserUI *b);
 void browser_ui_destroy(BrowserUI *b);
 
 /* GPU row textures for the library tracks page (device only).  LVGL keeps

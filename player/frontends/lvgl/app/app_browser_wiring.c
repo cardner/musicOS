@@ -9,6 +9,7 @@
 
 #include "frontends/lvgl/app/app_ports_internal.h"
 #include "frontends/lvgl/app/app_runtime.h"
+#include "frontends/lvgl/app/app_peripherals.h"
 #include "frontends/lvgl/browser/browser.h"
 #include "frontends/lvgl/ui/ui.h"
 #include "frontends/lvgl/page/quick.h"
@@ -48,6 +49,14 @@ static void browser_track_info_cb(void *ctx, int idx) {
     if (t) track_info_open(ui->trackinfo, t);
 }
 
+
+static int browser_get_artist_list_cb(void *ctx) {
+    return periph_artist_list_get((PlayerUI *)ctx);
+}
+
+static void browser_set_artist_list_cb(void *ctx, int list) {
+    periph_artist_list_set((PlayerUI *)ctx, list);
+}
 
 static lv_obj_t *browser_statusbar_cb(void *ctx) {
     (void)ctx;
@@ -91,6 +100,8 @@ static int ensure_browser(PlayerUI *ui) {
         .set_queue = browser_set_queue_cb,
         .set_queue_shuffled = browser_set_queue_shuffled_cb,
         .on_track_info = browser_track_info_cb,
+        .get_artist_list = browser_get_artist_list_cb,
+        .set_artist_list = browser_set_artist_list_cb,
         .statusbar_obj = browser_statusbar_cb,
         .statusbar_version = browser_statusbar_version_cb,
         .status_animating = browser_status_animating_cb,

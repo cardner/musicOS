@@ -33,6 +33,8 @@ unsigned ui_lib_generation(void);
 const MfTrackInfo *ui_lib_borrow(int index);
 int ui_lib_find_path(const char *path);
 int ui_lib_find_id(int id);
+/* Order of two artist names: ignoring case, unknown last. */
+int ui_lib_artist_cmp(const char *a, const char *b);
 /* Album-artist/album/disc/track/title/path order, same as the store. */
 int ui_lib_index_cmp(int a, int b);
 
