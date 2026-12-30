@@ -64,6 +64,23 @@ make -C player host
 make -C player lint
 ```
 
+Alternatively, you can skip building the full Buildroot rootfs from source by downloading a prebuilt rootfs image from [GitHub Releases](https://github.com/musicOS-for-walkman/musicOS/releases) or [GitHub Actions](https://github.com/musicOS-for-walkman/musicOS/actions/workflows/rootfs.yml), then have your coding agent locally build and flash the device-specific `initrd` (`p8` boot image) and optional Bluetooth codec add-ons.
+
+## Similar / Related Projects
+
+### Walkman Custom UIs & Mods
+
+- **[llusbdac](https://github.com/zhangboyang/llusbdac)** — Low-latency USB DAC mode for Linux-based Sony Walkman players, reducing USB DAC audio latency from ~1–2 s to ~50 ms.
+- **[wampy](https://github.com/unknown321/wampy)** — UI add-on and modding toolkit for MT8590 Sony Walkman players (NW-A30/A40/A50, ZX300, WM1A/WM1Z) with Winamp/cassette skins, volume/filter controls, and foundational firmware/recovery documentation (`BACKUP.md`, `MAKING_OF.md`).
+- **[Cinder](https://github.com/superwilso/Cinder)** — Native replacement player UI for the Sony NW-A50 series Walkman that replaces the stock Home application while preserving Sony's native DSP, LDAC, and audio enhancements.
+
+### Walkman Flashing & Recovery Tools Used by musicOS
+
+- **[mediatek_flash_tool](https://github.com/unknown321/mediatek_flash_tool)** — Native Linux CLI flasher (`flash_tool`) for MT8590 Walkman Preloader + DA mode; used as musicOS's primary low-level partition backup, restore, and `bootimg` flashing tool.
+- **[wbrt](https://github.com/unknown321/wbrt)** — Walkman Backup/Restore Tool for MT8590 Walkman players (Windows GUI and source of the `DA.bin` Download Agent used with `flash_tool`).
+- **[mtkclient](https://github.com/bkerler/mtkclient)** — MediaTek Preloader and BROM flashing/recovery tool with MT8590 (`0x8590`) support (pin to v1.63 on MT8590 Walkman models to avoid USB overflow errors).
+- **[Rockbox `scsitool` (`SonyNWDestTool`)](https://www.rockbox.org/wiki/SonyNWDestTool.html)** & **[`upgtool` (`SonyNWUPGTool`)](https://www.rockbox.org/wiki/SonyNWUPGTool.html)** — Rockbox SCSI and UPG utilities for triggering Sony's stock firmware update mode without ADB and inspecting/unpacking `NW_WM_FW.UPG` images.
+
 ## AI-Assisted Development
 
 AI plays a significant role across musicOS development — from hardware research and low-level systems work to application implementation, debugging, and code review. Many parts of the codebase are heavily AI-assisted, while project direction, architecture, design decisions, verification, and long-term maintenance remain strictly under human responsibility.
