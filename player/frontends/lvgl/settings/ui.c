@@ -373,6 +373,7 @@ static SettingsPage page_from_name(const char *name, int *option_kind) {
     if (!strcmp(name, "gpu") || !strcmp(name, "hardware-accel") ||
         !strcmp(name, "settings-gpu") || !strcmp(name, "settings-hardware-accel"))
         return PAGE_GPU;
+    if (!strcmp(name, "accent")) return PAGE_ACCENT;
     if (!strcmp(name, "power") || !strcmp(name, "settings-power")) return PAGE_POWER;
     if (!strcmp(name, "playback") || !strcmp(name, "settings-playback"))
         return PAGE_PLAYBACK;

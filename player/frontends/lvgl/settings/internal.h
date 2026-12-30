@@ -49,6 +49,7 @@ typedef enum {
     PAGE_REGION_TIME,
     PAGE_DISPLAY,
     PAGE_GPU,
+    PAGE_ACCENT,
     PAGE_POWER,
     PAGE_PLAYBACK,
     PAGE_SOUND,
@@ -535,6 +536,9 @@ void settings_build_page(SettingsUI *s);
 /* ---- pages (one builder per module) -------------------------------- */
 void build_display(SettingsUI *s);
 void build_gpu(SettingsUI *s);
+/* Accent picker, and the Display row that opens it; returns the next y. */
+void build_accent(SettingsUI *s);
+int  accent_add_row(SettingsUI *s, int y);
 void load_display(SettingsUI *s);
 void build_power(SettingsUI *s);
 void build_playback(SettingsUI *s);

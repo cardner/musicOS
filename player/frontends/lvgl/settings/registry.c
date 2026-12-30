@@ -41,6 +41,8 @@ const SettingsPageDef SETTINGS_PAGE_DEFS[] = {
       refresh_display, 0, { PAGE_ROOT }, 1 },
     { PAGE_GPU, STR_SET_PAGE_GPU, STR_NONE, build_gpu, NULL, 0,
       { PAGE_ROOT, PAGE_DISPLAY }, 2 },
+    { PAGE_ACCENT, STR_SET_PAGE_ACCENT, STR_NONE, build_accent, NULL, 0,
+      { PAGE_ROOT, PAGE_DISPLAY }, 2 },
     { PAGE_POWER, STR_SET_PAGE_POWER, STR_NONE, build_power, refresh_power,
       0, { PAGE_ROOT }, 1 },
     { PAGE_PLAYBACK, STR_SET_PAGE_PLAYBACK, STR_NONE, build_playback, refresh_playback, 0,
