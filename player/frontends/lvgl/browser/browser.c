@@ -89,6 +89,7 @@ static void make_shell(BrowserUI *b, lv_obj_t *parent) {
         .bind_row = browser_bind_row,
     };
     ui_list_create(&b->list, b->host, &lp);
+    letters_create(b);
 
     ui_set_hidden(b->overlay, 1);
 }
@@ -321,7 +322,8 @@ static void browser_gpu_sync(BrowserUI *b)
     /* Every browser page is a row list (library root/tracks/albums/artists,
      * m3u, files), so the GPU row scene applies to all of them. */
     int want = b->gpu && b->visible && !ui_transition_busy() &&
-               !b->modal && !b->drawer_open && !b->folder_open && !b->sort_open;
+               !b->modal && !b->drawer_open && !b->folder_open &&
+               !b->letters.open && !b->sort_open;
     if (want && !b->gpu_active) {
         if (browser_gpu_start(b) != 0) {
             /* No scene on this target (host / wasm): fall back to LVGL and
@@ -558,6 +560,7 @@ static void scroll_cb(lv_event_t *e) {
     BrowserUI *b = (BrowserUI *)lv_event_get_user_data(e);
     if (!b) return;
     refresh_list(b);
+    letters_scrolled(b);
 }
 
 /* ------------------------------------------------------------------ */
@@ -607,6 +610,7 @@ static const char *page_sub(BrowserUI *b) {
 void build_page(BrowserUI *b) {
     if (!b) return;
     b->lib_gen = ui_lib_generation();
+    letters_close(b);
     browser_items_clear(b);
     b->section_text[0] = 0;
     b->empty_text[0] = 0;
@@ -709,6 +713,7 @@ static void browser_close_now(void *ctx) {
     BrowserUI *b = (BrowserUI *)ctx;
     if (!b || !b->visible) return;
     folder_sheet_close(b);
+    letters_close(b);
     /* Tear the scene down before hiding the page, then repaint the page
      * underneath in the same call: hiding first leaves the last GPU frame on
      * the scanout until the next poll. */
@@ -721,6 +726,7 @@ static void browser_close_now(void *ctx) {
 }
 
 static void browser_transition(BrowserUI *b, int direction) {
+    letters_close(b);
     /* The slide snapshots the current page and rebuilds the next one with
      * LVGL; stop the GPU scene first so both have real row widgets. */
     browser_gpu_stop(b);
@@ -733,6 +739,10 @@ static void back_cb(lv_event_t *e) {
     BrowserUI *b = (BrowserUI *)lv_event_get_user_data(e);
     if (!b || ui_transition_busy()) return;
     if (sort_menu_close(b)) return;
+    if (b->letters.open) {
+        letters_close(b);
+        return;
+    }
     LOG_I("browser", "back depth=%d page=%d\n", b->depth, b->page.type);
     if (b->depth > 0) {
         b->page = b->stack[--b->depth];
@@ -1263,6 +1273,7 @@ void browser_ui_close(BrowserUI *b) {
     folder_sheet_close(b);
     m3u_menu_close(b);
     sort_menu_close(b);
+    letters_close(b);
     browser_gpu_stop(b);
     b->visible = 0;
     ui_set_hidden(b->overlay, 1);
@@ -1279,6 +1290,7 @@ void browser_ui_destroy(BrowserUI *b) {
     folder_sheet_close(b);
     m3u_menu_close(b);
     browser_gpu_stop(b);
+    letters_destroy(b);
     if (b->textpad) {
         ui_textpad_destroy(b->textpad);
         b->textpad = NULL;

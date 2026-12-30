@@ -118,6 +118,19 @@ typedef struct {
     CoverThumb cover;
 } PoolRow;
 
+/* Scroll letter and A-Z grid (letters.c). */
+#define B_LETTERS 27            /* '#', then A-Z */
+typedef struct {
+    lv_obj_t *bubble;           /* large letter, shown while scrolling */
+    lv_obj_t *bubble_label;
+    lv_timer_t *timer;          /* starts the fade once scrolling stops */
+    lv_obj_t *grid;
+    lv_obj_t *cells[B_LETTERS];
+    int first[B_LETTERS];       /* first row of each section, -1 = none */
+    int current;                /* section the bubble shows */
+    int open;                   /* the grid covers the list */
+} LetterIndex;
+
 struct BrowserUI {
     const UiFonts *fonts;
     BrowserHooks hooks;
@@ -151,6 +164,7 @@ struct BrowserUI {
     int lazy_rows;
     BrowserItem lazy[B_LAZY_CACHE];
     int lazy_owner[B_LAZY_CACHE];
+    LetterIndex letters;
     /* Scratch for the display order (library indices) and for the queue
      * snapshot handed to the player.  Both live here so page builds and row
      * taps do not put large arrays on the UI thread's stack. */
@@ -214,6 +228,14 @@ int browser_lazy_track(const BrowserUI *b, int row);
 /* Row `row` (< item_count).  Valid until B_LAZY_CACHE other rows were asked
  * for or the page is rebuilt. */
 BrowserItem *browser_item(BrowserUI *b, int row);
+
+/* ---- scroll letter and A-Z grid (letters.c) ------------------------- */
+void letters_create(BrowserUI *b);
+void letters_destroy(BrowserUI *b);
+/* From the scroll event: shows the letter when a finger moved the list. */
+void letters_scrolled(BrowserUI *b);
+/* Hide the letter and the grid. */
+void letters_close(BrowserUI *b);
 
 /* ---- page stack / rows (browser.c) --------------------------------- */
 void browser_toast(BrowserUI *b, const char *text);

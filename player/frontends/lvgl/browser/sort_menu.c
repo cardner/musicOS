@@ -70,6 +70,7 @@ static void button_cb(lv_event_t *e) {
     BrowserUI *b = lv_event_get_user_data(e);
     if (sort_menu_close(b)) return;
     if (ui_transition_busy() || !page_has_sort(b)) return;
+    letters_close(b);
     for (int i = 0; i < ARTIST_LIST_COUNT; i++) {
         int on = i == b->artist_list;
         lv_obj_t *label = lv_obj_get_child(b->sort_item[i], 0);
