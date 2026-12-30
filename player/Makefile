@@ -58,7 +58,11 @@ FT_LDLIBS   := -L$(FT_DIR)/lib -lfreetype
 FT_DEP      := $(FT_DIR)/lib/libfreetype.so
 endif
 
+# 64-bit file calls: with the 32-bit ones readdir() fails (EOVERFLOW) on exFAT
+# folders whose entries have large inode numbers, and files over 2 GiB do not
+# open.
 CFLAGS  := -O3 -g0 -Wall -Wextra -Wno-unused-parameter -DMUSICOS_SHELL \
+           -U_FILE_OFFSET_BITS -D_FILE_OFFSET_BITS=64 \
            -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard \
            -ffunction-sections -fdata-sections \
            -DLV_CONF_INCLUDE_SIMPLE -DMUSICOS_DEVICE -DMUSICOS_PANEL_H=$(PANEL_H) \
@@ -459,7 +463,7 @@ $(HOST_LIBFRONTEND): $(FRONTEND_OBJS)
 FRONTEND_DEV_BUILD  := $(BUILD)/sdk
 FRONTEND_DEV_OBJS   := $(patsubst sdk/src/%.c,$(FRONTEND_DEV_BUILD)/%.o,$(FRONTEND_SRCS))
 LIBFRONTEND_DEV     := $(BUILD)/libmusicos_frontend.a
-FRONTEND_DEV_CFLAGS := -O2 -g0 -std=c99 -Wall -Wextra -Werror -pedantic \
+FRONTEND_DEV_CFLAGS := -U_FILE_OFFSET_BITS -D_FILE_OFFSET_BITS=64 -O2 -g0 -std=c99 -Wall -Wextra -Werror -pedantic \
                        -D_GNU_SOURCE -DMUSICOS_DEVICE \
                        -Isdk/include -Ishared/wire/include
 
