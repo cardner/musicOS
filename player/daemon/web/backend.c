@@ -6,6 +6,7 @@
  */
 #define _GNU_SOURCE
 #include "daemon/web/backend.h"
+#include "daemon/web/revoke.h"
 #include "daemon/rpc/rpc_internal.h"
 #include "shared/fsutil.h"
 #include "shared/log.h"
@@ -493,6 +494,11 @@ void web_backend_resume_storage(void) {
 
 void web_backend_suspend(void) {
     stop_child(1);
+}
+
+int web_backend_revoke_stored(void) {
+    stop_child(1);              /* the next tick starts it again */
+    return web_revoke_stored(g_web.data_dir);
 }
 
 int web_backend_tick(uint32_t now_ms, const char *wifi_ip, int wifi_connected,

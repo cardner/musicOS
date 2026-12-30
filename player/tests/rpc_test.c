@@ -1342,6 +1342,27 @@ int main(void) {
         /* Turn off cleanly so no child webd lingers. */
         CHECK(musicos_client_call(c, "web.set_mode", "{\"mode\":\"off\"}",
                                   res, sizeof(res), err, sizeof(err)) == 1);
+
+        /* Revoke All with the service off: musicosd deletes the approvals. */
+        char dir[600], file[640];
+        snprintf(dir, sizeof(dir), "%s", g_dbpath);  /* config sits beside it */
+        char *slash = strrchr(dir, '/');
+        CHECK(slash != NULL);
+        if (slash) snprintf(slash, sizeof(dir) - (size_t)(slash - dir), "/web");
+        (void)mkdir(dir, 0755);
+        snprintf(file, sizeof(file), "%s/sessions.json", dir);
+        FILE *sf = fopen(file, "w");
+        CHECK(sf != NULL);
+        if (sf) { fputs("{\"sessions\":[]}", sf); fclose(sf); }
+        CHECK(musicos_client_call(c, "web.revoke_all", "{}", res, sizeof(res),
+                                  err, sizeof(err)) == 1);
+        CHECK(access(file, F_OK) != 0);
+        /* Never claims success while they are still there. */
+        CHECK(mkdir(file, 0755) == 0);
+        CHECK(musicos_client_call(c, "web.revoke_all", "{}", res, sizeof(res),
+                                  err, sizeof(err)) == 0);
+        CHECK(strstr(err, "IO_ERROR") != NULL);
+        (void)rmdir(file);
     }
 
     /* RFC-0003: interactive drop-in codec add-on confirmation guard. */
