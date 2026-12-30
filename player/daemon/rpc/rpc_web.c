@@ -237,12 +237,29 @@ static int m_web_confirm_decide(RpcServer *srv, RpcClient *c,
     return 0;
 }
 
+/* A connected musicos-webd has loaded its approvals and gets every event. */
+static int webd_connected(const RpcServer *srv) {
+    for (int i = 0; i < RPC_MAX_CLIENTS; i++) {
+        const RpcClient *c = &srv->clients[i];
+        if (c->used && c->greeted && c->role == RPC_ROLE_WEBD) return 1;
+    }
+    return 0;
+}
+
 static int m_web_revoke_all(RpcServer *srv, RpcClient *c, const JsonVal *params,
                             JsonWriter *out, const char **code, const char **msg) {
-    (void)c; (void)params; (void)code; (void)msg;
+    (void)c; (void)params;
     web_backend_pair_stop();
+    WebSnapshot snap;
+    web_backend_snapshot(&snap);
+    int heard = snap.running && webd_connected(srv);
     rpc_server_emit(srv, "web.revoke_all", "{\"reason\":\"device_ui\"}");
+    int rc = heard ? 0 : web_backend_revoke_stored();
     rpc_web_emit_changed(srv);
+    if (rc != 0) {
+        fail(code, msg, "IO_ERROR", "stored approvals could not be deleted");
+        return -1;
+    }
     json_obj_open(out, NULL);
     json_bool(out, "ok", 1);
     json_obj_close(out);
