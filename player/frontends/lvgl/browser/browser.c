@@ -50,86 +50,6 @@ void browser_toast(BrowserUI *b, const char *text) {
     if (b && b->hooks.on_toast) b->hooks.on_toast(b->hooks.ctx, text);
 }
 
-void ui_trim(char *s) {
-    char *p = s;
-    while (*p && isspace((unsigned char)*p)) p++;
-    if (p != s) memmove(s, p, strlen(p) + 1);
-    size_t n = strlen(s);
-    while (n && isspace((unsigned char)s[n - 1])) s[--n] = 0;
-}
-
-const char *ui_base_name(const char *path) {
-    const char *p = strrchr(path, '/');
-    return p ? p + 1 : path;
-}
-
-void ui_path_dirname(const char *path, char *out, size_t cap) {
-    const char *p = strrchr(path, '/');
-    if (!p) {
-        snprintf(out, cap, ".");
-        return;
-    }
-    size_t n = (size_t)(p - path);
-    if (n == 0) n = 1;
-    if (n >= cap) n = cap - 1;
-    memcpy(out, path, n);
-    out[n] = 0;
-}
-
-int ui_has_suffix(const char *s, const char *suffix) {
-    size_t n = strlen(s), m = strlen(suffix);
-    return n >= m && !strcasecmp(s + n - m, suffix);
-}
-
-/* One list for the whole player: ui_media_is_audio_path() decides, so the file
- * view can never offer a file the library cannot index (LIB-01). */
-int ui_is_audio(const char *name) {
-    return ui_media_is_audio_path(name);
-}
-
-void ui_human_size(long long bytes, char *out, size_t cap) {
-    if (bytes >= 1024LL * 1024) snprintf(out, cap, "%.1f MB", bytes / 1048576.0);
-    else if (bytes >= 1024) snprintf(out, cap, "%.0f KB", bytes / 1024.0);
-    else snprintf(out, cap, "%lld B", bytes);
-}
-
-void set_section(BrowserUI *b, const char *text) {
-    snprintf(b->section_text, sizeof(b->section_text), "%s", text ? text : "");
-}
-
-void set_empty(BrowserUI *b, const char *text) {
-    snprintf(b->empty_text, sizeof(b->empty_text), "%s", text ? text : "");
-}
-
-void item_add(BrowserUI *b, int type, int index,
-                     const char *path, const char *arg,
-                     const char *icon, const char *title, const char *sub,
-                     const char *value, int chevron) {
-    if (b->item_count >= B_MAX_ITEMS) return;
-    BrowserItem *it = &b->items[b->item_count++];
-    memset(it, 0, sizeof(*it));
-    it->type = type;
-    it->index = index;
-    it->chevron = chevron;
-    if (path) snprintf(it->path, sizeof(it->path), "%s", path);
-    if (arg) snprintf(it->arg, sizeof(it->arg), "%s", arg);
-    if (icon) snprintf(it->icon, sizeof(it->icon), "%s", icon);
-    if (title) snprintf(it->title, sizeof(it->title), "%s", title);
-    if (sub) snprintf(it->sub, sizeof(it->sub), "%s", sub);
-    if (value) snprintf(it->value, sizeof(it->value), "%s", value);
-}
-
-/* ------------------------------------------------------------------ */
-/* m3u                                                                 */
-/* ------------------------------------------------------------------ */
-
-
-/* ------------------------------------------------------------------ */
-/* library                                                             */
-/* ------------------------------------------------------------------ */
-
-
-
 /* ------------------------------------------------------------------ */
 /* shell / pool                                                        */
 /* ------------------------------------------------------------------ */
@@ -218,7 +138,7 @@ void browser_bind_row(UiList *l, int slot, int index) {
      * need row widgets with content. */
     if (b->gpu && b->gpu_active) return;
     PoolRow *r = &b->pool[slot];
-    BrowserItem *it = &b->items[index];
+    BrowserItem *it = browser_item(b, index);
 
     int track_index = browser_item_track(it);
     const MfTrackInfo *t = track_index >= 0 ? ui_lib_borrow(track_index) : NULL;
@@ -264,7 +184,7 @@ static void gpu_row_provider(void *ctx, int index, GpuBrowserRow *out)
 {
     BrowserUI *b = (BrowserUI *)ctx;
     if (!out || index < 0 || index >= b->item_count) return;
-    BrowserItem *it = &b->items[index];
+    BrowserItem *it = browser_item(b, index);
     snprintf(out->title, sizeof out->title, "%s", it->title);
     snprintf(out->sub, sizeof out->sub, "%s", it->sub);
     snprintf(out->value, sizeof out->value, "%s", it->value);
@@ -619,6 +539,12 @@ void refresh_list(BrowserUI *b) {
 void browser_ui_tick(BrowserUI *b) {
     if (!b || !b->visible) return;
     browser_gpu_sync(b);
+    /* Rows made on demand read the library live: rebuild once it changed. */
+    if (b->lazy_rows && ui_lib_generation() != b->lib_gen &&
+        !ui_lib_scanning() && !ui_transition_busy()) {
+        b->page.scroll_y = (int)lv_obj_get_scroll_y(b->host);
+        build_page(b);
+    }
     unsigned version = cover_thumbs_version();
     if (version == b->cover_version) return;
     b->cover_version = version;
@@ -681,7 +607,7 @@ static const char *page_sub(BrowserUI *b) {
 void build_page(BrowserUI *b) {
     if (!b) return;
     b->lib_gen = ui_lib_generation();
-    b->item_count = 0;
+    browser_items_clear(b);
     b->section_text[0] = 0;
     b->empty_text[0] = 0;
     /* Forget the window so the new page always rebinds. */
@@ -939,7 +865,7 @@ static int play_page_queue(BrowserUI *b, int clicked, int from_paths) {
     if (!b->hooks.set_queue || browser_lib_stale(b)) return 0;
     int start = 0;
     int n = browser_full_track_queue(b, clicked, &start);
-    if (n <= 0)
+    if (n <= 0 && !b->lazy_rows)
         n = browser_queue_from_items(b->items, b->item_count, clicked,
                                      from_paths, b->queue_buf,
                                      UI_LIB_MAX_TRACKS, &start);
@@ -955,7 +881,7 @@ static int shuffle_page_queue(BrowserUI *b) {
     if (!b || !b->hooks.set_queue_shuffled || browser_lib_stale(b)) return 0;
     int from_paths = b->page.type == BP_FILES_DIR;
     int n = browser_full_track_queue(b, -1, NULL);
-    if (n <= 0)
+    if (n <= 0 && !b->lazy_rows)
         n = browser_queue_all_from_items(b->items, b->item_count, from_paths,
                                          b->queue_buf, UI_LIB_MAX_TRACKS);
     if (n <= 0) return 0;
@@ -976,7 +902,7 @@ static void row_cb(lv_event_t *e) {
     b->suppress_click = 0;
     int item = (int)(intptr_t)lv_obj_get_user_data(lv_event_get_current_target_obj(e));
     if (item < 0 || item >= b->item_count) return;
-    BrowserItem *it = &b->items[item];
+    BrowserItem *it = browser_item(b, item);
     LOG_I("browser", "row page=%d item=%d type=%d idx=%d\n",
             b->page.type, item, it->type, it->index);
 
@@ -1066,7 +992,7 @@ static void row_long_cb(lv_event_t *e) {
     b->suppress_click = lv_tick_get();
     int item = (int)(intptr_t)lv_obj_get_user_data(lv_event_get_current_target_obj(e));
     if (item < 0 || item >= b->item_count) return;
-    BrowserItem *it = &b->items[item];
+    BrowserItem *it = browser_item(b, item);
     if (it->type == IT_M3U) {
         m3u_menu_open(b, it->path, it->title);
         return;

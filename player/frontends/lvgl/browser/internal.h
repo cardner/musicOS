@@ -35,9 +35,11 @@
 #define B_ROW_H 92
 #define B_POOL 14
 #define B_STACK_MAX 12
-/* Rows on one page.  Enough for the albums of a full library; only the track
- * lists of a very large one are cut off (what they play is not). */
+/* Rows a page can fill in advance.  The All Tracks pages are not bound by it:
+ * their rows are made on demand (browser_item()). */
 #define B_MAX_ITEMS 8000
+/* On-demand rows kept; more than the pool and the GPU atlas show at once. */
+#define B_LAZY_CACHE 32
 #define B_MAX_M3U 64
 #define B_MAX_DIR 400
 
@@ -144,6 +146,11 @@ struct BrowserUI {
      * display cap has already filled B_MAX_ITEMS track rows. */
     BrowserItem items[B_MAX_ITEMS + 1];
     int item_count;
+    /* All Tracks pages: the last `lazy_rows` rows of the page are library
+     * indices in sort_buf; browser_item() turns them into BrowserItems. */
+    int lazy_rows;
+    BrowserItem lazy[B_LAZY_CACHE];
+    int lazy_owner[B_LAZY_CACHE];
     /* Scratch for the display order (library indices) and for the queue
      * snapshot handed to the player.  Both live here so page builds and row
      * taps do not put large arrays on the UI thread's stack. */
@@ -186,7 +193,7 @@ struct BrowserUI {
     UiTextPad *textpad;          /* rename m3u playlist */
 };
 
-/* ---- helpers (browser.c) -------------------------------------------- */
+/* ---- rows and helpers (items.c) ------------------------------------- */
 void ui_trim(char *s);
 const char *ui_base_name(const char *path);
 void ui_path_dirname(const char *path, char *out, size_t n);
@@ -198,6 +205,15 @@ void set_empty(BrowserUI *b, const char *text);
 void item_add(BrowserUI *b, int type, int index, const char *path,
               const char *arg, const char *icon, const char *title,
               const char *sub, const char *value, int chevron);
+void add_track_item(BrowserUI *b, int idx, const char *sub_override);
+void browser_items_clear(BrowserUI *b);
+/* Make the page the first `n` entries of sort_buf, one track row each. */
+void browser_items_lazy(BrowserUI *b, int n);
+/* Library index of an on-demand row, -1 for any other row. */
+int browser_lazy_track(const BrowserUI *b, int row);
+/* Row `row` (< item_count).  Valid until B_LAZY_CACHE other rows were asked
+ * for or the page is rebuilt. */
+BrowserItem *browser_item(BrowserUI *b, int row);
 
 /* ---- page stack / rows (browser.c) --------------------------------- */
 void browser_toast(BrowserUI *b, const char *text);
@@ -227,7 +243,7 @@ int m3u_load(BrowserUI *b, const char *path, int *out, int cap);
 void build_m3u_tracks(BrowserUI *b);
 
 /* ---- library (browser_library.c) ------------------------------------ */
-void add_track_item(BrowserUI *b, int idx, const char *sub_override);
+const char *artist_name(const MfTrackInfo *t);
 void set_last_arg2(BrowserUI *b, const char *arg2);
 void browser_build_row(UiList *l, int slot, lv_obj_t *row);
 void browser_bind_row(UiList *l, int slot, int index);

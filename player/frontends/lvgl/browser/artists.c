@@ -6,15 +6,18 @@
  * (name, track) pairs leaves each artist as one run.
  */
 #include "frontends/lvgl/browser/internal.h"
+#include "frontends/lvgl/ui/ui_sortname.h"
 
 typedef struct {
+    uint64_t prefix;    /* settles most comparisons without folding names */
     const char *name;   /* borrowed from the library row */
     int pos;            /* position in b->sort_buf, i.e. display order */
 } Credit;
 
 static int credit_cmp(const void *pa, const void *pb) {
     const Credit *a = pa, *b = pb;
-    int r = ui_lib_artist_cmp(a->name, b->name);
+    if (a->prefix != b->prefix) return a->prefix < b->prefix ? -1 : 1;
+    int r = !strcmp(a->name, b->name) ? 0 : ui_lib_artist_cmp(a->name, b->name);
     return r ? r : (a->pos > b->pos) - (a->pos < b->pos);
 }
 
@@ -47,9 +50,15 @@ static Credit *collect_credits(const BrowserUI *b, int n, int *count) {
         const MfTrackInfo *t = ui_lib_borrow(b->sort_buf[i]);
         int names = name_count(b, t);
         for (int j = 0; j < names; j++)
-            c[k++] = (Credit){ name_at(b, t, j), i };
+            c[k++] = (Credit){ 0, name_at(b, t, j), i };
     }
-    qsort(c, (size_t)k, sizeof(*c), credit_cmp);
+    /* Display order already keeps album artists together. */
+    if (by_track_artist(b)) {
+        for (int i = 0; i < k; i++)
+            c[i].prefix = strcmp(c[i].name, UI_LIB_UNKNOWN_ARTIST)
+                              ? ui_name_prefix(c[i].name) : UINT64_MAX;
+        qsort(c, (size_t)k, sizeof(*c), credit_cmp);
+    }
     *count = k;
     return c;
 }

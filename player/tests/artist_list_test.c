@@ -24,26 +24,6 @@ const MfTrackInfo *mf_lib_row_at(const MfClient *mf, int i) {
     return i >= 0 && i < g_count ? &g_lib[i] : NULL;
 }
 
-void set_section(BrowserUI *b, const char *text) {
-    snprintf(b->section_text, sizeof(b->section_text), "%s", text);
-}
-void set_empty(BrowserUI *b, const char *text) {
-    snprintf(b->empty_text, sizeof(b->empty_text), "%s", text);
-}
-void item_add(BrowserUI *b, int type, int index, const char *path,
-              const char *arg, const char *icon, const char *title,
-              const char *sub, const char *value, int chevron) {
-    (void)path; (void)icon; (void)chevron;
-    BrowserItem *it = &b->items[b->item_count++];
-    memset(it, 0, sizeof(*it));
-    it->type = type;
-    it->index = index;
-    snprintf(it->arg, sizeof(it->arg), "%s", arg ? arg : "");
-    snprintf(it->title, sizeof(it->title), "%s", title ? title : "");
-    snprintf(it->sub, sizeof(it->sub), "%s", sub ? sub : "");
-    snprintf(it->value, sizeof(it->value), "%s", value ? value : "");
-}
-
 /* ---- library ---------------------------------------------------------- */
 static MfTrackInfo *add(const char *album_artist, const char *album,
                         const char *artist, const char *a0, const char *a1) {
