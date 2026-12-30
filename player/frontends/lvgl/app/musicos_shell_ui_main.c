@@ -339,6 +339,7 @@ int main(int argc, char **argv) {
     if (indev_lvgl_init(display_lv()) == 0) {
         indev_lvgl_set_key_cb(on_key, &g_ui);
         indev_lvgl_set_activity_cb(on_activity, &g_ui);
+        indev_lvgl_set_hold_cb(on_hold, &g_ui);
     }
 #else
     (void)on_key;
@@ -346,6 +347,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "musicos-shell: no touch device\n");
     } else {
         indev_lvgl_set_activity_cb(on_activity, &g_ui);
+        indev_lvgl_set_hold_cb(on_hold, &g_ui);
     }
 #endif
 

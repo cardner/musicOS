@@ -10,6 +10,8 @@
 typedef void (*IndevKeyCb)(int keycode, void *ctx);
 typedef int  (*IndevActivityCb)(void *ctx);
 typedef void (*IndevTouchStateCb)(void *ctx, int down);
+/* moved=1: the HOLD switch changed to `on`.  moved=0: a touch was refused. */
+typedef void (*IndevHoldCb)(void *ctx, int on, int moved);
 
 int  indev_lvgl_init(lv_display_t *disp);
 void indev_lvgl_close(void);
@@ -21,6 +23,9 @@ void indev_lvgl_poll_keys(void);
  * release (wake-on-touch without clicking underneath). */
 void indev_lvgl_set_activity_cb(IndevActivityCb cb, void *ctx);
 void indev_lvgl_set_touch_state_cb(IndevTouchStateCb cb, void *ctx);
+/* While HOLD is engaged no touch reaches LVGL or the activity callback; the
+ * side keys keep working. */
+void indev_lvgl_set_hold_cb(IndevHoldCb cb, void *ctx);
 
 int  indev_lvgl_should_quit(void);
 void indev_lvgl_idle(int ms);

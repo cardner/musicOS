@@ -418,6 +418,15 @@ void on_key(int keycode, void *ctx) {
     if (ctx) player_ui_key((PlayerUI *)ctx, keycode);
 }
 
+/* HOLD switch: say so when it moves, and again when it refuses a touch, or the
+ * screen just looks frozen.  A refused touch is not activity, so the panel
+ * still dims and turns off in a pocket. */
+void on_hold(void *ctx, int on, int moved) {
+    if (moved) LOG_I("key", "hold %s\n", on ? "on" : "off");
+    if (ctx && !g_screen_off)
+        ui_show_toast((PlayerUI *)ctx, TR(on ? STR_HOLD_ON : STR_HOLD_OFF));
+}
+
 void sync_key_capture(void) {
 #ifndef MUSICOS_HOST
     /* Panel off gives the keys back to the daemon (ADR-0030 silent blind

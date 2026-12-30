@@ -28,6 +28,7 @@ void shell_sync_bt_addon_modal(const MfBtView *bt);
 int  shell_battery_read(void *ctx, int *pct, int *charging, int *mv);
 int  on_activity(void *ctx);
 void on_key(int keycode, void *ctx);
+void on_hold(void *ctx, int on, int moved);
 void sync_key_capture(void);
 
 #endif /* PLAYER_APP_SHELL_UI_EVENTS_H */
