@@ -37,6 +37,7 @@
 #include "frontends/lvgl/app/indev_lvgl.h"
 #include "frontends/lvgl/ui/ui.h"
 #include "frontends/lvgl/ui/ui_scale.h"
+#include "frontends/lvgl/ui/ui_theme.h"
 #include "frontends/lvgl/ui/gpu_home.h"
 #include "frontends/lvgl/app/debug_state.h"
 #include "frontends/lvgl/app/shell_dump.h"
@@ -266,6 +267,14 @@ int main(int argc, char **argv) {
         g_rt = NULL;
 #endif
         return 1;
+    }
+    {
+        /* Widgets copy their colours when they are created, so the saved theme
+         * has to be active before the first one. */
+        char theme_path[320];
+        snprintf(theme_path, sizeof(theme_path), "%s/theme.conf",
+                 music_config_dir());
+        (void)ui_theme_load(theme_path);
     }
     lv_init();
     lv_tick_set_cb(tick_cb);
