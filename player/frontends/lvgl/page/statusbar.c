@@ -53,6 +53,7 @@ struct StatusBar {
 
     lv_obj_t *battery;
     lv_obj_t *battery_box;  /* hidden while the platform reports no battery */
+    lv_obj_t *battery_bolt; /* shown while charging or full on the charger */
     lv_obj_t *battery_fill;
     lv_obj_t *battery_label;
     int battery_pct;        /* -1 unknown */
@@ -216,6 +217,7 @@ static void update_battery(StatusBar *b) {
     lv_obj_set_width(b->battery_fill, (22 * pct + 50) / 100);
     lv_obj_set_style_bg_color(b->battery_fill,
         charging ? C_ACCENT : C_BATTERY_FILL, 0);
+    ui_set_hidden(b->battery_bolt, !charging);
 }
 
 static void update_clock(StatusBar *b) {
@@ -379,7 +381,8 @@ StatusBar *statusbar_create(lv_obj_t *root, const UiFonts *fonts,
     lv_obj_set_style_translate_y(b->volume_icon, 2, 0);
     b->volume_label = ui_label_new_overflow(b->volume_btn, "42", fonts->text_sm,
                                             C_MUTED, 0, 0);
-    lv_obj_set_width(b->volume_label, 42);
+    /* Three digits; the rest goes to the state text beside a charging bolt. */
+    lv_obj_set_width(b->volume_label, 34);
     lv_obj_set_style_text_align(b->volume_label, LV_TEXT_ALIGN_CENTER, 0);
 
     b->clock_label = ui_label_new_overflow(right, "--:--", fonts->text_sm,
@@ -421,6 +424,13 @@ StatusBar *statusbar_create(lv_obj_t *root, const UiFonts *fonts,
     lv_obj_set_flex_align(bat_group, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(bat_group, 6, 0);
+
+    /* The fill tint alone is too close to the idle fill to read as charging. */
+    b->battery_bolt = ui_label_new_overflow(bat_group, LV_SYMBOL_CHARGE,
+                                            fonts->icon_xs, C_ACCENT, 0, 0);
+    lv_obj_set_style_translate_y(b->battery_bolt, 1, 0);
+    lv_obj_set_style_margin_right(b->battery_bolt, -3, 0);
+    ui_set_hidden(b->battery_bolt, 1);
 
     lv_obj_t *bat = ui_obj_new(bat_group, 0, 0, 30, 16);
     b->battery = bat;
