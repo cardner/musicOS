@@ -347,6 +347,30 @@ static void power_autosuspend_switch_cb(lv_event_t *e) {
         show_toast(s, TR(STR_SET_TOAST_SUSPEND_OFF));
 }
 
+static void handle_hook_sw(SettingsUI *s, lv_obj_t *sw, int *updating,
+                           int (*setter)(void *, int),
+                           UiStrId err_id, UiStrId on_id, UiStrId off_id) {
+    if (!s || !sw || *updating) return;
+    int on = lv_obj_has_state(sw, LV_STATE_CHECKED) ? 1 : 0;
+    int rc = setter ? setter(s->hooks.ctx, on) : -1;
+    if (rc < 0) {
+        *updating = 1;
+        lv_obj_set_state(sw, LV_STATE_CHECKED, !on);
+        *updating = 0;
+        show_toast(s, TR(err_id));
+        return;
+    }
+    if (rc > 0) show_toast(s, TR(on ? on_id : off_id));
+}
+
+static void power_battery_pct_switch_cb(lv_event_t *e) {
+    SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
+    if (!s) return;
+    handle_hook_sw(s, s->pg.power.battery_pct_sw, &s->pg.power.updating,
+                   s->hooks.set_battery_pct, STR_SET_TOAST_BATT_PCT_ERR,
+                   STR_SET_TOAST_BATT_PCT_ON, STR_SET_TOAST_BATT_PCT_OFF);
+}
+
 static void display_switch_apply(SettingsUI *s, int which, int on) {
     if (!s || s->pg.display.updating) return;
     PowerConfig next = s->power;
@@ -391,35 +415,26 @@ static void display_classic_cb(lv_event_t *e) {
 
 static void display_theme_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
-    if (!s || !s->pg.display.theme || s->pg.display.updating) return;
-    int on = lv_obj_has_state(s->pg.display.theme, LV_STATE_CHECKED);
-    int rc = s->hooks.set_theme ? s->hooks.set_theme(s->hooks.ctx, on) : -1;
-    if (rc < 0) {
-        s->pg.display.updating = 1;
-        lv_obj_set_state(s->pg.display.theme, LV_STATE_CHECKED, on ? 0 : 1);
-        s->pg.display.updating = 0;
-        show_toast(s, TR(STR_SET_TOAST_THEME_ERR));
-        return;
-    }
-    if (rc == 0) return;
-    show_toast(s, TR(on ? STR_SET_TOAST_THEME_LIGHT : STR_SET_TOAST_THEME_DARK));
+    if (!s) return;
+    handle_hook_sw(s, s->pg.display.theme, &s->pg.display.updating,
+                   s->hooks.set_theme, STR_SET_TOAST_THEME_ERR,
+                   STR_SET_TOAST_THEME_LIGHT, STR_SET_TOAST_THEME_DARK);
 }
 
 static void display_font_oem_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
-    if (!s || !s->pg.display.font || s->pg.display.updating) return;
-    int on = lv_obj_has_state(s->pg.display.font, LV_STATE_CHECKED);
-    int rc = s->hooks.set_font_oem ? s->hooks.set_font_oem(s->hooks.ctx, on)
-                                   : -1;
-    if (rc < 0) {
-        s->pg.display.updating = 1;
-        lv_obj_set_state(s->pg.display.font, LV_STATE_CHECKED, on ? 0 : 1);
-        s->pg.display.updating = 0;
-        show_toast(s, TR(STR_SET_TOAST_FONT_ERR));
-        return;
-    }
-    if (rc == 0) return;
-    show_toast(s, TR(on ? STR_SET_TOAST_FONT_OEM : STR_SET_TOAST_FONT_DEF));
+    if (!s) return;
+    handle_hook_sw(s, s->pg.display.font, &s->pg.display.updating,
+                   s->hooks.set_font_oem, STR_SET_TOAST_FONT_ERR,
+                   STR_SET_TOAST_FONT_OEM, STR_SET_TOAST_FONT_DEF);
+}
+
+static void display_lockscreen_cb(lv_event_t *e) {
+    SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
+    if (!s) return;
+    handle_hook_sw(s, s->pg.display.lockscreen, &s->pg.display.updating,
+                   s->hooks.set_lockscreen, STR_SET_TOAST_LOCK_ERR,
+                   STR_SET_TOAST_LOCK_ON, STR_SET_TOAST_LOCK_OFF);
 }
 
 static const char *opt_sub(const PowerOptionTable *t) {
@@ -463,6 +478,14 @@ void build_display(SettingsUI *s) {
     lv_obj_set_user_data(s->pg.display.off_power.row,
                          (void *)(intptr_t)OPT_SCREEN_OFF_ON_POWER);
     y += 100;
+
+    int ls_on = s->hooks.get_lockscreen ? s->hooks.get_lockscreen(s->hooks.ctx) : 1;
+    SettingsRow lsr = add_row(s, y, 84, LV_SYMBOL_EYE_CLOSE,
+                              TR(STR_SET_DISP_LOCKSCREEN), NULL, NULL, 0, NULL, NULL);
+    ui_label_dot(lsr.title, 280, 34, LV_TEXT_ALIGN_LEFT);
+    s->pg.display.lockscreen = settings_make_switch(s, &lsr, ls_on ? 1 : 0,
+                                                    display_lockscreen_cb);
+    y += 84;
 
 #ifndef MUSICOS_WASM
     /* The web demo has no process to re-exec and its MEMFS is gone on
@@ -563,7 +586,15 @@ void build_power(SettingsUI *s) {
     ui_label_dot(r.sub, 296, 28, LV_TEXT_ALIGN_LEFT);
     s->pg.power.autosuspend_sw = settings_make_switch(
         s, &r, s->power.auto_suspend ? 1 : 0, power_autosuspend_switch_cb);
+    y += 104;
 
+    y = add_section(s, y + 12, TR(STR_SET_SEC_BATTERY));
+    int pct_on = s->hooks.get_battery_pct ? s->hooks.get_battery_pct(s->hooks.ctx) : 1;
+    r = add_row(s, y, 84, LV_SYMBOL_BATTERY_FULL, TR(STR_SET_PWR_BATT_PCT),
+                NULL, NULL, 0, NULL, NULL);
+    ui_label_dot(r.title, 296, 34, LV_TEXT_ALIGN_LEFT);
+    s->pg.power.battery_pct_sw = settings_make_switch(
+        s, &r, pct_on ? 1 : 0, power_battery_pct_switch_cb);
 }
 
 void build_option(SettingsUI *s) {
@@ -591,6 +622,15 @@ void build_option(SettingsUI *s) {
     }
 }
 
+static void sync_disp_sw(SettingsUI *s, lv_obj_t *sw, int want) {
+    if (!sw || s->pg.display.updating) return;
+    int on = want ? 1 : 0;
+    if (lv_obj_has_state(sw, LV_STATE_CHECKED) == on) return;
+    s->pg.display.updating = 1;
+    lv_obj_set_state(sw, LV_STATE_CHECKED, on);
+    s->pg.display.updating = 0;
+}
+
 void refresh_display(SettingsUI *s) {
     if (s->pg.display.brightness.value)
         lv_label_set_text(s->pg.display.brightness.value,
@@ -613,31 +653,23 @@ void refresh_display(SettingsUI *s) {
         display_gpu_summary(&s->display, buf, sizeof(buf));
         lv_label_set_text(s->pg.display.gpu.value, buf);
     }
-    if (s->pg.display.vis_fps && !s->pg.display.updating) {
-        int want = s->power.vis_high_fps ? 1 : 0;
-        if (lv_obj_has_state(s->pg.display.vis_fps, LV_STATE_CHECKED) != want) {
-            s->pg.display.updating = 1;
-            lv_obj_set_state(s->pg.display.vis_fps, LV_STATE_CHECKED, want);
-            s->pg.display.updating = 0;
-        }
-    }
-    if (s->pg.display.vis_awake && !s->pg.display.updating) {
-        int want = s->power.vis_keep_awake ? 1 : 0;
-        if (lv_obj_has_state(s->pg.display.vis_awake, LV_STATE_CHECKED) != want) {
-            s->pg.display.updating = 1;
-            lv_obj_set_state(s->pg.display.vis_awake, LV_STATE_CHECKED, want);
-            s->pg.display.updating = 0;
-        }
-    }
-    if (s->pg.display.font && !s->pg.display.updating) {
-        int want = s->hooks.get_font_oem ? s->hooks.get_font_oem(s->hooks.ctx) : 0;
-        int on = want ? 1 : 0;
-        if (lv_obj_has_state(s->pg.display.font, LV_STATE_CHECKED) != on) {
-            s->pg.display.updating = 1;
-            lv_obj_set_state(s->pg.display.font, LV_STATE_CHECKED, on);
-            s->pg.display.updating = 0;
-        }
-    }
+    sync_disp_sw(s, s->pg.display.vis_fps, s->power.vis_high_fps);
+    sync_disp_sw(s, s->pg.display.vis_awake, s->power.vis_keep_awake);
+    if (s->hooks.get_lockscreen)
+        sync_disp_sw(s, s->pg.display.lockscreen,
+                     s->hooks.get_lockscreen(s->hooks.ctx));
+    if (s->hooks.get_font_oem)
+        sync_disp_sw(s, s->pg.display.font,
+                     s->hooks.get_font_oem(s->hooks.ctx));
+}
+
+static void sync_power_sw(SettingsUI *s, lv_obj_t *sw, int want) {
+    if (!sw || s->pg.power.updating) return;
+    int on = want ? 1 : 0;
+    if (lv_obj_has_state(sw, LV_STATE_CHECKED) == on) return;
+    s->pg.power.updating = 1;
+    lv_obj_set_state(sw, LV_STATE_CHECKED, on);
+    s->pg.power.updating = 0;
 }
 
 void refresh_power(SettingsUI *s) {
@@ -649,22 +681,11 @@ void refresh_power(SettingsUI *s) {
         lv_label_set_text(s->pg.power.low_battery.value,
                           option_label(&OPTION_TABLES[OPT_LOW_BATTERY],
                                        s->power.low_battery_off_pct));
-    if (s->pg.power.playback_sw && !s->pg.power.updating) {
-        int want = s->power.playback_counts_as_activity ? 0 : 1;
-        if (lv_obj_has_state(s->pg.power.playback_sw, LV_STATE_CHECKED) != want) {
-            s->pg.power.updating = 1;
-            lv_obj_set_state(s->pg.power.playback_sw, LV_STATE_CHECKED, want);
-            s->pg.power.updating = 0;
-        }
-    }
-    if (s->pg.power.autosuspend_sw) {
-        int want = s->power.auto_suspend ? 1 : 0;
-        if (lv_obj_has_state(s->pg.power.autosuspend_sw, LV_STATE_CHECKED) != want) {
-            s->pg.power.updating = 1;
-            lv_obj_set_state(s->pg.power.autosuspend_sw, LV_STATE_CHECKED, want);
-            s->pg.power.updating = 0;
-        }
-    }
+    sync_power_sw(s, s->pg.power.playback_sw, !s->power.playback_counts_as_activity);
+    sync_power_sw(s, s->pg.power.autosuspend_sw, s->power.auto_suspend);
+    if (s->hooks.get_battery_pct)
+        sync_power_sw(s, s->pg.power.battery_pct_sw,
+                      s->hooks.get_battery_pct(s->hooks.ctx));
 }
 
 /* ------------------------------------------------------------------ */
@@ -673,24 +694,10 @@ void refresh_power(SettingsUI *s) {
 
 static void playback_persist_switch_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
-    if (!s || !s->pg.power.persist_sw || s->pg.power.persist_updating) return;
-    int on = lv_obj_has_state(s->pg.power.persist_sw, LV_STATE_CHECKED);
-    if (!s->hooks.set_persist_playback) {
-        show_toast(s, TR(STR_UNAVAILABLE));
-        s->pg.power.persist_updating = 1;
-        lv_obj_set_state(s->pg.power.persist_sw, LV_STATE_CHECKED, !on);
-        s->pg.power.persist_updating = 0;
-        return;
-    }
-    int rc = s->hooks.set_persist_playback(s->hooks.ctx, on);
-    if (rc < 0) {
-        show_toast(s, TR(STR_SET_TOAST_PERSIST_ERR));
-        s->pg.power.persist_updating = 1;
-        lv_obj_set_state(s->pg.power.persist_sw, LV_STATE_CHECKED, !on);
-        s->pg.power.persist_updating = 0;
-        return;
-    }
-    show_toast(s, TR(on ? STR_SET_TOAST_PERSIST_ON : STR_SET_TOAST_PERSIST_OFF));
+    if (!s) return;
+    handle_hook_sw(s, s->pg.power.persist_sw, &s->pg.power.persist_updating,
+                   s->hooks.set_persist_playback, STR_SET_TOAST_PERSIST_ERR,
+                   STR_SET_TOAST_PERSIST_ON, STR_SET_TOAST_PERSIST_OFF);
 }
 
 void build_playback(SettingsUI *s) {

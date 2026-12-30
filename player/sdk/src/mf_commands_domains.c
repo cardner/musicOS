@@ -355,6 +355,20 @@ MfError mf_cmd_region_set(MfClient *mf, const char *timezone, int clock_24h,
     return rc;
 }
 
+MfError mf_cmd_region_set_statusbar_clock(MfClient *mf, bool show,
+                                          MfOpId *op_out) {
+    if (!mf) return MF_ERR_INVALID_ARG;
+    char extra[48];
+    snprintf(extra, sizeof(extra), "{\"statusbar_clock\":%d}", show ? 1 : 0);
+    MfError rc = mf__command(mf, "region.set", extra, op_out);
+    if (rc == MF_OK) {
+        mf->view.region.present = true;
+        mf->view.region.statusbar_clock = show;
+        mf->view.dirty |= MF_DIRTY_REGION;
+    }
+    return rc;
+}
+
 MfError mf_cmd_region_set_locale(MfClient *mf, const char *locale,
                                  MfOpId *op_out) {
     if (!mf || !locale || !locale[0]) return MF_ERR_INVALID_ARG;

@@ -37,6 +37,7 @@
 #include "frontends/lvgl/ui/gpu_home.h"
 #include "frontends/lvgl/ui/gpu_scene.h"
 #include "frontends/lvgl/page/trackinfo.h"
+#include "frontends/lvgl/page/lockscreen.h"
 #include "power_ui.h"
 #include "frontends/lvgl/ui/web_confirm_ui.h"
 #include "frontends/lvgl/ui/bt_addon_ui.h"
@@ -103,7 +104,8 @@ int home_gpu_wanted(PlayerUI *ui, double now_ms)
     /* The Bluetooth power prompt is a modal LVGL overlay above the home
      * content.  While the GPU home scene owns the surface it draws over the
      * prompt, so the screen looks frozen and the buttons cannot be hit. */
-    if (ui->bt_prompt) return 0;
+    if (ui->bt_prompt || ui->wifi_prompt) return 0;
+    if (lockscreen_is_open(ui->lockscreen)) return 0;
     if (web_confirm_ui_is_open(ui->web_confirm)) return 0;
     if (bt_addon_ui_is_open(ui->bt_addon)) return 0;
     if (volume_pop_is_open(ui->volume_pop)) return 0;
@@ -328,6 +330,7 @@ void player_ui_gpu_poll(PlayerUI *ui, double now_ms) {
      * mixer directly at 60 fps with partial dirty-rect redraws instead of
      * overlay_tex's 10 Hz full-screen software snapshot. */
     int pop_open = volume_pop_is_open(ui->volume_pop) ||
+                   lockscreen_is_open(ui->lockscreen) ||
                    web_confirm_ui_is_open(ui->web_confirm) ||
                    bt_addon_ui_is_open(ui->bt_addon);
     int info_modal = track_info_is_open(ui->trackinfo) ||
@@ -346,8 +349,10 @@ void player_ui_gpu_poll(PlayerUI *ui, double now_ms) {
      * (2026-11-24 review GPU-02).  Closing it hands the pixels back to
      * LVGL; the owner's next open builds a fresh sheet. */
     if (gpu_panel_active() && gpu_panel_is_sheet() &&
-        gpu_panel_context_stale()) {
-        LOG_I("ui", "gpu sheet: stale context, falling back to LVGL\n");
+        (gpu_panel_context_stale() || lockscreen_is_open(ui->lockscreen))) {
+        LOG_I("ui", "gpu sheet: %s, falling back to LVGL\n",
+              lockscreen_is_open(ui->lockscreen) ? "lockscreen active"
+                                                 : "stale context");
         gpu_panel_close();
         display_set_gpu_render(0);
         gpu_scene_release(GPU_SCENE_PANEL);

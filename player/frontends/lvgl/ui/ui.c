@@ -36,6 +36,7 @@
 #include "frontends/lvgl/ui/gpu_scene.h"
 #include "frontends/lvgl/settings/settings.h"
 #include "frontends/lvgl/page/trackinfo.h"
+#include "frontends/lvgl/page/lockscreen.h"
 #include "power_ui.h"
 #include "frontends/lvgl/ui/web_confirm_ui.h"
 #include "frontends/lvgl/ui/bt_addon_ui.h"
@@ -67,14 +68,15 @@ void ui_refresh_status(PlayerUI *ui) {
     if (!ui || !ui->statusbar) return;
     const MfView *v = ui_view(ui);
     if (!v) return;
-    /* Mini and secondary pages (playlist, library, settings) show the current
-     * track; the main player shows the transport state. */
-    int secondary = pull_value(ui->pull) <= -0.5 || ui->page_depth > 0;
     const MfTrackInfo *t =
         v->playback.song >= 0 ? ui_lib_borrow(v->playback.song) : NULL;
-    const char *title = secondary ? (v->playback.title[0] ? v->playback.title
-                                                          : (t ? t->title : ""))
-                                  : NULL;
+    const char *track_title = v->playback.title[0] ? v->playback.title
+                                                   : (t ? t->title : "");
+    /* Mini, secondary pages, and lock screen (when a track is loaded) show the
+     * current track title; the main player shows the transport state. */
+    int secondary = pull_value(ui->pull) <= -0.5 || ui->page_depth > 0 ||
+                    (lockscreen_is_open(ui->lockscreen) && track_title[0]);
+    const char *title = secondary ? track_title : NULL;
     if (statusbar_set_transport(ui->statusbar, v->playback.playing != 0,
                                 secondary, title))
         gpu_home_mark_dirty(GPU_HOME_DIRTY_STATUS);
@@ -340,6 +342,10 @@ static void quick_tile_cb(void *ctx, int idx) {
     }
     if (idx == 10) {
         player_ui_open_settings(ui, "airplay");
+        return;
+    }
+    if (idx == 11) {
+        sync_open_flow(ui);
         return;
     }
     char buf[64];
@@ -630,12 +636,31 @@ static void quick_tiles_refresh(PlayerUI *ui) {
     else if (!v->wifi.connected) snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_NO_WIFI));
     else snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_OFF));
     quick_menu_set_tile_sub(ui->quick, 10, sub);
+
+    /* Tile 11: Sync (Web / REST / MCP service). */
+    const MfWebView *w = &v->web;
+    if (!w->present || !w->available)
+        snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_NA));
+    else if (!v->wifi.connected)
+        snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_NO_WIFI));
+    else if (w->lease_active)
+        snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_SYNCING));
+    else if (w->running)
+        snprintf(sub, sizeof(sub), "%s",
+                 TR(!strcmp(w->mode, "tunnel") ? STR_SET_ROOT_WEB_TUNNEL
+                                               : STR_SET_ROOT_WEB_LAN));
+    else if (!strcmp(w->mode, "lan") || !strcmp(w->mode, "tunnel"))
+        snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_STARTING));
+    else
+        snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_OFF));
+    quick_menu_set_tile_sub(ui->quick, 11, sub);
 }
 
 static void tick_cb(lv_timer_t *t) {
     PlayerUI *ui = (PlayerUI *)lv_timer_get_user_data(t);
     if (!ui) return;
     statusbar_tick(ui->statusbar);
+    lockscreen_tick(ui->lockscreen);
     library_poll(ui);
     settings_ui_tick(ui->settings);
     quick_tiles_refresh(ui);
@@ -667,9 +692,25 @@ static int ui_battery_cb(void *ctx, int *pct, int *charging, int *mv) {
     return ui->battery_read(ui->battery_ctx, pct, charging, mv);
 }
 
+static void lockscreen_unlock_start_cb(void *ctx) {
+    PlayerUI *ui = (PlayerUI *)ctx;
+    if (!ui) return;
+    statusbar_set_lock_mode(ui->statusbar, 0);
+}
+
+static void lockscreen_unlock_cb(void *ctx) {
+    PlayerUI *ui = (PlayerUI *)ctx;
+    if (!ui) return;
+    statusbar_set_lock_mode(ui->statusbar, 0);
+    ui_refresh_status(ui);
+    if (ui->statusbar) lv_obj_invalidate(statusbar_obj(ui->statusbar));
+}
+
 int player_ui_init(PlayerUI *ui, const char *font_path) {
     memset(ui, 0, sizeof(*ui));
     ui->seek_preview_s = -1;
+    ui->lockscreen_enabled = 1;
+    ui->battery_pct_visible = 1;
     /* The caches start at "unknown" so the first refresh publishes the state
      * the scene has never seen (0 is a valid playing/mode/pct value). */
     ui->home_seen_playing = -1;
@@ -802,6 +843,12 @@ int player_ui_init(PlayerUI *ui, const char *font_path) {
         .ctx = ui,
     };
     ui->trackinfo = track_info_create(ui->content, &ui->fonts, &tihooks);
+    LockScreenHooks lshooks = {
+        .on_unlock_start = lockscreen_unlock_start_cb,
+        .on_unlock = lockscreen_unlock_cb,
+        .ctx = ui,
+    };
+    ui->lockscreen = lockscreen_create(ui->content, &ui->fonts, &lshooks);
     if (ui->cover) {
         cover_art_set_long_press_cb(ui->cover, cover_long_press_cb, ui);
         lv_obj_add_event_cb(cover_art_obj(ui->cover), cover_pressed_cb,
@@ -862,6 +909,7 @@ void player_ui_set_pull(PlayerUI *ui, double pull) {
  * overlays change. */
 int player_ui_target_refresh_ms(const PlayerUI *ui) {
     if (!ui) return 33;
+    if (lockscreen_is_open(ui->lockscreen)) return 16;
     if (visualizer_ui_wants_max_fps(ui->visualizer)) return 1;
     if (ui->page_depth > 0) return 16;
     if (track_info_wants_fast_refresh(ui->trackinfo)) return 16;
@@ -893,6 +941,46 @@ void player_ui_open_trackinfo(PlayerUI *ui) {
     if (!v || v->playback.song < 0) return;
     const MfTrackInfo *t = ui_lib_borrow(v->playback.song);
     if (t) track_info_open(ui->trackinfo, t);
+}
+
+void player_ui_lock(PlayerUI *ui) {
+    if (!ui || !ui->lockscreen) return;
+    /* Release every GPU scene and fullscreen/transient sheet before showing
+     * the lock screen; otherwise an active GPU sheet (trackinfo, browser
+     * drawer) or fullscreen visualizer keeps owning the framebuffer while the
+     * invisible lockscreen overlay swallows all touch input. */
+    if (track_info_is_open(ui->trackinfo)) track_info_close(ui->trackinfo);
+    if (visualizer_ui_is_fullscreen(ui->visualizer))
+        visualizer_ui_close_full(ui->visualizer);
+    if (volume_pop_is_open(ui->volume_pop)) volume_pop_close(ui->volume_pop);
+    if (gpu_home_active()) home_gpu_stop(ui);
+    if (gpu_panel_active()) {
+        if (gpu_panel_is_sheet()) {
+            gpu_panel_close();
+            display_set_gpu_render(0);
+            gpu_scene_release(GPU_SCENE_PANEL);
+            if (ui->browser) browser_ui_sheet_gpu_abandoned(ui->browser);
+        } else {
+            settings_gpu_stop(ui);
+        }
+    }
+    if (ui->browser) browser_ui_set_modal(ui->browser, 1);
+    if (ui->playlist) playlist_view_set_modal(ui->playlist, 1);
+    statusbar_set_lock_mode(ui->statusbar, 1);
+    lockscreen_show(ui->lockscreen);
+    ui_refresh_status(ui);
+    display_force_redraw();
+}
+
+void player_ui_unlock(PlayerUI *ui) {
+    if (!ui || !ui->lockscreen) return;
+    lockscreen_hide(ui->lockscreen);
+    statusbar_set_lock_mode(ui->statusbar, 0);
+    ui_refresh_status(ui);
+}
+
+int player_ui_is_locked(const PlayerUI *ui) {
+    return ui && lockscreen_is_open(ui->lockscreen);
 }
 
 void player_ui_debug_scan_indicator(PlayerUI *ui, int x) {
@@ -1096,6 +1184,10 @@ void player_ui_destroy(PlayerUI *ui) {
     if (ui->playlist) {
         playlist_view_destroy(ui->playlist);
         ui->playlist = NULL;
+    }
+    if (ui->lockscreen) {
+        lockscreen_destroy(ui->lockscreen);
+        ui->lockscreen = NULL;
     }
     if (ui->trackinfo) {
         track_info_destroy(ui->trackinfo);

@@ -52,7 +52,7 @@ struct MusicosDaemon {
     /* ADR-0101: Wi-Fi suspend/resume & mem inhibitor tracking. */
     int wifi_suspended;
     int wifi_inhibited;
-    int wifi_ind_state, wifi_ind_powered, wifi_ind_connected, wifi_ind_ssh;
+    int wifi_ind_state, wifi_ind_powered, wifi_ind_connected, wifi_ind_ssh, wifi_ind_bars;
     char wifi_ind_ssid[64];
     char wifi_ind_ip[46];
     /* ADR-0102: AirPlay Sender mem inhibitor & route/event tracking. */

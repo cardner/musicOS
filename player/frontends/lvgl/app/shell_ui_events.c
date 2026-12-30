@@ -8,10 +8,13 @@
 #define _GNU_SOURCE
 #include "frontends/lvgl/app/shell_ui_events.h"
 
+#include "frontends/lvgl/app/app_peripherals.h"
 #include "frontends/lvgl/app/app_runtime.h"
 #include "frontends/lvgl/app/display_lvgl.h"
 #include "frontends/lvgl/app/shell_restore.h"
 #include "frontends/lvgl/eq/eq.h"
+#include "frontends/lvgl/page/statusbar.h"
+#include "frontends/lvgl/ui/gpu_home.h"
 #include "frontends/lvgl/ui/ui_art.h"
 #include "frontends/lvgl/ui/ui_internal.h"
 #include "frontends/lvgl/ui/web_confirm_ui.h"
@@ -147,6 +150,7 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
         if (g_mf) {
             sync_web_confirm_modal(&mf_view(g_mf)->web);
             shell_sync_bt_addon_modal(&mf_view(g_mf)->bt);
+            periph_shell_prefs_register(&g_ui);
         }
         shell_sync_screen_from_snapshot(g_mf, &g_ui, &g_screen_off);
         sync_key_capture();
@@ -177,6 +181,7 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
             g_screen_off = 1;
             shell_restore_set_mem_resume_wait(1);
             g_dimmed = 0;
+            if (g_ui.lockscreen_enabled) player_ui_lock(&g_ui);
             display_set_paused(1);
             g_panel_error = present_panel_off() != 0;
         }
@@ -235,7 +240,8 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
         else if (ev->u.ext.domain == MF_EXT_WIFI && g_mf) {
             const MfView *v = mf_view(g_mf);
             player_ui_set_wifi_indicator(&g_ui, v->wifi.powered ? 1 : 0,
-                                         v->wifi.connected ? 1 : 0);
+                                         v->wifi.connected ? 1 : 0,
+                                         v->wifi.rssi);
         } else if (ev->u.ext.domain == MF_EXT_AIRPLAY && g_mf) {
             const MfView *v = mf_view(g_mf);
             player_ui_set_airplay_indicator(&g_ui, v->airplay.connected ? 1 : 0);
@@ -247,6 +253,9 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
         break;
     case MF_EV_WEB_CONFIRM:
         if (g_mf) sync_web_confirm_modal(&mf_view(g_mf)->web);
+        break;
+    case MF_EV_FRONTEND_PREFS:
+        periph_shell_prefs_sync(&g_ui);
         break;
     case MF_EV_PLAYBACK_STATE:
     case MF_EV_POSITION:
@@ -369,10 +378,14 @@ void shell_region_apply(void) {
     if (v->region.locale[0])
         snprintf(cfg.locale, sizeof(cfg.locale), "%s", v->region.locale);
     cfg.clock_24h = v->region.clock_24h ? 1 : 0;
+    cfg.statusbar_clock = v->region.statusbar_clock ? 1 : 0;
     cfg.ntp_auto = v->region.ntp_auto ? 1 : 0;
     region_config_clamp(&cfg);
     region_config_set_active(&cfg);
     region_config_apply_tz(cfg.timezone);
+    if (g_ui.statusbar) statusbar_tick(g_ui.statusbar);
+    player_ui_statusbar_dirty();
+    gpu_home_mark_dirty(GPU_HOME_DIRTY_STATUS);
     if (!i18n_has_override()) {
         I18nLang want = I18N_LANG_ZH_CN;
         if (i18n_parse_lang(cfg.locale, &want) == 0 && want != i18n_lang()) {

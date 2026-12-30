@@ -65,6 +65,7 @@ static void write_region(JsonWriter *out, const RegionConfig *c) {
     json_str(out, "timezone", c->timezone);
     json_str(out, "locale", c->locale);
     json_int(out, "clock_24h", c->clock_24h);
+    json_int(out, "statusbar_clock", c->statusbar_clock);
     json_int(out, "ntp_auto", c->ntp_auto);
     json_int(out, "epoch_s", (long long)time(NULL));
     json_int(out, "ntp_syncing", syncing);
@@ -253,6 +254,15 @@ static int rpc_m_region_set(RpcServer *srv, RpcClient *c, const JsonVal *params,
             return -1;
         }
         cfg.clock_24h = (c24->type == JSON_BOOL ? c24->bval : (int)c24->num) ? 1 : 0;
+    }
+
+    const JsonVal *sbc = params ? json_get(params, "statusbar_clock") : NULL;
+    if (sbc) {
+        if (sbc->type != JSON_NUM && sbc->type != JSON_BOOL) {
+            fail(code, msg, "BAD_PARAMS", "statusbar_clock");
+            return -1;
+        }
+        cfg.statusbar_clock = (sbc->type == JSON_BOOL ? sbc->bval : (int)sbc->num) ? 1 : 0;
     }
 
     const JsonVal *ntp = params ? json_get(params, "ntp_auto") : NULL;

@@ -53,6 +53,14 @@
 
 int artwork_take_ready(char *out, size_t cap, int *side);
 
+static int wifi_rssi_bars(int connected, int rssi, int prev_bars) {
+    if (!connected) return 0;
+    if (rssi == 0) return 2;
+    if (prev_bars == 1) return rssi >= -67 ? 2 : 1;
+    if (prev_bars == 2) return rssi < -73 ? 1 : 2;
+    return rssi >= -70 ? 2 : 1;
+}
+
 void daemon_poll(MusicosDaemon *d, int timeout_ms) {
     if (!d) return;
     rpc_media_async_tick(d->rpc);
@@ -237,10 +245,12 @@ void daemon_poll(MusicosDaemon *d, int timeout_ms) {
                     (void)power_uninhibit_mem(d->power, "wifi_keep_awake");
                 d->wifi_inhibited = want_inh;
             }
+            int wifi_bars = wifi_rssi_bars(ws.connected, ws.rssi, d->wifi_ind_bars);
             if ((int)ws.state != d->wifi_ind_state ||
                 ws.powered != d->wifi_ind_powered ||
                 ws.connected != d->wifi_ind_connected ||
                 ws.ssh_running != d->wifi_ind_ssh ||
+                wifi_bars != d->wifi_ind_bars ||
                 strcmp(ws.ssid, d->wifi_ind_ssid) != 0 ||
                 strcmp(ws.ip, d->wifi_ind_ip) != 0) {
                 int was_connected = d->wifi_ind_connected > 0;
@@ -248,6 +258,7 @@ void daemon_poll(MusicosDaemon *d, int timeout_ms) {
                 d->wifi_ind_powered = ws.powered;
                 d->wifi_ind_connected = ws.connected;
                 d->wifi_ind_ssh = ws.ssh_running;
+                d->wifi_ind_bars = wifi_bars;
                 snprintf(d->wifi_ind_ssid, sizeof(d->wifi_ind_ssid), "%s", ws.ssid);
                 snprintf(d->wifi_ind_ip, sizeof(d->wifi_ind_ip), "%s", ws.ip);
                 if (!was_connected && ws.connected)

@@ -172,6 +172,7 @@ typedef struct {
     char timezone[48];
     char locale[16];
     int clock_24h;
+    int statusbar_clock;
     int ntp_auto;
     int ntp_syncing;
     long long ntp_last_ok;
@@ -272,6 +273,7 @@ typedef struct {
     /* Region, timezone, locale, clock format and NTP sync (region.*). */
     int (*region_set)(void *ctx, const char *timezone, int clock_24h,
                       int ntp_auto);
+    int (*region_set_statusbar_clock)(void *ctx, int on);
     int (*region_set_locale)(void *ctx, const char *locale);
     int (*region_set_time)(void *ctx, long long epoch_s);
     int (*region_ntp_sync)(void *ctx);
@@ -288,6 +290,12 @@ typedef struct {
      * and -1 when the file could not be saved. */
     void (*get_display)(void *ctx, DisplayConfig *out);
     int (*set_display)(void *ctx, const DisplayConfig *cfg);
+
+    /* Wake lock screen toggle (shell frontend_prefs, default on). */
+    int (*get_lockscreen)(void *ctx);
+    int (*set_lockscreen)(void *ctx, int on);
+    int (*get_battery_pct)(void *ctx);
+    int (*set_battery_pct)(void *ctx, int on);
 
     /* UI theme (theme.conf).  get_theme returns 0 dark / 1 light; set_theme
      * persists the choice and asks the app to restart, because widgets copy

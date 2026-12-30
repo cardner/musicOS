@@ -7,8 +7,11 @@
 #include "musicos_frontend/mf.h"
 #include "musicos_frontend/mf_commands.h"
 #include "musicos_frontend/mf_media_io.h"
+#include "musicos_frontend/mf_prefs.h"
 #include "musicos_frontend/mf_view.h"
 #include "frontends/lvgl/ui/ui.h"
+#include "frontends/lvgl/ui/gpu_home.h"
+#include "frontends/lvgl/page/statusbar.h"
 #include "shared/i18n.h"
 #include "shared/region_config.h"
 
@@ -241,6 +244,7 @@ void periph_region_status(PlayerUI *ui, SettingsRegionStatus *st) {
     snprintf(st->locale, sizeof(st->locale), "%s",
              i18n_lang_code(i18n_lang()));
     st->clock_24h = 1;
+    st->statusbar_clock = 1;
     st->ntp_auto = 1;
     if (!v || !v->region.present) return;
     if (v->region.timezone[0])
@@ -248,6 +252,7 @@ void periph_region_status(PlayerUI *ui, SettingsRegionStatus *st) {
     if (!i18n_has_override() && v->region.locale[0])
         snprintf(st->locale, sizeof(st->locale), "%s", v->region.locale);
     st->clock_24h = v->region.clock_24h ? 1 : 0;
+    st->statusbar_clock = v->region.statusbar_clock ? 1 : 0;
     st->ntp_auto = v->region.ntp_auto ? 1 : 0;
     st->ntp_syncing = v->region.ntp_syncing ? 1 : 0;
     st->ntp_last_ok = v->region.ntp_last_ok;
@@ -270,11 +275,36 @@ int periph_region_set(PlayerUI *ui, const char *timezone, int clock_24h,
         snprintf(cfg.timezone, sizeof(cfg.timezone), "%s", timezone);
     cfg.clock_24h = clock_24h >= 0 ? (clock_24h ? 1 : 0)
                                    : (v && v->region.present ? (v->region.clock_24h ? 1 : 0) : 1);
+    cfg.statusbar_clock = v && v->region.present ? (v->region.statusbar_clock ? 1 : 0) : 1;
     cfg.ntp_auto = ntp_auto >= 0 ? (ntp_auto ? 1 : 0)
                                  : (v && v->region.present ? (v->region.ntp_auto ? 1 : 0) : 1);
     region_config_clamp(&cfg);
     region_config_set_active(&cfg);
     region_config_apply_tz(cfg.timezone);
+    if (ui->statusbar) statusbar_tick(ui->statusbar);
+    player_ui_statusbar_dirty();
+    gpu_home_mark_dirty(GPU_HOME_DIRTY_STATUS);
+    return 1;
+}
+
+int periph_region_set_statusbar_clock(PlayerUI *ui, int on) {
+    if (!ui || !ui->mf) return -1;
+    MfOpId op = 0;
+    if (mf_cmd_region_set_statusbar_clock(ui->mf, on != 0, &op) != MF_OK)
+        return -1;
+    const MfView *v = view_of(ui);
+    RegionConfig cfg;
+    region_config_defaults(&cfg);
+    if (v && v->region.timezone[0])
+        snprintf(cfg.timezone, sizeof(cfg.timezone), "%s", v->region.timezone);
+    cfg.clock_24h = v && v->region.present ? (v->region.clock_24h ? 1 : 0) : 1;
+    cfg.statusbar_clock = on ? 1 : 0;
+    cfg.ntp_auto = v && v->region.present ? (v->region.ntp_auto ? 1 : 0) : 1;
+    region_config_clamp(&cfg);
+    region_config_set_active(&cfg);
+    if (ui->statusbar) statusbar_tick(ui->statusbar);
+    player_ui_statusbar_dirty();
+    gpu_home_mark_dirty(GPU_HOME_DIRTY_STATUS);
     return 1;
 }
 
@@ -306,6 +336,75 @@ int periph_region_ntp_sync(PlayerUI *ui) {
     if (!ui || !ui->mf) return -1;
     MfOpId op = 0;
     return mf_cmd_region_ntp_sync(ui->mf, &op) == MF_OK ? 1 : -1;
+}
+
+#define SHELL_PREFS_NS "shell"
+
+void periph_shell_prefs_register(PlayerUI *ui) {
+    if (!ui || !ui->mf) return;
+    MfPrefItemDesc items[2];
+    memset(items, 0, sizeof(items));
+    items[0].key = "lockscreen";
+    items[0].title = "Lock Screen on Wake";
+    items[0].group = "Display";
+    items[0].type = MF_PREF_BOOL;
+    items[0].def_bool = true;
+    items[1].key = "battery_pct";
+    items[1].title = "Show Battery Percentage";
+    items[1].group = "Power";
+    items[1].type = MF_PREF_BOOL;
+    items[1].def_bool = true;
+    MfOpId op = 0;
+    (void)mf_cmd_frontend_settings_register(ui->mf, SHELL_PREFS_NS,
+                                            "musicOS Shell", items, 2, &op);
+}
+
+void periph_shell_prefs_sync(PlayerUI *ui) {
+    if (!ui || !ui->mf) return;
+    const MfPrefSnapshot *snap = mf_frontend_prefs_view(ui->mf);
+    if (!snap || strcmp(snap->ns, SHELL_PREFS_NS) != 0) return;
+    ui->lockscreen_enabled = mf_pref_get_bool(snap, "lockscreen", true) ? 1 : 0;
+    ui->battery_pct_visible = mf_pref_get_bool(snap, "battery_pct", true) ? 1 : 0;
+    statusbar_set_battery_pct_visible(ui->statusbar, ui->battery_pct_visible);
+    gpu_home_mark_dirty(GPU_HOME_DIRTY_STATUS);
+    player_ui_statusbar_dirty();
+}
+
+static int shell_pref_set_bool(PlayerUI *ui, const char *key, int on) {
+    if (!ui || !ui->mf || !key) return -1;
+    MfPrefEntry e;
+    memset(&e, 0, sizeof(e));
+    snprintf(e.key, sizeof(e.key), "%s", key);
+    e.val.type = MF_PREF_BOOL;
+    e.val.bval = on != 0;
+    MfOpId op = 0;
+    return mf_cmd_frontend_prefs_set(ui->mf, SHELL_PREFS_NS, &e, 1, &op) == MF_OK
+               ? 1 : -1;
+}
+
+int periph_lockscreen_get(PlayerUI *ui) {
+    return ui ? (ui->lockscreen_enabled ? 1 : 0) : 1;
+}
+
+int periph_lockscreen_set(PlayerUI *ui, int on) {
+    int want = on ? 1 : 0;
+    if (shell_pref_set_bool(ui, "lockscreen", want) < 0) return -1;
+    ui->lockscreen_enabled = want;
+    return 1;
+}
+
+int periph_battery_pct_get(PlayerUI *ui) {
+    return ui ? (ui->battery_pct_visible ? 1 : 0) : 1;
+}
+
+int periph_battery_pct_set(PlayerUI *ui, int on) {
+    int want = on ? 1 : 0;
+    if (shell_pref_set_bool(ui, "battery_pct", want) < 0) return -1;
+    ui->battery_pct_visible = want;
+    statusbar_set_battery_pct_visible(ui->statusbar, want);
+    gpu_home_mark_dirty(GPU_HOME_DIRTY_STATUS);
+    player_ui_statusbar_dirty();
+    return 1;
 }
 
 static UsbDacState usbdac_state_of(const char *s) {

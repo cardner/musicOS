@@ -322,6 +322,7 @@ static void parse_region(const JsonVal *obj, MfRegionView *out) {
     else if (!out->locale[0])
         snprintf(out->locale, sizeof(out->locale), "en_US");
     out->clock_24h = json_boolv(obj, "clock_24h", true);
+    out->statusbar_clock = json_boolv(obj, "statusbar_clock", true);
     out->ntp_auto = json_boolv(obj, "ntp_auto", true);
     out->ntp_syncing = json_boolv(obj, "ntp_syncing", false);
     out->ntp_last_ok = json_i64(obj, "ntp_last_ok", out->ntp_last_ok);

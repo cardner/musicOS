@@ -37,6 +37,7 @@
 typedef enum {
     PAGE_ROOT = 0,
     PAGE_ABOUT,
+    PAGE_CONNECTIVITY,
     PAGE_LICENSES,
     PAGE_DEVICE_INFO,
     PAGE_STORAGE,
@@ -210,11 +211,14 @@ typedef struct {
 typedef struct {              /* PAGE_ROOT */
     SettingsRow storage;
     SettingsRow power;
-    SettingsRow wifi;
-    SettingsRow airplay;
-    SettingsRow web;
     lv_obj_t *scan_bar;
 } SettingsRootRefs;
+
+typedef struct {              /* PAGE_CONNECTIVITY */
+    SettingsRow wifi;
+    SettingsRow bt;
+    SettingsRow usb;
+} SettingsConnectivityRefs;
 
 typedef struct {              /* PAGE_ABOUT */
     SettingsRow version;
@@ -260,6 +264,7 @@ typedef struct {              /* PAGE_DISPLAY / PAGE_GPU */
     SettingsRow off;
     SettingsRow off_power;
     SettingsRow gpu;
+    lv_obj_t *lockscreen;
     lv_obj_t *vis_fps;
     lv_obj_t *vis_awake;
     lv_obj_t *theme;
@@ -275,6 +280,7 @@ typedef struct {              /* PAGE_POWER / PAGE_PLAYBACK */
     SettingsRow low_battery;
     lv_obj_t *playback_sw;
     lv_obj_t *autosuspend_sw;
+    lv_obj_t *battery_pct_sw;
     int updating;
     lv_obj_t *persist_sw;
     int persist_updating;
@@ -352,6 +358,7 @@ typedef struct {              /* PAGE_REGION / LANG / TZ / TIME */
     SettingsRow tz_row;
     SettingsRow ntp_row;
     lv_obj_t *clock_24h_sw;
+    lv_obj_t *sb_clock_sw;
     lv_obj_t *ntp_auto_sw;
     int updating;
     lv_obj_t *time_preview;
@@ -397,6 +404,7 @@ struct SettingsUI {
     /* Widget handles of the page currently built (see the structs above). */
     union {
         SettingsRootRefs root;
+        SettingsConnectivityRefs conn;
         SettingsAboutRefs about;
         SettingsStorageRefs storage;
         SettingsStatsRefs stats;
@@ -584,6 +592,8 @@ void bt_preview_status(SettingsUI *s, SettingsBtStatus *out);
 #endif
 
 void build_root(SettingsUI *s);
+void build_connectivity(SettingsUI *s);
+void refresh_connectivity(SettingsUI *s);
 void build_about(SettingsUI *s);
 void build_licenses(SettingsUI *s);
 void build_device_info(SettingsUI *s);

@@ -348,6 +348,7 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/ui/fonts/symbols_56.c frontends/lvgl/ui/fonts/symbols_64.c \
                  frontends/lvgl/ui/fonts/symbols_80.c \
                  frontends/lvgl/ui/assets/note_icon.c frontends/lvgl/ui/assets/airplay_icon.c \
+                 frontends/lvgl/ui/assets/wifi_icon.c \
                  frontends/lvgl/ui/cover_thumbs.c \
                  frontends/lvgl/ui/scope.c \
                  frontends/lvgl/ui/gl_common.c frontends/lvgl/ui/gpu_browser.c \
@@ -356,6 +357,7 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/page/volume.c frontends/lvgl/page/playlist.c \
                  frontends/lvgl/page/statusbar.c frontends/lvgl/page/cover.c \
                  frontends/lvgl/page/nowplaying.c frontends/lvgl/page/trackinfo.c \
+                 frontends/lvgl/page/lockscreen.c \
                  frontends/lvgl/page/quick.c frontends/lvgl/page/mini.c \
                  frontends/lvgl/page/toast.c frontends/lvgl/page/pull.c \
                  frontends/lvgl/app/indev_lvgl.c \
@@ -364,7 +366,7 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/browser/queue.c frontends/lvgl/browser/files.c \
                  frontends/lvgl/settings/ui.c frontends/lvgl/settings/page_system.c \
                  frontends/lvgl/settings/page_sound.c frontends/lvgl/settings/page_cal.c \
-                 frontends/lvgl/settings/page_bt.c frontends/lvgl/settings/page_bt_menu.c frontends/lvgl/settings/page_bt_codec.c frontends/lvgl/settings/page_wifi.c frontends/lvgl/settings/page_airplay.c frontends/lvgl/settings/page_web.c frontends/lvgl/settings/page_region.c frontends/lvgl/settings/page_info.c frontends/lvgl/settings/page_licenses.c \
+                 frontends/lvgl/settings/page_bt.c frontends/lvgl/settings/page_bt_menu.c frontends/lvgl/settings/page_bt_codec.c frontends/lvgl/settings/page_wifi.c frontends/lvgl/settings/page_airplay.c frontends/lvgl/settings/page_web.c frontends/lvgl/settings/page_region.c frontends/lvgl/settings/page_connectivity.c frontends/lvgl/settings/page_info.c frontends/lvgl/settings/page_licenses.c \
                  frontends/lvgl/settings/page_logs.c frontends/lvgl/settings/page_storage.c \
                  frontends/lvgl/settings/registry.c frontends/lvgl/settings/status.c \
                  frontends/lvgl/settings/nvp.c frontends/lvgl/settings/touch_test.c \
