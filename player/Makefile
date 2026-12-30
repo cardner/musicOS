@@ -142,7 +142,7 @@ ALL_HEADERS := $(shell find . -name '*.h' -not -path './build*' -not -path './th
 # and power backends); the name changed with it.
 # ---------------------------------------------------------------------------
 CORESRCS := \
-	daemon/core/player.c daemon/core/queue.c daemon/core/playback.c daemon/core/session.c \
+	daemon/core/player.c daemon/core/queue.c daemon/core/playback.c daemon/core/session.c daemon/core/session_path.c \
 	daemon/core/route.c daemon/core/settings.c daemon/core/settings_defaults.c \
 	daemon/core/frontend_prefs.c \
 	daemon/core/artwork.c daemon/core/png_decode.c daemon/core/snapshot.c \
@@ -165,7 +165,8 @@ CORESRCS := \
 	daemon/audio/tap.c daemon/audio/out_alsa.c daemon/audio/out_airplay.c \
 	daemon/media/media.c \
 	daemon/library/library.c daemon/library/order.c daemon/library/scan.c \
-	daemon/library/store.c daemon/library/dirconfig.c \
+	daemon/library/store.c daemon/library/dirconfig.c daemon/library/ignored.c \
+	daemon/library/tracks.c daemon/library/scan_walk.c \
 	daemon/bt/backend.c daemon/bt/ops.c daemon/bt/snapshot.c daemon/bt/prefs.c daemon/bt/addon.c \
 	daemon/wifi/backend.c daemon/wifi/ops.c daemon/wifi/wpa_ctrl.c daemon/wifi/prefs.c \
 	daemon/airplay/backend.c daemon/airplay/ipc.c \
@@ -196,7 +197,7 @@ CORE_CFLAGS := $(filter-out -I$(LVGL_DIR) -I$(LVGL_DIR)/include -I$(LVGL_DIR)/sr
 # so neither ever has to #include a core/ header to parse JSON or read a tap.
 # Compiled with the core flags (no LVGL include path), never the UI ones.
 # ---------------------------------------------------------------------------
-WIRESRCS   := shared/wire/json.c shared/wire/json_scan.c shared/wire/tap_shm.c shared/wire/sfx_shm.c shared/wire/eq_math.c
+WIRESRCS   := shared/wire/json.c shared/wire/json_scan.c shared/wire/tap_shm.c shared/wire/sfx_shm.c shared/wire/eq_math.c shared/wire/strpool.c
 WIRE_BUILD := $(BUILD)/wire
 LIBWIRE    := $(BUILD)/libmusicos_wire.a
 WIRE_OBJS  := $(addprefix $(WIRE_BUILD)/,$(WIRESRCS:.c=.o))
@@ -1497,7 +1498,7 @@ rpc-test: rpc-inproc-test tests/rpc_test.c $(CLIENT_CORE_SRCS) tests/raw_client.
 # ---------------------------------------------------------------------------
 MF_TEST_BIN := mf_test
 
-# Replica/LSan gate: 4096 tracks through 30 shadow resyncs with leak detection
+# Replica/LSan gate: 50000 tracks through 30 shadow resyncs with leak detection
 # on.  Kept separate because the other host tests intentionally leave process
 # globals behind (LVGL/sqlite), so `make sanitize` runs them with
 # detect_leaks=0.

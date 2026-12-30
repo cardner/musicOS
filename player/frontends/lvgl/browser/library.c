@@ -72,20 +72,17 @@ enum {
     LIST_ARTIST_ID,   /* filter by artists.id, name holds the decimal id */
 };
 
-static int track_index_cmp(const void *pa, const void *pb) {
-    return ui_lib_index_cmp(*(const int *)pa, *(const int *)pb);
-}
-
 /* Collect matching library indices in display order.  `cap` bounds the
- * destination; callers pass UI_LIB_MAX_TRACKS so sorting sees the whole
- * match set before they decide how many rows to render. */
+ * destination; callers pass UI_LIB_MAX_TRACKS so they see the whole match
+ * set before they decide how many rows to render. */
 static int collect_order(int *out, int cap, int mode,
                          const char *name, const char *album_artist,
                          int hires_only) {
     int n = 0;
-    int total = ui_lib_count();
+    int total = 0;
+    const int *order = ui_lib_order(&total);
     for (int i = 0; i < total && n < cap; i++) {
-        const MfTrackInfo *t = ui_lib_borrow(i);
+        const MfTrackInfo *t = ui_lib_borrow(order[i]);
         if (!t || t->ignored) continue;
         int match = 1;
         if (mode == LIST_ALBUM)
@@ -95,9 +92,8 @@ static int collect_order(int *out, int cap, int mode,
         else if (mode == LIST_ARTIST_ID)
             match = ui_lib_track_has_artist_id(t, atoi(name));
         if (hires_only && !track_is_hires(t)) match = 0;
-        if (match) out[n++] = i;
+        if (match) out[n++] = order[i];
     }
-    if (n > 1) qsort(out, (size_t)n, sizeof(out[0]), track_index_cmp);
     return n;
 }
 
@@ -162,6 +158,23 @@ static int page_is_leaf(int type) {
     }
 }
 
+/* The All Tracks pages show at most B_MAX_ITEMS rows, but what they play is
+ * every track: fill queue_buf in display order and locate the clicked row
+ * (`clicked` < 0 for shuffle).  0 on any other page. */
+int browser_full_track_queue(BrowserUI *b, int clicked, int *start) {
+    int hires = b->page.type == BP_LIB_HIRES_TRACKS;
+    if (!hires && b->page.type != BP_LIB_TRACKS) return 0;
+    int n = collect_order(b->queue_buf, UI_LIB_MAX_TRACKS, LIST_ALL, NULL, NULL,
+                          hires);
+    if (clicked < 0) return n;
+    for (int i = 0; i < n; i++)
+        if (b->queue_buf[i] == b->items[clicked].index) {
+            *start = i;
+            return n;
+        }
+    return 0;
+}
+
 int browser_page_add_shuffle(BrowserUI *b) {
     if (!b || !page_is_leaf(b->page.type) || b->item_count <= 0) return 0;
     if (b->item_count >= (int)(sizeof(b->items) / sizeof(b->items[0])))
@@ -173,6 +186,8 @@ int browser_page_add_shuffle(BrowserUI *b) {
         if (t == IT_PLAY_INDEX || t == IT_PLAY_PATH) tracks++;
     }
     if (tracks <= 0) return 0;
+    int full = browser_full_track_queue(b, -1, NULL);
+    if (full > tracks) tracks = full;
 
     memmove(&b->items[1], &b->items[0],
             (size_t)b->item_count * sizeof(b->items[0]));
@@ -225,7 +240,7 @@ void build_lib_tracks(BrowserUI *b) {
     }
     int limit = n < B_MAX_ITEMS ? n : B_MAX_ITEMS;
     for (int i = 0; i < limit; i++) add_track_item(b, b->sort_buf[i], NULL);
-    if (limit < n) set_empty(b, TR(STR_BR_EMPTY_CAP_1200));
+    if (limit < n) set_empty(b, TR(STR_BR_EMPTY_CAP_8000));
 }
 
 void build_lib_albums(BrowserUI *b) {
@@ -326,7 +341,7 @@ void build_lib_hires_tracks(BrowserUI *b) {
     }
     int limit = n < B_MAX_ITEMS ? n : B_MAX_ITEMS;
     for (int i = 0; i < limit; i++) add_track_item(b, b->sort_buf[i], NULL);
-    if (limit < n) set_empty(b, TR(STR_BR_EMPTY_CAP_1200));
+    if (limit < n) set_empty(b, TR(STR_BR_EMPTY_CAP_8000));
 }
 
 void build_lib_hires_albums(BrowserUI *b) {
@@ -413,5 +428,5 @@ void build_lib_filter(BrowserUI *b, int by_album, int hires_only) {
          * "Rihanna" must not hide that the row is "Eminem feat. Rihanna". */
         add_track_item(b, idx, t ? artist_name(t) : NULL);
     }
-    if (limit < n) set_empty(b, TR(STR_BR_EMPTY_CAP_1200));
+    if (limit < n) set_empty(b, TR(STR_BR_EMPTY_CAP_8000));
 }

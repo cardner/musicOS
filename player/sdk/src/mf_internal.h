@@ -13,24 +13,29 @@
 
 #include "musicos_frontend/mf.h"
 #include "wire/json.h"
+#include "wire/strpool.h"
 
-/* A protocol frame is at most RPC_MAX_LINE (256 KiB); the SDK refuses to grow
- * its reassembly buffer past that, exactly like the daemon. */
-#define MF_LINE_MAX (256 * 1024)
+/* The SDK refuses to grow its reassembly buffer past this.  The largest frame
+ * the daemon sends is a snapshot or queue event with MF_MAX_TRACKS rows
+ * (~350 KiB). */
+#define MF_LINE_MAX (512 * 1024)
+/* Requests may be as large as the daemon accepts (RPC_MAX_LINE): replacing the
+ * queue sends an index and a uid per track. */
+#define MF_REQUEST_MAX (2 * 1024 * 1024)
 #define MF_INBUF_INITIAL 8192
 /* Per-drain read budget (>= MF_LINE_MAX so one max-sized frame always finishes
  * within a single tick, while a flooding peer still yields to the UI loop). */
 #define MF_DRAIN_BUDGET_BYTES (512 * 1024)
 /* Node arena for one parsed line.  A library page is 128 rows with ~18
  * fields plus the artists array, which stays well under this; a snapshot also
- * carries queue.order[4096]. */
-#define MF_JSON_NODES 8192
+ * carries queue.order[MF_MAX_TRACKS]. */
+#define MF_JSON_NODES (MF_MAX_TRACKS + 8192)
 #define MF_MAX_REQUESTS 128
 #define MF_MAX_OPS 128
 #define MF_OP_ID_LEN 40
 /* The daemon library is capped at LIBRARY_MAX_TRACKS; mirror it so the
  * replica and queue order have a fixed upper bound. */
-#define MF_MAX_TRACKS 4096
+#define MF_MAX_TRACKS 50000
 #define MF_LIB_PAGE 128
 #define MF_REFRESH_INTERVAL_MS 200
 #define MF_REFRESH_DOMAIN_INTERVAL_MS 1000
@@ -128,11 +133,13 @@ typedef struct MfLibReplica {
     int capacity;
     int count;
     MfTrackInfo *tracks;     /* indexed by library index */
+    StrPool *pool;           /* the strings of those rows */
     int ignored_count;
     char ignored[MF_MAX_IGNORED_DIRS][MF_MAX_PATH];
     int artist_count;
     int artist_cap;
     MfArtistInfo *artists;
+    const char **artist_keys;  /* pool pointer of each artists[] name */
     int playlist_count;
     MfPlaylistInfo playlists[MF_MAX_PLAYLISTS];
 } MfLibReplica;

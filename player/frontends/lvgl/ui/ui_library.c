@@ -3,6 +3,7 @@
 
 #include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
@@ -28,6 +29,18 @@ const MfTrackInfo *ui_lib_borrow(int index) {
 int ui_lib_find_path(const char *path) {
     if (!path || !path[0]) return -1;
     int n = ui_lib_count();
+    /* The daemon publishes rows ordered by path; the scan below covers the
+     * window where it does not, and misses. */
+    int lo = 0, hi = n - 1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        const MfTrackInfo *t = ui_lib_borrow(mid);
+        if (!t) break;
+        int r = strcmp(t->path, path);
+        if (r == 0) return mid;
+        if (r < 0) lo = mid + 1;
+        else hi = mid - 1;
+    }
     for (int i = 0; i < n; i++) {
         const MfTrackInfo *t = ui_lib_borrow(i);
         if (t && !strcmp(t->path, path)) return i;
@@ -45,6 +58,7 @@ int ui_lib_find_id(int id) {
 }
 
 static int text_cmp(const char *a, const char *b) {
+    if (a == b) return 0;   /* rows share equal artist/album strings */
     int r = strcasecmp(a, b);
     return r ? r : strcmp(a, b);
 }
@@ -86,6 +100,32 @@ int ui_lib_index_cmp(int ia, int ib) {
                  b->title[0] ? b->title : b->path);
     if (r) return r;
     return strcmp(a->path, b->path);
+}
+
+static int order_cmp(const void *pa, const void *pb) {
+    return ui_lib_index_cmp(*(const int *)pa, *(const int *)pb);
+}
+
+/* Pages used to sort their matches on every open, which takes seconds on the
+ * player with tens of thousands of tracks. */
+const int *ui_lib_order(int *count) {
+    static int order[UI_LIB_MAX_TRACKS];
+    static int n;
+    static MfCommitPoint at;
+    int total = g_mf ? mf_lib_page_count(g_mf) : 0;
+    if (total > UI_LIB_MAX_TRACKS) total = UI_LIB_MAX_TRACKS;
+    MfCommitPoint now;
+    memset(&now, 0, sizeof(now));
+    if (g_mf) now = mf_commit_point(g_mf);
+    if (n != total || at.library_generation != now.library_generation ||
+        strcmp(at.daemon_instance, now.daemon_instance) != 0) {
+        for (int i = 0; i < total; i++) order[i] = i;
+        if (total > 1) qsort(order, (size_t)total, sizeof(order[0]), order_cmp);
+        n = total;
+        at = now;
+    }
+    *count = n;
+    return order;
 }
 
 bool ui_lib_dir_ignored(const char *dir) {

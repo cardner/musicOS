@@ -365,7 +365,7 @@ void rpc_client_feed(RpcServer *srv, RpcClient *c, const char *bytes,
                      size_t len) {
     if (!c || !c->used) return;
     if (!bytes || len == 0) {
-        /* The AF_UNIX reader appends straight into c->line (no 256 KiB stack
+        /* The AF_UNIX reader appends straight into c->line (no frame-sized stack
          * bounce); a NULL feed means "consume what is already buffered". */
         if (c->line) consume_lines(srv, c);
         return;
@@ -390,7 +390,7 @@ void rpc_client_feed(RpcServer *srv, RpcClient *c, const char *bytes,
         if (!c->used) return;
         /* A full buffer without a newline is not a frame we can ever parse. */
         if (c->line_len == RPC_MAX_LINE) {
-            send_error_to(srv, c, NULL, "TOO_LARGE", "message exceeds 256 KiB");
+            send_error_to(srv, c, NULL, "TOO_LARGE", "message exceeds 2 MiB");
             rpc_client_close(srv, c);
             return;
         }

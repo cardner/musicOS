@@ -106,15 +106,12 @@ static unsigned fnv1a(const char *s) {
  * fed the audio path straight to the decoder, which can only sniff JPEG/PNG
  * and therefore failed for every real FLAC/MP3. */
 static int resolve_cover_source(const char *path, char *out, size_t cap) {
-    int idx = library_find_path(path);
-    if (idx >= 0) {
-        const LibraryTrack *t = library_get(idx);
-        if (t && t->cover[0] && access(t->cover, R_OK) == 0) {
-            snprintf(out, cap, "%s", t->cover);
-            return 0;
-        }
-    }
+    /* Runs on the artwork worker as well as on the main thread. */
     char tmp[512];
+    if (library_cover_of(path, tmp, sizeof(tmp)) && access(tmp, R_OK) == 0) {
+        snprintf(out, cap, "%s", tmp);
+        return 0;
+    }
     if (media_export_cover(path, tmp, sizeof(tmp)) == 0) {
         snprintf(out, cap, "%s", tmp);
         return 0;
