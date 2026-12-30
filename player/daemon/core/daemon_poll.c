@@ -23,6 +23,7 @@
 
 #include "daemon/audio/audio.h"
 #include "daemon/audio/sfx.h"
+#include "daemon/bt/addon.h"
 #include "daemon/bt/backend.h"
 #include "daemon/bt/prefs.h"
 #include "daemon/wifi/backend.h"
@@ -140,6 +141,27 @@ void daemon_poll(MusicosDaemon *d, int timeout_ms) {
             d->next_heartbeat_ms = now;
             rpc_server_emit(d->rpc, "state.heartbeat", "{}");
         }
+        /* Check drop-in codec addon status: reap finished installer every 100 ms,
+         * and lstat() the drop-in dir on the 1 s cadence (skipped while UMS holds
+         * /contents).  Never decompresses or executes drop-ins without confirmation. */
+        {
+            int do_scan = (now - d->next_bt_indicator_ms >= 1000);
+            int woke_prompt = 0;
+            if (bt_addon_tick(storage_ums_active(), do_scan, &woke_prompt)) {
+                if (woke_prompt && d->rpc && rpc_server_has_primary(d->rpc) &&
+                    d->rpc->pm_touch)
+                    d->rpc->pm_touch(d->rpc->pm_ctx);
+                BtSnapshot bs_now;
+                memset(&bs_now, 0, sizeof(bs_now));
+                bt_backend_snapshot(&bs_now);
+                int b_on = bs_now.powered && bs_now.state != BT_STATE_OFF;
+                int b_act = bs_now.current[0] || bs_now.sink_connected;
+                char doc[64];
+                snprintf(doc, sizeof(doc), "{\"on\":%d,\"active\":%d}",
+                         b_on ? 1 : 0, b_act ? 1 : 0);
+                rpc_server_emit(d->rpc, "bt.changed", doc);
+            }
+        }
         /* Push the three-state BT indicator instead of letting the frontend
          * poll bt.get: a synchronous poll during A2DP teardown could block the
          * shell UI thread for seconds (stale status-bar volume). */
@@ -166,18 +188,38 @@ void daemon_poll(MusicosDaemon *d, int timeout_ms) {
                              bs.source_addr);
                     const char *pref = bt_prefs_codec();
                     if (pref && strcmp(pref, "auto") != 0 &&
-                        strcmp(pref, bs.codec) != 0 &&
-                        (!bs.available_codecs[0] ||
-                         strstr(bs.available_codecs, pref) != NULL)) {
-                        (void)bt_backend_set_codec(pref);
+                        strcmp(pref, bs.codec) != 0) {
+                        int supported = !bs.available_codecs[0];
+                        if (!supported) {
+                            size_t plen = strlen(pref);
+                            const char *p = bs.available_codecs;
+                            while (*p) {
+                                while (*p == ',' || *p == ' ' || *p == '\t') p++;
+                                if (!*p) break;
+                                const char *st = p;
+                                while (*p && *p != ',' && *p != ' ' && *p != '\t') p++;
+                                if ((size_t)(p - st) == plen &&
+                                    memcmp(st, pref, plen) == 0) {
+                                    supported = 1;
+                                    break;
+                                }
+                            }
+                        }
+                        if (supported)
+                            (void)bt_backend_set_codec(pref);
                     }
                 }
             } else {
                 d->bt_codec_applied_addr[0] = 0;
             }
-            if (on != d->bt_indicator_on || active != d->bt_indicator_active) {
+            if (on != d->bt_indicator_on || active != d->bt_indicator_active ||
+                (int)bs.state != d->bt_indicator_state ||
+                strcmp(bs.error, d->bt_indicator_error) != 0) {
                 d->bt_indicator_on = on;
                 d->bt_indicator_active = active;
+                d->bt_indicator_state = (int)bs.state;
+                snprintf(d->bt_indicator_error, sizeof(d->bt_indicator_error),
+                         "%s", bs.error);
                 char doc[64];
                 snprintf(doc, sizeof(doc), "{\"on\":%d,\"active\":%d}",
                          on ? 1 : 0, active ? 1 : 0);

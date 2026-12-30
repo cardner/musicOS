@@ -24,6 +24,7 @@ int  shell_power_cfg_set(void *ctx, const PowerConfig *cfg);
 int  shell_display_save(void *ctx, const DisplayConfig *cfg);
 void shell_battery_update(void);
 void shell_region_apply(void);
+void shell_sync_bt_addon_modal(const MfBtView *bt);
 int  shell_battery_read(void *ctx, int *pct, int *charging, int *mv);
 int  on_activity(void *ctx);
 void on_key(int keycode, void *ctx);

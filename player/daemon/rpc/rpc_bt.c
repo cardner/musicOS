@@ -8,10 +8,12 @@
 #define _GNU_SOURCE
 #include "daemon/rpc/rpc_internal.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
+#include "daemon/bt/addon.h"
 #include "daemon/bt/backend.h"
 #include "daemon/bt/prefs.h"
 
@@ -46,6 +48,16 @@ static void write_snapshot(JsonWriter *out, const BtSnapshot *s) {
     json_int(out, "sink_running", s->sink_running);
     json_str(out, "sink_addr", s->sink_addr);
     json_str(out, "sink_codec", s->sink_codec);
+    json_str(out, "error", s->error);
+    BtAddonSnapshot addon;
+    bt_addon_snapshot(&addon);
+    json_str(out, "addon_pending", bt_addon_action_name(addon.pending));
+    json_str(out, "addon_file", addon.file);
+    json_int(out, "addon_size", (long long)addon.size);
+    json_int(out, "addon_busy", addon.busy);
+    json_str(out, "addon_result", addon.result);
+    json_int(out, "addon_result_seq", addon.result_seq);
+    json_str(out, "addon_error", addon.error);
     json_arr_open(out, "devices");
     for (int i = 0; i < s->device_count && i < BT_MAX_DEVICES; i++) {
         const BtDevice *d = &s->devices[i];
@@ -54,6 +66,8 @@ static void write_snapshot(JsonWriter *out, const BtSnapshot *s) {
         json_str(out, "name", d->name);
         json_int(out, "paired", d->paired);
         json_int(out, "connected", d->connected);
+        json_int(out, "a2dp_sink", d->a2dp_sink);
+        json_int(out, "a2dp_source", d->a2dp_source);
         json_int(out, "rssi", d->rssi);
         json_obj_close(out);
     }
@@ -231,7 +245,8 @@ static int m_bt_set_codec(RpcServer *srv, RpcClient *c, const JsonVal *params,
         return -1;
     }
     if (has_codec && bt_prefs_set_codec(codec) != 0) {
-        fail(code, msg, "BAD_PARAMS", "codec must be auto/LDAC/AAC/SBC");
+        fail(code, msg, "BAD_PARAMS",
+             "codec must be auto/LDAC/aptX-HD/aptX/AAC/SBC");
         return -1;
     }
     if (has_ldac && bt_prefs_set_ldac_quality(ldac_q) != 0) {
@@ -249,6 +264,64 @@ static int m_bt_set_codec(RpcServer *srv, RpcClient *c, const JsonVal *params,
     return 0;
 }
 
+static char g_addon_err[160];
+
+static int m_bt_addon_decide(RpcServer *srv, RpcClient *c,
+                             const JsonVal *params, JsonWriter *out,
+                             const char **code, const char **msg) {
+    if (!c || (c->role != RPC_ROLE_PRIMARY && c->role != RPC_ROLE_CONTROLLER)) {
+        fail(code, msg, "ROLE_TAKEN",
+             "addon confirmation restricted to primary or controller");
+        return -1;
+    }
+    char act_str[16] = "";
+    BtAddonAction act = BT_ADDON_NONE;
+    if (!params ||
+        !json_str_to(json_get(params, "action"), act_str, sizeof(act_str)) ||
+        bt_addon_action_parse(act_str, &act) != 0) {
+        fail(code, msg, "BAD_PARAMS", "action must be install or remove");
+        return -1;
+    }
+    const JsonVal *cv = json_get(params, "confirm");
+    if (!cv || (cv->type != JSON_BOOL && cv->type != JSON_NUM)) {
+        fail(code, msg, "BAD_PARAMS", "confirm boolean is required");
+        return -1;
+    }
+    int confirm = (cv->type == JSON_BOOL ? cv->bval : cv->num != 0.0) ? 1 : 0;
+
+    int rc = bt_addon_decide(act, confirm, g_addon_err, sizeof(g_addon_err));
+    if (rc != 0) {
+        const char *ec = rc == -EBUSY  ? "BUSY"
+                       : rc == -ENOENT ? "NOT_FOUND"
+                       : rc == -EINVAL ? "BAD_PARAMS"
+                                       : "IO_ERROR";
+        fail(code, msg, ec, g_addon_err[0] ? g_addon_err : "addon decision failed");
+        return -1;
+    }
+
+    BtSnapshot bs;
+    memset(&bs, 0, sizeof(bs));
+    bt_backend_snapshot(&bs);
+    int on = bs.powered && bs.state != BT_STATE_OFF;
+    int active = bs.current[0] || bs.sink_connected;
+    char ev[64];
+    snprintf(ev, sizeof(ev), "{\"on\":%d,\"active\":%d}",
+             on ? 1 : 0, active ? 1 : 0);
+    rpc_server_emit(srv, "bt.changed", ev);
+
+    BtAddonSnapshot as;
+    bt_addon_snapshot(&as);
+    json_obj_open(out, NULL);
+    json_bool(out, "ok", 1);
+    json_str(out, "action", bt_addon_action_name(act));
+    json_bool(out, "confirm", confirm);
+    json_int(out, "busy", as.busy);
+    json_str(out, "result", as.result);
+    json_int(out, "result_seq", as.result_seq);
+    json_obj_close(out);
+    return 0;
+}
+
 const RpcMethod rpc_bt_methods[] = {
     { "bt.get", m_bt_get },
     { "bt.power", m_bt_power },
@@ -258,5 +331,6 @@ const RpcMethod rpc_bt_methods[] = {
     { "bt.forget", m_bt_forget },
     { "bt.set_auto_off", m_bt_set_auto_off },
     { "bt.set_codec", m_bt_set_codec },
+    { "bt.addon_decide", m_bt_addon_decide },
     { NULL, NULL },
 };

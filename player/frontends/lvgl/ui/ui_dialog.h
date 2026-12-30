@@ -32,8 +32,11 @@ typedef struct {
     const char *ok_text;
     /* 1: the ok button uses the destructive style (C_WARN fill). */
     int ok_danger;
+    /* 1: tapping the scrim does not invoke cancel_cb (use when cancel has a
+     * destructive side effect such as deleting a pending file). */
+    int no_scrim_cancel;
     /* Both receive the click on the button; `cancel_cb` also receives clicks on
-     * the scrim, so tapping outside closes the dialog. */
+     * the scrim unless `no_scrim_cancel` is set. */
     lv_event_cb_t cancel_cb;
     lv_event_cb_t ok_cb;
     void *user;
@@ -60,6 +63,11 @@ void ui_dialog_create(UiDialog *out, lv_obj_t *parent, const UiFonts *fonts,
 void ui_dialog_stop_cb(lv_event_t *e);
 
 void ui_dialog_hide(UiDialog *d);
+
+/* Update button captions and ok-button emphasis dynamically (e.g. when one
+ * modal serves both install and destructive uninstall prompts). */
+void ui_dialog_set_buttons(UiDialog *d, const char *cancel_text,
+                           const char *ok_text, int ok_danger);
 
 /* Show with (possibly new) text.  Unhides first, because LVGL skips layout of
  * hidden subtrees and the body height is measured from the wrapped text, then

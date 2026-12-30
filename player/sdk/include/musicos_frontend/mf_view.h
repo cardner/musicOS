@@ -169,6 +169,8 @@ typedef struct MfBtDevice {
     char name[MF_MAX_BT_NAME];
     bool paired;
     bool connected;
+    bool a2dp_sink;
+    bool a2dp_source;
     int32_t rssi;
 } MfBtDevice;
 
@@ -198,6 +200,13 @@ typedef struct MfBtView {
     bool sink_running;
     char sink_addr[MF_MAX_BT_ADDR];
     char sink_codec[MF_MAX_CODEC];
+    char addon_pending[16];            /* "none" | "install" | "remove" */
+    char addon_file[64];               /* drop-in filename when pending */
+    int64_t addon_size;                /* byte size for install drop-in */
+    bool addon_busy;                   /* true while apply-install/remove runs */
+    char addon_result[16];             /* "none"|"installed"|"removed"|"discarded"|"failed" */
+    int32_t addon_result_seq;          /* monotonic counter per decision outcome */
+    char addon_error[128];             /* failure/rejection detail */
     int32_t device_count;
     MfBtDevice devices[MF_MAX_BT_DEVICES];
     char error[MF_MAX_EXT_ERROR];

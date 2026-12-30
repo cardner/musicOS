@@ -36,6 +36,9 @@ static char g_data[300];
 static char g_dbpath[300];
 static char g_music[300];
 static char g_target[300];
+static char g_addon_dir[300];
+static char g_addon_script[320];
+static char g_addon_log[320];
 
 static void sleep_ms(int ms) {
     struct timespec ts = { ms / 1000, (long)(ms % 1000) * 1000000L };
@@ -67,10 +70,33 @@ static int start_daemon(void) {
     snprintf(g_dbpath, sizeof(g_dbpath), "%s/library.db", g_data);
     snprintf(g_music, sizeof(g_music), "%s/Music", g_runtime);
     snprintf(g_target, sizeof(g_target), "%s/frontend.target", g_runtime);
+    snprintf(g_addon_dir, sizeof(g_addon_dir), "%s/addons", g_runtime);
+    snprintf(g_addon_script, sizeof(g_addon_script), "%s/S41bluealsa-mock", g_runtime);
+    snprintf(g_addon_log, sizeof(g_addon_log), "%s/addon-calls.log", g_runtime);
     mkdir(g_runtime, 0700);
     mkdir(g_config, 0700);
     mkdir(g_data, 0700);
     mkdir(g_music, 0700);
+    mkdir(g_addon_dir, 0700);
+    {
+        FILE *sf = fopen(g_addon_script, "w");
+        if (sf) {
+            fprintf(sf,
+                    "#!/bin/sh\n"
+                    "printf '%%s\\n' \"$1\" >> \"%s\"\n"
+                    "if [ \"$1\" = apply-install ]; then\n"
+                    "  mv -f \"%s/bluealsa.tar.gz\" \"%s/bluealsa.tar.gz.installed\" 2>/dev/null || exit 1\n"
+                    "  exit 0\n"
+                    "elif [ \"$1\" = apply-remove ]; then\n"
+                    "  rm -f \"%s/bluealsa.remove\"\n"
+                    "  exit 0\n"
+                    "fi\n"
+                    "exit 1\n",
+                    g_addon_log, g_addon_dir, g_addon_dir, g_addon_dir);
+            fclose(sf);
+            chmod(g_addon_script, 0700);
+        }
+    }
     snprintf(g_sock, sizeof(g_sock), "%s/core.sock", g_runtime);
     /* Write a private manifest so system.switch_frontend only allows registered
      * frontends (never arbitrary executables). */
@@ -121,6 +147,8 @@ static int start_daemon(void) {
         setenv("MUSICOS_MUSIC_ROOT", g_music, 1);
         setenv("MUSICOS_FRONTEND_TARGET", g_target, 1);
         setenv("MUSICOS_FRONTEND_MANIFEST", manifest, 1);
+        setenv("MUSICOS_BT_ADDON_DROPIN_DIR", g_addon_dir, 1);
+        setenv("MUSICOS_BLUEALSA_INIT_SCRIPT", g_addon_script, 1);
         execl("./musicosd-host", "musicosd-host", "--socket", g_sock,
               "--no-session", "--tap", "/musicos-rpc-test-tap",
               "--idle-scale", "1000", (char *)NULL);
@@ -1314,6 +1342,155 @@ int main(void) {
         /* Turn off cleanly so no child webd lingers. */
         CHECK(musicos_client_call(c, "web.set_mode", "{\"mode\":\"off\"}",
                                   res, sizeof(res), err, sizeof(err)) == 1);
+    }
+
+    /* RFC-0003: interactive drop-in codec add-on confirmation guard. */
+    {
+        char tar_path[360], rem_path[360], inst_path[380];
+        snprintf(tar_path, sizeof(tar_path), "%s/bluealsa.tar.gz", g_addon_dir);
+        snprintf(rem_path, sizeof(rem_path), "%s/bluealsa.remove", g_addon_dir);
+        snprintf(inst_path, sizeof(inst_path), "%s/bluealsa.tar.gz.installed", g_addon_dir);
+
+        /* Initially nothing pending. */
+        CHECK(musicos_client_call(c, "bt.get", NULL, res, sizeof(res), err,
+                                  sizeof(err)) == 1);
+        CHECK(strstr(res, "\"addon_pending\":\"none\"") != NULL);
+
+        /* Drop an install archive: daemon detects via lstat() ONLY (must not
+         * auto-execute S41bluealsa). */
+        FILE *tf = fopen(tar_path, "wb");
+        CHECK(tf != NULL);
+        if (tf) {
+            fprintf(tf, "dummy-tarball-payload");
+            fclose(tf);
+        }
+        int detected = 0;
+        for (int i = 0; i < 25; i++) {
+            sleep_ms(100);
+            if (musicos_client_call(c, "bt.get", NULL, res, sizeof(res), err,
+                                    sizeof(err)) == 1 &&
+                strstr(res, "\"addon_pending\":\"install\"") != NULL) {
+                detected = 1;
+                break;
+            }
+        }
+        CHECK(detected == 1);
+        CHECK(strstr(res, "\"addon_file\":\"bluealsa.tar.gz\"") != NULL);
+        CHECK(strstr(res, "\"addon_size\":21") != NULL);
+        struct stat st;
+        CHECK(stat(g_addon_log, &st) != 0); /* script never executed before confirm */
+
+        /* webd and observer roles must NEVER be allowed to confirm/install. */
+        char reply[2048];
+        const char *webd_addon =
+            "{\"id\":1,\"method\":\"session.hello\",\"params\":{"
+            "\"client\":\"musicos-webd\",\"role\":\"webd\","
+            "\"protocol_version\":2,\"subscribe\":[]}}\n"
+            "{\"id\":2,\"method\":\"bt.addon_decide\",\"params\":{"
+            "\"action\":\"install\",\"confirm\":true}}\n";
+        CHECK(raw_probe_lines(webd_addon, reply, sizeof(reply), 2) > 0);
+        CHECK(strstr(reply, "\"id\":2,\"error\":{\"code\":\"ROLE_TAKEN\"") != NULL);
+
+        const char *obs_addon =
+            "{\"id\":1,\"method\":\"session.hello\",\"params\":{"
+            "\"client\":\"obs\",\"role\":\"observer\","
+            "\"protocol_version\":2,\"subscribe\":[]}}\n"
+            "{\"id\":2,\"method\":\"bt.addon_decide\",\"params\":{"
+            "\"action\":\"install\",\"confirm\":true}}\n";
+        CHECK(raw_probe_lines(obs_addon, reply, sizeof(reply), 2) > 0);
+        CHECK(strstr(reply, "\"id\":2,\"error\":{\"code\":\"ROLE_TAKEN\"") != NULL);
+
+        /* Option 2: Cancel & Delete removes bluealsa.tar.gz without running script. */
+        CHECK(musicos_client_call(c, "bt.addon_decide",
+                                  "{\"action\":\"install\",\"confirm\":false}",
+                                  res, sizeof(res), err, sizeof(err)) == 1);
+        CHECK(strstr(res, "\"result\":\"discarded\"") != NULL);
+        CHECK(lstat(tar_path, &st) != 0);
+        CHECK(stat(g_addon_log, &st) != 0);
+
+        /* Option 1: Confirmed install spawns apply-install and marks installed. */
+        tf = fopen(tar_path, "wb");
+        CHECK(tf != NULL);
+        if (tf) { fprintf(tf, "confirmed-payload"); fclose(tf); }
+        detected = 0;
+        for (int i = 0; i < 25; i++) {
+            sleep_ms(100);
+            if (musicos_client_call(c, "bt.get", NULL, res, sizeof(res), err,
+                                    sizeof(err)) == 1 &&
+                strstr(res, "\"addon_pending\":\"install\"") != NULL) {
+                detected = 1;
+                break;
+            }
+        }
+        CHECK(detected == 1);
+        CHECK(musicos_client_call(c, "bt.addon_decide",
+                                  "{\"action\":\"install\",\"confirm\":true}",
+                                  res, sizeof(res), err, sizeof(err)) == 1);
+        int installed = 0;
+        for (int i = 0; i < 25; i++) {
+            sleep_ms(100);
+            if (musicos_client_call(c, "bt.get", NULL, res, sizeof(res), err,
+                                    sizeof(err)) == 1 &&
+                strstr(res, "\"addon_busy\":0") != NULL &&
+                strstr(res, "\"addon_result\":\"installed\"") != NULL) {
+                installed = 1;
+                break;
+            }
+        }
+        CHECK(installed == 1);
+        CHECK(stat(inst_path, &st) == 0);
+
+        /* Removal flag: Cancel & Delete removes flag without running apply-remove. */
+        FILE *rf = fopen(rem_path, "wb");
+        CHECK(rf != NULL);
+        if (rf) fclose(rf);
+        detected = 0;
+        for (int i = 0; i < 25; i++) {
+            sleep_ms(100);
+            if (musicos_client_call(c, "bt.get", NULL, res, sizeof(res), err,
+                                    sizeof(err)) == 1 &&
+                strstr(res, "\"addon_pending\":\"remove\"") != NULL) {
+                detected = 1;
+                break;
+            }
+        }
+        CHECK(detected == 1);
+        CHECK(musicos_client_call(c, "bt.addon_decide",
+                                  "{\"action\":\"remove\",\"confirm\":false}",
+                                  res, sizeof(res), err, sizeof(err)) == 1);
+        CHECK(lstat(rem_path, &st) != 0);
+
+        /* Removal flag: Confirmed remove runs apply-remove and marks removed. */
+        rf = fopen(rem_path, "wb");
+        CHECK(rf != NULL);
+        if (rf) fclose(rf);
+        detected = 0;
+        for (int i = 0; i < 25; i++) {
+            sleep_ms(100);
+            if (musicos_client_call(c, "bt.get", NULL, res, sizeof(res), err,
+                                    sizeof(err)) == 1 &&
+                strstr(res, "\"addon_pending\":\"remove\"") != NULL) {
+                detected = 1;
+                break;
+            }
+        }
+        CHECK(detected == 1);
+        CHECK(musicos_client_call(c, "bt.addon_decide",
+                                  "{\"action\":\"remove\",\"confirm\":true}",
+                                  res, sizeof(res), err, sizeof(err)) == 1);
+        int removed = 0;
+        for (int i = 0; i < 25; i++) {
+            sleep_ms(100);
+            if (musicos_client_call(c, "bt.get", NULL, res, sizeof(res), err,
+                                    sizeof(err)) == 1 &&
+                strstr(res, "\"addon_busy\":0") != NULL &&
+                strstr(res, "\"addon_result\":\"removed\"") != NULL) {
+                removed = 1;
+                break;
+            }
+        }
+        CHECK(removed == 1);
+        CHECK(lstat(rem_path, &st) != 0);
     }
 
     musicos_client_close(c);

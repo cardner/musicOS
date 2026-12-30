@@ -89,13 +89,38 @@ jobs:
               fi
 
               # Compliance gate: refuse to publish rootfs artifacts built from
-              # a base image containing FDK-AAC or FFmpeg nonfree/GPL.
-              if grep -qE "^(BR2_PACKAGE_FDK_AAC|BR2_PACKAGE_MUSICOS_BLUEZ_ALSA_AAC|BR2_PACKAGE_FFMPEG_NONFREE|BR2_PACKAGE_FFMPEG_GPL)=y" "$OUT/.config"; then
+              # a base image containing FDK-AAC, LDAC decoder, or FFmpeg nonfree/GPL (RFC-0003).
+              if grep -qE "^(BR2_PACKAGE_FDK_AAC|BR2_PACKAGE_MUSICOS_BLUEZ_ALSA_AAC|BR2_PACKAGE_LIBLDAC_DECODER|BR2_PACKAGE_LIBOPENAPTX|BR2_PACKAGE_LIBFREEAPTX|BR2_PACKAGE_FFMPEG_NONFREE|BR2_PACKAGE_FFMPEG_GPL)=y" "$OUT/.config"; then
                 echo "ERROR: Base image contains forbidden codec/license option; rebuild Rootfs Base Image first." >&2
                 exit 1
               fi
-              if find "$OUT/target" -iname "*fdk-aac*" 2>/dev/null | grep -q .; then
-                echo "ERROR: Base image target contains fdk-aac; rebuild Rootfs Base Image first." >&2
+              if find "$OUT/target" \( -iname "*fdk-aac*" -o -iname "*freeaptx*" -o -iname "*openaptx*" \) 2>/dev/null | grep -q .; then
+                echo "ERROR: Base image target contains forbidden codec library (fdk-aac/aptx); rebuild Rootfs Base Image first." >&2
+                exit 1
+              fi
+
+              # Transition helper (RFC-0003): if the pulled GHCR base image predates
+              # the AOSP encoder-only libldac switch, rebuild only libldac + bluez-alsa
+              # in place so PR builds immediately validate the clean codec stack.
+              if [ -e "$OUT/staging/usr/lib/pkgconfig/ldacBT-dec.pc" ] || \
+                 find "$OUT/target/usr/lib" -maxdepth 1 -name "libldacBT.so*" 2>/dev/null | grep -q .; then
+                echo "==> Transitioning legacy base image libldac -> AOSP encoder-only + rebuilding musicos-bluez-alsa"
+                make -C "$BR_SRC" O="$OUT" BR2_EXTERNAL=/workspace/br2-external \
+                  libldac-dirclean musicos-bluez-alsa-dirclean
+                rm -f "$OUT/staging/usr/lib/pkgconfig/ldacBT-dec.pc" \
+                  "$OUT/staging/usr/lib/libldacBT.so"* \
+                  "$OUT/target/usr/lib/libldacBT.so"*
+                make -C "$BR_SRC" O="$OUT" BR2_EXTERNAL=/workspace/br2-external \
+                  -j"$(nproc)" libldac musicos-bluez-alsa
+              fi
+
+              if [ -e "$OUT/staging/usr/lib/pkgconfig/ldacBT-dec.pc" ]; then
+                echo "ERROR: ldacBT-dec.pc must not exist in public builds" >&2
+                exit 1
+              fi
+              READELF="$OUT/host/bin/arm-buildroot-linux-gnueabihf-readelf"
+              if "$READELF" -s "$OUT/target/usr/bin/bluealsa" | grep -q "ldacBT_decode"; then
+                echo "ERROR: public bluealsa binary must not reference ldacBT_decode" >&2
                 exit 1
               fi
 

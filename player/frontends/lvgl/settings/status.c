@@ -9,6 +9,112 @@
 /* release / device information                                        */
 /* ------------------------------------------------------------------ */
 
+static int has_codec_token(const char *raw, const char *tok) {
+    if (!raw || !tok || !tok[0]) return 0;
+    size_t len = strlen(tok);
+    const char *p = raw;
+    while (*p) {
+        while (*p == ' ' || *p == '\t' || *p == ',') p++;
+        if (!*p) break;
+        const char *start = p;
+        while (*p && *p != ' ' && *p != '\t' && *p != ',') p++;
+        if ((size_t)(p - start) == len && memcmp(start, tok, len) == 0)
+            return 1;
+    }
+    return 0;
+}
+
+static int read_bt_addon_file(char *state, size_t state_cap,
+                              char *codecs, size_t codecs_cap) {
+    state[0] = 0;
+    codecs[0] = 0;
+    FILE *f = fopen("/run/musicos/bluealsa-addon.status", "re");
+    if (!f) return -1;
+
+    char line[192];
+    while (fgets(line, sizeof(line), f)) {
+        char *key = NULL, *value = NULL;
+        if (fsutil_split_kv(line, &key, &value) != 0) continue;
+        if (!strcmp(key, "state")) snprintf(state, state_cap, "%s", value);
+        else if (!strcmp(key, "codecs")) snprintf(codecs, codecs_cap, "%s", value);
+    }
+    fclose(f);
+    return 0;
+}
+
+void read_bt_addon_caps(SettingsBtAddonCaps *caps) {
+    if (!caps) return;
+    memset(caps, 0, sizeof(*caps));
+    caps->has_ldac_enc = 1;
+
+    char state[32], codecs[96];
+    if (read_bt_addon_file(state, sizeof(state), codecs, sizeof(codecs)) == 0 &&
+        codecs[0]) {
+        caps->has_aac = has_codec_token(codecs, "aac");
+        caps->has_aptx = has_codec_token(codecs, "aptx");
+        caps->has_aptx_hd = has_codec_token(codecs, "aptx-hd");
+        caps->has_ldac_enc = has_codec_token(codecs, "ldac-enc");
+        caps->has_ldac_dec = has_codec_token(codecs, "ldac-dec");
+    }
+}
+
+static void format_bt_addon_codecs(char *dst, size_t cap, const char *raw) {
+    int has_sbc = has_codec_token(raw, "sbc");
+    int has_aac = has_codec_token(raw, "aac");
+    int has_aptx = has_codec_token(raw, "aptx");
+    int has_aptx_hd = has_codec_token(raw, "aptx-hd");
+    int has_enc = has_codec_token(raw, "ldac-enc");
+    int has_dec = has_codec_token(raw, "ldac-dec");
+
+    dst[0] = 0;
+    size_t pos = 0;
+    if (has_sbc)
+        pos += (size_t)snprintf(dst + pos, cap - pos, "%sSBC", pos ? " · " : "");
+    if (has_aac && pos < cap)
+        pos += (size_t)snprintf(dst + pos, cap - pos, "%sAAC", pos ? " · " : "");
+    if ((has_aptx || has_aptx_hd) && pos < cap) {
+        const char *aptx_label = (has_aptx && has_aptx_hd) ? "aptX/HD"
+                               : has_aptx_hd ? "aptX HD"
+                                             : "aptX";
+        pos += (size_t)snprintf(dst + pos, cap - pos, "%s%s", pos ? " · " : "",
+                                aptx_label);
+    }
+    if ((has_enc || has_dec) && pos < cap) {
+        const char *ldac_label = (has_enc && has_dec) ? "LDAC (TX/RX)"
+                               : has_dec ? "LDAC (RX)"
+                                         : "LDAC (TX)";
+        pos += (size_t)snprintf(dst + pos, cap - pos, "%s%s", pos ? " · " : "",
+                                ldac_label);
+    }
+    if (!dst[0] && raw[0])
+        snprintf(dst, cap, "%s", raw);
+}
+
+static void read_bt_addon_status(SettingsAbout *a) {
+    snprintf(a->bt_codecs, sizeof(a->bt_codecs), "%s",
+             TR(STR_SET_ABOUT_BT_CODECS_BUILTIN));
+    snprintf(a->bt_codecs_sub, sizeof(a->bt_codecs_sub), "%s",
+             TR(STR_SET_ABOUT_BT_CODECS_BUILTIN_SUB));
+
+    char state[32], codecs[96];
+    if (read_bt_addon_file(state, sizeof(state), codecs, sizeof(codecs)) != 0)
+        return;
+
+    if (!strcmp(state, "active")) {
+        snprintf(a->bt_codecs, sizeof(a->bt_codecs), "%s",
+                 TR(STR_SET_ABOUT_BT_CODECS_ADDON));
+        if (codecs[0])
+            format_bt_addon_codecs(a->bt_codecs_sub, sizeof(a->bt_codecs_sub), codecs);
+    } else if (!strcmp(state, "fallback")) {
+        snprintf(a->bt_codecs, sizeof(a->bt_codecs), "%s",
+                 TR(STR_SET_ABOUT_BT_CODECS_FALLBACK));
+        snprintf(a->bt_codecs_sub, sizeof(a->bt_codecs_sub), "%s",
+                 TR(STR_SET_ABOUT_BT_CODECS_FALLBACK_SUB));
+    } else if (codecs[0] && strcmp(codecs, "sbc ldac-enc") != 0) {
+        format_bt_addon_codecs(a->bt_codecs_sub, sizeof(a->bt_codecs_sub), codecs);
+    }
+}
+
 void read_release(SettingsAbout *a) {
     SettingsNvpInfo nvp;
     nvp_read_info(&nvp);
@@ -122,6 +228,8 @@ void read_release(SettingsAbout *a) {
         snprintf(a->serial_source, sizeof(a->serial_source), "%s",
                  TR(STR_SET_ABOUT_SERIAL_NVP));
     }
+
+    read_bt_addon_status(a);
 }
 
 /* Format "used / total" for the storage rows.  Decimal units match how

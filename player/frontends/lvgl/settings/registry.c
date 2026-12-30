@@ -65,13 +65,13 @@ const SettingsPageDef SETTINGS_PAGE_DEFS[] = {
     { PAGE_BT_PAIR, STR_SET_PAGE_BT_PAIR, STR_NONE, build_bt_pair, NULL,
       SETTINGS_PAGE_BT | SETTINGS_PAGE_TEXT, { PAGE_ROOT }, 1 },
     { PAGE_BT_SOURCE, STR_SET_PAGE_BT_SOURCE, STR_NONE, build_bt_source, NULL,
-      SETTINGS_PAGE_BT, { PAGE_ROOT }, 1 },
+      SETTINGS_PAGE_BT, { PAGE_ROOT, PAGE_BLUETOOTH }, 2 },
     { PAGE_BT_SINK, STR_SET_PAGE_BT_SINK, STR_NONE, build_bt_sink, NULL,
-      SETTINGS_PAGE_BT, { PAGE_ROOT }, 1 },
+      SETTINGS_PAGE_BT, { PAGE_ROOT, PAGE_BLUETOOTH }, 2 },
     { PAGE_BT_CODEC, STR_SET_PAGE_BT_CODEC, STR_NONE, build_bt_codec, NULL,
-      SETTINGS_PAGE_BT, { PAGE_ROOT }, 1 },
+      SETTINGS_PAGE_BT, { PAGE_ROOT, PAGE_BLUETOOTH }, 2 },
     { PAGE_BT_AUTO_OFF, STR_SET_PAGE_BT_AUTO_OFF, STR_NONE, build_bt_auto_off,
-      NULL, SETTINGS_PAGE_BT, { PAGE_ROOT }, 1 },
+      NULL, SETTINGS_PAGE_BT, { PAGE_ROOT, PAGE_BLUETOOTH }, 2 },
     { PAGE_REBUILD, STR_SET_PAGE_REBUILD, STR_NONE, build_rebuild, NULL, 0,
       { PAGE_ROOT, PAGE_STORAGE }, 2 },
     { PAGE_ADVANCED, STR_SET_PAGE_ADVANCED, STR_NONE, build_advanced,
@@ -107,10 +107,13 @@ int settings_bt_equal(const SettingsBtStatus *a, const SettingsBtStatus *b) {
      * per-device rows below are the part the old check missed. */
     if (a->available != b->available || a->initializing != b->initializing ||
         a->powered != b->powered || a->scanning != b->scanning ||
-        a->pairing != b->pairing || a->connected != b->connected ||
+        a->pairing != b->pairing || a->connecting != b->connecting ||
+        a->connected != b->connected ||
+        a->sink_connected != b->sink_connected ||
         a->auto_off_s != b->auto_off_s || a->device_count != b->device_count)
         return 0;
-    if (strcmp(a->current, b->current) || strcmp(a->error, b->error) ||
+    if (strcmp(a->current, b->current) || strcmp(a->sink_addr, b->sink_addr) ||
+        strcmp(a->error, b->error) ||
         strcmp(a->codec, b->codec) ||
         strcmp(a->preferred_codec, b->preferred_codec) ||
         strcmp(a->ldac_quality, b->ldac_quality) ||
@@ -121,7 +124,8 @@ int settings_bt_equal(const SettingsBtStatus *a, const SettingsBtStatus *b) {
         const SettingsBtDevice *x = &a->devices[i];
         const SettingsBtDevice *y = &b->devices[i];
         if (strcmp(x->address, y->address) || strcmp(x->name, y->name) ||
-            x->paired != y->paired || x->connected != y->connected)
+            x->paired != y->paired || x->connected != y->connected ||
+            x->a2dp_sink != y->a2dp_sink || x->a2dp_source != y->a2dp_source)
             return 0;
     }
     return 1;

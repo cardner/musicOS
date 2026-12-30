@@ -1,25 +1,48 @@
 #!/bin/sh
 #
-# HW-04i: BlueALSA A2DP daemon, after bluetoothd (S40) and its D-Bus system
-# bus (S30).  It registers the A2DP source endpoint (player -> headset) and the
-# A2DP sink endpoint (phone/PC -> player, ADR-0037); both directions appear as
+# HW-04i / RFC-0003: BlueALSA A2DP daemon, after bluetoothd (S40) and its D-Bus
+# system bus (S30).  It registers the A2DP source endpoint (player -> headset)
+# and the A2DP sink endpoint (phone/PC -> player); both directions appear as
 # "bluealsa" ALSA PCMs.
 #
 # --a2dp-volume makes the BlueALSA PCM volume control native: the player sets
 # it from its volume slider and bluealsa forwards it to BlueZ
-# MediaTransport1.Volume, so the headset's own volume follows (AVRCP).  Without
-# it bluealsa only scales PCM server-side and the headset volume stays put.
+# MediaTransport1.Volume, so the headset's own volume follows (AVRCP).
 #
 # -c ldac is required: in BlueALSA 4.3.1 the LDAC SEPs have no `.enabled = true`
 # in their definitions (only SBC/AAC do), so without this flag the LDAC
-# source/sink endpoints are never registered with BlueZ at all - compilation
-# with HAVE_LDAC_DECODE is not enough (2026-10-28: phone fell back to SBC).
+# endpoints are never registered with BlueZ.
+#
+# RFC-0003 optional local codec addon:
+#   - Runtime addon directory: /opt3/musicOS/addons/bluealsa/
+#   - Optional USB/internal drop-in archive: /contents/musicOS/addons/bluealsa.tar.gz
+#   - Optional uninstall trigger: /contents/musicOS/addons/bluealsa.remove
+#   - Drop-ins are NEVER silently applied during `start`/`restart` (prevents
+#     unattended code execution from internal storage).  They are only applied
+#     after explicit on-device user confirmation via `apply-install` /
+#     `apply-remove`.
+#   - Strictly validates Buildroot ABI (`BUILDROOT_VERSION`) and archive safety,
+#     automatically falling back to built-in /usr/bin/bluealsa on any mismatch
+#     or startup failure.
+
 DAEMON="bluealsa"
-PIDFILE="/var/run/$DAEMON.pid"
+BUILTIN_BIN="${BLUEALSA_BUILTIN_BIN:-/usr/bin/$DAEMON}"
+BUILTIN_LIB_DIR="${BLUEALSA_BUILTIN_LIB_DIR:-/usr/lib}"
+PIDFILE="${BLUEALSA_PIDFILE:-/var/run/$DAEMON.pid}"
+MUSICOS_RELEASE="${BLUEALSA_RELEASE_FILE:-/etc/musicos-release}"
+ADDON_BASE="${BLUEALSA_ADDON_BASE:-/opt3/musicOS/addons}"
+ADDON_DIR="$ADDON_BASE/bluealsa"
+DROPIN_DIR="${BLUEALSA_DROPIN_DIR:-/contents/musicOS/addons}"
+DROPIN_TAR="$DROPIN_DIR/bluealsa.tar.gz"
+DROPIN_REMOVE="$DROPIN_DIR/bluealsa.remove"
+DROPIN_MAX_BYTES=8388608
+STARTUP_WAIT_S="${BLUEALSA_STARTUP_WAIT_S:-1}"
+STATUS_FILE="${BLUEALSA_STATUS_FILE:-/run/musicos/bluealsa-addon.status}"
+
 ARGS="-p a2dp-source -p a2dp-sink -c ldac --a2dp-volume"
 
 # Apply persisted LDAC quality preference from bt.conf when present.
-BT_CONF="/opt3/musicOS/data/bt.conf"
+BT_CONF="${BLUEALSA_BT_CONF:-/opt3/musicOS/data/bt.conf}"
 if [ -r "$BT_CONF" ]; then
 	ldac_q="$(awk -F= '/^ldac_quality=/{print $2; exit}' "$BT_CONF" 2>/dev/null | tr -d ' \r\n')"
 	case "$ldac_q" in
@@ -28,21 +51,335 @@ if [ -r "$BT_CONF" ]; then
 	esac
 fi
 
+log_warn() {
+	printf 'S41bluealsa: WARN: %s\n' "$*" >&2
+}
+
+log_info() {
+	printf 'S41bluealsa: %s\n' "$*"
+}
+
+detect_builtin_codecs() {
+	c="sbc"
+	if [ -e "$BUILTIN_LIB_DIR/libfdk-aac.so.2" ]; then
+		c="$c aac"
+	fi
+	if [ -e "$BUILTIN_LIB_DIR/libfreeaptx.so.0" ] || [ -e "$BUILTIN_LIB_DIR/libopenaptx.so.0" ]; then
+		c="$c aptx aptx-hd"
+	fi
+	if [ -e "$BUILTIN_LIB_DIR/libldacBT.so.2" ]; then
+		c="$c ldac-enc ldac-dec"
+	elif [ -e "$BUILTIN_LIB_DIR/libldacBT_enc.so.2" ]; then
+		c="$c ldac-enc"
+	fi
+	printf '%s' "$c"
+}
+
+codec_args_for() {
+	extra=""
+	case " $1 " in
+		*" aptx "*) extra="$extra -c aptX" ;;
+	esac
+	case " $1 " in
+		*" aptx-hd "*) extra="$extra -c aptX-HD" ;;
+	esac
+	printf '%s' "$extra"
+}
+
+write_status() {
+	st="$1"
+	codecs="$2"
+	reason="$3"
+	dir="$(dirname -- "$STATUS_FILE")"
+	mkdir -p "$dir" 2>/dev/null || return 0
+	tmp="$STATUS_FILE.tmp.$$"
+	{
+		printf 'state=%s\n' "$st"
+		if [ -n "$codecs" ]; then printf 'codecs=%s\n' "$codecs"; fi
+		if [ -n "$reason" ]; then printf 'reason=%s\n' "$reason"; fi
+	} > "$tmp" 2>/dev/null && mv -f "$tmp" "$STATUS_FILE" 2>/dev/null || rm -f "$tmp" 2>/dev/null || true
+}
+
+# Read a plain KEY=VALUE field without executing the file as shell code.
+read_kv() {
+	file="$1"
+	key="$2"
+	[ -r "$file" ] || return 0
+	awk -F= -v k="$key" '
+		$1 == k {
+			val = substr($0, length(k) + 2)
+			gsub(/\r$/, "", val)
+			if (val ~ /^".*"$/ || val ~ /^'\''.*'\''$/) {
+				val = substr(val, 2, length(val) - 2)
+			}
+			print val
+			exit
+		}
+	' "$file" 2>/dev/null
+}
+
+validate_addon_dir() {
+	dir="$1"
+	expected_br="$2"
+	manifest="$dir/manifest.env"
+	bin="$dir/bin/bluealsa"
+
+	[ -d "$dir" ] || { echo "addon directory missing"; return 1; }
+	[ -f "$manifest" ] || { echo "manifest.env missing"; return 1; }
+	[ -x "$bin" ] && [ ! -L "$bin" ] || { echo "bin/bluealsa missing or not a regular executable"; return 1; }
+
+	schema="$(read_kv "$manifest" ADDON_SCHEMA)"
+	if [ "$schema" != "1" ]; then
+		echo "unsupported ADDON_SCHEMA='${schema:-empty}' (expected 1)"
+		return 1
+	fi
+
+	addon_br="$(read_kv "$manifest" BUILDROOT_VERSION)"
+	if [ -z "$expected_br" ] || [ "$addon_br" != "$expected_br" ]; then
+		echo "ABI mismatch: addon BUILDROOT_VERSION='${addon_br:-empty}', rootfs='${expected_br:-empty}'"
+		return 1
+	fi
+
+	# Ensure every symlink inside the addon stays within the addon tree.
+	bad_link="$(find "$dir" -type l 2>/dev/null | while IFS= read -r l; do
+		tgt="$(readlink "$l" 2>/dev/null || true)"
+		case "$tgt" in
+			""|/*|*../*|..|*/..)
+				echo "$l -> $tgt"
+				break
+				;;
+		esac
+	done)"
+	if [ -n "$bad_link" ]; then
+		echo "unsafe symlink in addon: $bad_link"
+		return 1
+	fi
+
+	return 0
+}
+
+validate_dropin_tar() {
+	archive="$1"
+	size="$(wc -c < "$archive" 2>/dev/null | tr -d ' ')"
+	if [ -z "$size" ] || [ "$size" -le 0 ] || [ "$size" -gt "$DROPIN_MAX_BYTES" ]; then
+		echo "archive size (${size:-0} bytes) exceeds 8 MiB limit or is empty"
+		return 1
+	fi
+
+	if ! gzip -t "$archive" 2>/dev/null; then
+		echo "failed to read gzip tar archive"
+		return 1
+	fi
+
+	listing="$(gzip -dc "$archive" 2>/dev/null | tar -tvf - 2>/dev/null)" || {
+		echo "failed to read gzip tar archive"
+		return 1
+	}
+	if [ -z "$listing" ]; then
+		echo "archive is empty"
+		return 1
+	fi
+
+	# Reject anything other than regular files (-), directories (d), or symlinks (l).
+	bad_type="$(printf '%s\n' "$listing" | awk 'substr($1, 1, 1) !~ /^[-dl]$/ { print $0; exit }')"
+	if [ -n "$bad_type" ]; then
+		echo "unsupported tar entry type: $bad_type"
+		return 1
+	fi
+
+	# Reject absolute paths or parent-directory traversal in member names.
+	names="$(gzip -dc "$archive" 2>/dev/null | tar -tf - 2>/dev/null)" || {
+		echo "failed to list tar entries"
+		return 1
+	}
+	bad_path="$(printf '%s\n' "$names" | awk '/^\// || /(^|\/)\.\.(\/|$)/ { print $0; exit }')"
+	if [ -n "$bad_path" ]; then
+		echo "unsafe tar entry path: $bad_path"
+		return 1
+	fi
+
+	return 0
+}
+
+reject_dropin() {
+	reason="$1"
+	log_warn "drop-in bluealsa addon rejected: $reason"
+	if [ -w "$DROPIN_DIR" ]; then
+		printf 'rejected: %s\n' "$reason" > "$DROPIN_TAR.log" 2>/dev/null || true
+		mv -f "$DROPIN_TAR" "$DROPIN_TAR.rejected" 2>/dev/null || true
+	fi
+}
+
+apply_remove() {
+	rm -rf "$ADDON_DIR" "$ADDON_DIR.old" "$ADDON_BASE/.bluealsa.staging" 2>/dev/null || true
+	rm -f "$DROPIN_REMOVE" 2>/dev/null || true
+	sync 2>/dev/null || true
+	log_info "removed bluealsa addon via confirmed request"
+	stop >/dev/null 2>&1 || true
+	start
+}
+
+apply_install() {
+	expected_br="$(read_kv "$MUSICOS_RELEASE" buildroot)"
+
+	if [ -L "$DROPIN_TAR" ]; then
+		reject_dropin "drop-in archive must not be a symlink"
+		return 1
+	fi
+	if [ ! -f "$DROPIN_TAR" ]; then
+		log_warn "no drop-in archive at $DROPIN_TAR"
+		return 1
+	fi
+
+	if ! mkdir -p "$ADDON_BASE" 2>/dev/null || [ ! -w "$ADDON_BASE" ]; then
+		log_warn "$ADDON_BASE is not writable; skipping drop-in install"
+		return 1
+	fi
+
+	if ! err="$(validate_dropin_tar "$DROPIN_TAR")"; then
+		reject_dropin "$err"
+		return 1
+	fi
+
+	staging="$ADDON_BASE/.bluealsa.staging"
+	rm -rf "$staging"
+	mkdir -p "$staging"
+	if ! (gzip -dc "$DROPIN_TAR" | tar -xof - -C "$staging") 2>/dev/null; then
+		rm -rf "$staging"
+		reject_dropin "tar extraction failed"
+		return 1
+	fi
+
+	# Support either top-level `manifest.env` or a single `bluealsa/` wrapper dir.
+	payload="$staging"
+	if [ ! -f "$payload/manifest.env" ] && [ -f "$staging/bluealsa/manifest.env" ]; then
+		payload="$staging/bluealsa"
+	fi
+
+	if ! err="$(validate_addon_dir "$payload" "$expected_br")"; then
+		rm -rf "$staging"
+		reject_dropin "$err"
+		return 1
+	fi
+
+	rm -rf "$ADDON_DIR.old"
+	if [ -d "$ADDON_DIR" ]; then
+		mv "$ADDON_DIR" "$ADDON_DIR.old"
+	fi
+	if mv "$payload" "$ADDON_DIR"; then
+		rm -rf "$ADDON_DIR.old" "$staging"
+		sync 2>/dev/null || true
+		codecs="$(read_kv "$ADDON_DIR/manifest.env" CODECS)"
+		log_info "installed drop-in bluealsa addon (codecs: ${codecs:-unknown})"
+		if [ -w "$DROPIN_DIR" ]; then
+			mv -f "$DROPIN_TAR" "$DROPIN_TAR.installed" 2>/dev/null || true
+			rm -f "$DROPIN_TAR.log" 2>/dev/null || true
+		fi
+	else
+		if [ -d "$ADDON_DIR.old" ]; then
+			mv "$ADDON_DIR.old" "$ADDON_DIR"
+		fi
+		rm -rf "$staging"
+		reject_dropin "atomic swap into $ADDON_DIR failed"
+		return 1
+	fi
+
+	stop >/dev/null 2>&1 || true
+	start || return 1
+	st="$(read_kv "$STATUS_FILE" state)"
+	if [ "$st" != "active" ]; then
+		reason="$(read_kv "$STATUS_FILE" reason)"
+		if [ -w "$DROPIN_DIR" ]; then
+			printf 'rejected: %s\n' "${reason:-startup_failed}" > "$DROPIN_TAR.log" 2>/dev/null || true
+		fi
+		return 1
+	fi
+	return 0
+}
+
+launch_daemon() {
+	bin="$1"
+	lib_dir="$2"
+	extra_args="$3"
+	rm -f "$PIDFILE"
+	if [ -n "$lib_dir" ]; then
+		LD_LIBRARY_PATH="$lib_dir" start-stop-daemon --start --background \
+			--make-pidfile --pidfile "$PIDFILE" --exec "$bin" -- $ARGS $extra_args
+	else
+		start-stop-daemon --start --background \
+			--make-pidfile --pidfile "$PIDFILE" --exec "$bin" -- $ARGS $extra_args
+	fi
+}
+
+pid_alive() {
+	[ -r "$PIDFILE" ] || return 1
+	pid="$(cat "$PIDFILE" 2>/dev/null)"
+	[ -n "$pid" ] || return 1
+	kill -0 "$pid" 2>/dev/null || return 1
+	if [ -r "/proc/$pid/stat" ]; then
+		state="$(awk '{print $3}' "/proc/$pid/stat" 2>/dev/null || true)"
+		[ "$state" = "Z" ] && return 1
+	fi
+	return 0
+}
+
 start() {
-	[ -x "/usr/bin/$DAEMON" ] || return 0
+	br_ver="$(read_kv "$MUSICOS_RELEASE" buildroot)"
+	fallback_reason=""
+
+	if [ -d "$ADDON_DIR" ]; then
+		if err="$(validate_addon_dir "$ADDON_DIR" "$br_ver")"; then
+			codecs="$(read_kv "$ADDON_DIR/manifest.env" CODECS)"
+			extra_args="$(codec_args_for "$codecs")"
+			printf 'Starting %s (addon: %s): ' "$DAEMON" "${codecs:-custom}"
+			if launch_daemon "$ADDON_DIR/bin/bluealsa" "$ADDON_DIR/lib" "$extra_args"; then
+				if [ "$STARTUP_WAIT_S" -gt 0 ] 2>/dev/null; then
+					sleep "$STARTUP_WAIT_S"
+				fi
+				if pid_alive; then
+					write_status "active" "${codecs:-custom}" ""
+					echo "OK"
+					return 0
+				fi
+			fi
+			echo "FAIL"
+			rm -f "$PIDFILE"
+			fallback_reason="startup_failed"
+			log_warn "bluealsa addon exited on startup; falling back to built-in $BUILTIN_BIN"
+		else
+			fallback_reason="$err"
+			log_warn "bluealsa addon rejected ($err); falling back to built-in $BUILTIN_BIN"
+		fi
+	fi
+
+	[ -x "$BUILTIN_BIN" ] || return 0
+	builtin_codecs="$(detect_builtin_codecs)"
+	extra_args="$(codec_args_for "$builtin_codecs")"
 	printf 'Starting %s: ' "$DAEMON"
-	start-stop-daemon --start --background --make-pidfile \
-		--pidfile "$PIDFILE" --exec "/usr/bin/$DAEMON" -- $ARGS
+	launch_daemon "$BUILTIN_BIN" "" "$extra_args"
 	status=$?
-	[ "$status" -eq 0 ] && echo "OK" || echo "FAIL"
+	if [ "$status" -eq 0 ]; then
+		if [ -n "$fallback_reason" ]; then
+			write_status "fallback" "$builtin_codecs" "$fallback_reason"
+		else
+			write_status "builtin" "$builtin_codecs" ""
+		fi
+		echo "OK"
+	else
+		echo "FAIL"
+	fi
 	return "$status"
 }
 
 stop() {
 	printf 'Stopping %s: ' "$DAEMON"
-	start-stop-daemon --stop --pidfile "$PIDFILE" \
-		--exec "/usr/bin/$DAEMON"
-	status=$?
+	if [ -r "$PIDFILE" ]; then
+		start-stop-daemon --stop --pidfile "$PIDFILE"
+		status=$?
+	else
+		start-stop-daemon --stop --exec "$BUILTIN_BIN"
+		status=$?
+	fi
 	[ "$status" -eq 0 ] && echo "OK" || echo "FAIL"
 	rm -f "$PIDFILE"
 	return "$status"
@@ -52,5 +389,11 @@ case "$1" in
 	start|stop|restart)
 		if [ "$1" = restart ]; then stop; start; else "$1"; fi
 		;;
-	*) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+	apply-install)
+		apply_install
+		;;
+	apply-remove)
+		apply_remove
+		;;
+	*) echo "Usage: $0 {start|stop|restart|apply-install|apply-remove}"; exit 1 ;;
 esac

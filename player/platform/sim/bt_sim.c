@@ -312,7 +312,8 @@ int bt_backend_set_codec(const char *codec) {
         g_bt.codec_override[0] = 0;
         return 0;
     }
-    if (strcmp(codec, "LDAC") && strcmp(codec, "AAC") && strcmp(codec, "SBC"))
+    if (strcmp(codec, "LDAC") && strcmp(codec, "aptX-HD") &&
+        strcmp(codec, "aptX") && strcmp(codec, "AAC") && strcmp(codec, "SBC"))
         return -1;
     snprintf(g_bt.codec_override, sizeof(g_bt.codec_override), "%s", codec);
     return 0;

@@ -228,6 +228,16 @@ case "$cmd" in
 				run_make musicos-bluez-alsa-dirclean
 			fi
 		fi
+		if [ "${MUSICOS_ENABLE_LDAC_DEC:-0}" = "1" ]; then
+			log "internal build: enabling LDAC A2DP sink decoder (local/private builds only)"
+			if ! grep -q '^BR2_PACKAGE_LIBLDAC_DECODER=y' "$OUT/.config" 2>/dev/null; then
+				sed -i '/BR2_PACKAGE_LIBLDAC_DECODER/d' "$OUT/.config"
+				printf 'BR2_PACKAGE_LIBLDAC_DECODER=y\n' >> "$OUT/.config"
+				run_make olddefconfig
+				run_make libldac-dirclean
+				run_make musicos-bluez-alsa-dirclean
+			fi
+		fi
 		# RFS-13: the player is a Buildroot package now, so the rootfs build
 		# owns it.  Buildroot only watches files inside the package directory,
 		# and the player's sources live outside it, so a plain `make` would ship

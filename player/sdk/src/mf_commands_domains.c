@@ -121,6 +121,31 @@ MfError mf_cmd_bt_set_codec(MfClient *mf, const char *codec,
     return rc;
 }
 
+MfError mf_cmd_bt_addon_decide(MfClient *mf, const char *action, bool confirm,
+                               MfOpId *op_out) {
+    if (!action || (strcmp(action, "install") != 0 && strcmp(action, "remove") != 0))
+        return MF_ERR_INVALID_ARG;
+    char params[96];
+    JsonWriter w;
+    json_init(&w, params, sizeof(params));
+    json_obj_open(&w, NULL);
+    json_str(&w, "action", action);
+    json_bool(&w, "confirm", confirm ? 1 : 0);
+    json_obj_close(&w);
+    const char *doc = json_done(&w);
+    if (!doc) return MF_ERR_PROTOCOL;
+    MfError rc = mf__command(mf, "bt.addon_decide", doc, op_out);
+    if (rc == MF_OK) {
+        snprintf(mf->view.bt.addon_pending,
+                 sizeof(mf->view.bt.addon_pending), "none");
+        mf->view.bt.addon_file[0] = 0;
+        mf->view.bt.addon_size = 0;
+        if (confirm) mf->view.bt.addon_busy = true;
+        mf->view.dirty |= MF_DIRTY_BT;
+    }
+    return rc;
+}
+
 MfError mf_cmd_btsink_set(MfClient *mf, bool on, MfOpId *op_out) {
     char extra[32];
     snprintf(extra, sizeof(extra), "{\"on\":%d}", on ? 1 : 0);

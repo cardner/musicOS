@@ -1,21 +1,24 @@
 From: musicOS <musicos@localhost>
-Subject: [PATCH] a2dp-ldac: pass NULL to Sony's new ldac_ABR_get_handle()
+Subject: [PATCH] a2dp-ldac: handle Sony open-vela 1-arg ldac_ABR_get_handle()
 
-Sony's LDAC update (open-vela external_libldac, 2023+) changed
-ldac_ABR_get_handle() to take an optional shared-library path used only
-when LDAC_ABR_DYNAMIC_LINK_LDAC_API is enabled.  BlueALSA 4.3.1 calls
-the older no-argument form, which no longer compiles against that
-header.  We build ABR without the dynamic-link option, so NULL is
-unused; pass it explicitly instead of patching the codec library.
+Sony's LDAC update (open-vela external_libldac, 2023+, which provides
+ldacBT-dec.pc / HAVE_LDAC_DECODE) changed ldac_ABR_get_handle() to take
+an optional shared-library path, whereas upstream AOSP libldac (encoder-only,
+without HAVE_LDAC_DECODE) keeps the original 0-argument signature.  Guard the
+call with HAVE_LDAC_DECODE so both AOSP and open-vela builds compile cleanly.
 
 --- a/src/a2dp-ldac.c
 +++ b/src/a2dp-ldac.c
-@@ -127,7 +127,7 @@
+@@ -127,7 +127,11 @@
  	pthread_cleanup_push(PTHREAD_CLEANUP(ldacBT_free_handle), handle);
  
  	HANDLE_LDAC_ABR handle_abr;
 -	if ((handle_abr = ldac_ABR_get_handle()) == NULL) {
++#ifdef HAVE_LDAC_DECODE
 +	if ((handle_abr = ldac_ABR_get_handle(NULL)) == NULL) {
++#else
++	if ((handle_abr = ldac_ABR_get_handle()) == NULL) {
++#endif
  		error("Couldn't get LDAC ABR handle: %s", strerror(errno));
  		goto fail_open_ldac_abr;
  	}

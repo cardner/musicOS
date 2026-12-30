@@ -24,6 +24,7 @@ static int valid_auto_off(int seconds) {
 
 static int valid_codec(const char *c) {
     return c && (!strcmp(c, "auto") || !strcmp(c, "LDAC") ||
+                 !strcmp(c, "aptX-HD") || !strcmp(c, "aptX") ||
                  !strcmp(c, "AAC") || !strcmp(c, "SBC"));
 }
 

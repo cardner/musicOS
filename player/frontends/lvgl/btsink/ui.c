@@ -374,15 +374,20 @@ BtSinkUI *btsink_ui_create(lv_obj_t *parent, const UiFonts *fonts,
 
 void btsink_ui_set_unavailable(BtSinkUI *u, const char *reason) {
     if (!u) return;
-    u->unavailable = 1;
-    if (reason && reason[0])
+    if (!reason || !reason[0]) {
+        u->unavailable = 0;
+        u->unavailable_reason[0] = 0;
+    } else {
+        u->unavailable = 1;
         snprintf(u->unavailable_reason, sizeof(u->unavailable_reason), "%s", reason);
+    }
     if (u->visible) btsink_build(u);
 }
 
 void btsink_ui_open(BtSinkUI *u) {
     if (!u) return;
     u->visible = 1;
+    lv_obj_set_x(u->overlay, 0);
     ui_set_hidden(u->overlay, 0);
     lv_obj_move_foreground(u->overlay);
 

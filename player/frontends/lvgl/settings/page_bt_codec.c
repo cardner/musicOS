@@ -9,13 +9,38 @@
 #include <stdio.h>
 #include <string.h>
 
-static const char *const k_codec_values[] = { "auto", "LDAC", "AAC", "SBC" };
-static const char *const k_codec_subs[] = {
-    "LDAC → AAC → SBC",
-    NULL,
-    NULL,
-    NULL,
+static const char *const k_codec_values[] = {
+    "auto", "LDAC", "aptX-HD", "aptX", "AAC", "SBC"
 };
+static const char *const k_codec_labels[] = {
+    NULL, "LDAC", "aptX HD", "aptX", "AAC", "SBC"
+};
+#define CODEC_COUNT 6
+
+static int codec_option_available(const SettingsBtAddonCaps *c, const char *v) {
+    if (!strcmp(v, "auto") || !strcmp(v, "SBC")) return 1;
+    if (!strcmp(v, "LDAC")) return c->has_ldac_enc;
+    if (!strcmp(v, "aptX-HD")) return c->has_aptx_hd;
+    if (!strcmp(v, "aptX")) return c->has_aptx;
+    if (!strcmp(v, "AAC")) return c->has_aac;
+    return 0;
+}
+
+static void format_auto_codec_order(char *dst, size_t cap,
+                                    const SettingsBtAddonCaps *c) {
+    dst[0] = 0;
+    size_t pos = 0;
+    if (c->has_ldac_enc)
+        pos += (size_t)snprintf(dst + pos, cap - pos, "%sLDAC", pos ? " → " : "");
+    if (c->has_aptx_hd && pos < cap)
+        pos += (size_t)snprintf(dst + pos, cap - pos, "%saptX HD", pos ? " → " : "");
+    if (c->has_aptx && pos < cap)
+        pos += (size_t)snprintf(dst + pos, cap - pos, "%saptX", pos ? " → " : "");
+    if (c->has_aac && pos < cap)
+        pos += (size_t)snprintf(dst + pos, cap - pos, "%sAAC", pos ? " → " : "");
+    if (pos < cap)
+        snprintf(dst + pos, cap - pos, "%sSBC", pos ? " → " : "");
+}
 
 static const char *const k_ldac_values[] = { "abr", "hq", "sq", "mq" };
 static const UiStrId k_ldac_title_ids[] = {
@@ -24,13 +49,14 @@ static const UiStrId k_ldac_title_ids[] = {
 static const char *const k_ldac_subs[] = {
     NULL, NULL, NULL, NULL,
 };
+#define LDAC_QUALITY_COUNT ((int)(sizeof(k_ldac_values) / sizeof(k_ldac_values[0])))
 
 static void codec_pick_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
     lv_obj_t *row = lv_event_get_current_target_obj(e);
     if (!s) return;
     int idx = (int)(intptr_t)lv_obj_get_user_data(row);
-    if (idx < 0 || idx >= 4) return;
+    if (idx < 0 || idx >= CODEC_COUNT) return;
     if (!s->hooks.bt_set_codec) {
         show_toast(s, TR(STR_UNAVAILABLE));
         return;
@@ -53,7 +79,7 @@ static void ldac_pick_cb(lv_event_t *e) {
     lv_obj_t *row = lv_event_get_current_target_obj(e);
     if (!s) return;
     int idx = (int)(intptr_t)lv_obj_get_user_data(row);
-    if (idx < 0 || idx >= 4) return;
+    if (idx < 0 || idx >= LDAC_QUALITY_COUNT) return;
     if (!s->hooks.bt_set_codec) {
         show_toast(s, TR(STR_UNAVAILABLE));
         return;
@@ -81,7 +107,12 @@ static lv_obj_t *codec_card(lv_obj_t *parent, int y, int h) {
 
 void build_bt_codec(SettingsUI *s) {
     int y = 12;
+    SettingsBtAddonCaps caps;
+    read_bt_addon_caps(&caps);
+
     const char *pref = s->bt.preferred_codec[0] ? s->bt.preferred_codec : "auto";
+    if (!codec_option_available(&caps, pref))
+        pref = "auto";
     const char *ldac = s->bt.ldac_quality[0] ? s->bt.ldac_quality : "abr";
 
     if (s->bt.connected) {
@@ -103,12 +134,16 @@ void build_bt_codec(SettingsUI *s) {
     }
 
     y = add_section(s, y, TR(STR_BT_CODEC_PREF_SEC));
-    for (int i = 0; i < 4; i++) {
+    char auto_sub[96];
+    format_auto_codec_order(auto_sub, sizeof(auto_sub), &caps);
+    for (int i = 0; i < CODEC_COUNT; i++) {
+        if (!codec_option_available(&caps, k_codec_values[i])) continue;
         int active = !strcmp(pref, k_codec_values[i]);
-        int rh = k_codec_subs[i] ? 92 : 80;
-        const char *title = (i == 0) ? TR(STR_AUTO) : k_codec_values[i];
+        const char *sub = (i == 0) ? auto_sub : NULL;
+        int rh = sub ? 92 : 80;
+        const char *title = (i == 0) ? TR(STR_AUTO) : k_codec_labels[i];
         SettingsRow r = add_row(s, y, rh, NULL, title,
-                                k_codec_subs[i], NULL, 0, codec_pick_cb, s);
+                                sub, NULL, 0, codec_pick_cb, s);
         lv_obj_set_user_data(r.row, (void *)(intptr_t)i);
         ui_label_dot(r.title, 360, 34, LV_TEXT_ALIGN_LEFT);
         if (r.sub) ui_label_dot(r.sub, 360, 28, LV_TEXT_ALIGN_LEFT);
@@ -120,27 +155,29 @@ void build_bt_codec(SettingsUI *s) {
         y += rh;
     }
 
-    y = add_section(s, y + 16, TR(STR_BT_LDAC_SEC));
-    for (int i = 0; i < 4; i++) {
-        int active = !strcmp(ldac, k_ldac_values[i]);
-        int rh = 80;
-        SettingsRow r = add_row(s, y, rh, NULL, TR(k_ldac_title_ids[i]),
-                                k_ldac_subs[i], NULL, 0, ldac_pick_cb, s);
-        lv_obj_set_user_data(r.row, (void *)(intptr_t)i);
-        ui_label_dot(r.title, 360, 34, LV_TEXT_ALIGN_LEFT);
-        if (r.sub) ui_label_dot(r.sub, 360, 28, LV_TEXT_ALIGN_LEFT);
-        if (active) {
-            lv_obj_set_style_text_color(r.title, C_ACCENT, 0);
-            ui_label_new(r.row, LV_SYMBOL_OK, s->fonts->icon_lg, C_ACCENT,
-                         424, (rh - 32) / 2);
+    if (caps.has_ldac_enc) {
+        y = add_section(s, y + 16, TR(STR_BT_LDAC_SEC));
+        for (int i = 0; i < LDAC_QUALITY_COUNT; i++) {
+            int active = !strcmp(ldac, k_ldac_values[i]);
+            int rh = 80;
+            SettingsRow r = add_row(s, y, rh, NULL, TR(k_ldac_title_ids[i]),
+                                    k_ldac_subs[i], NULL, 0, ldac_pick_cb, s);
+            lv_obj_set_user_data(r.row, (void *)(intptr_t)i);
+            ui_label_dot(r.title, 360, 34, LV_TEXT_ALIGN_LEFT);
+            if (r.sub) ui_label_dot(r.sub, 360, 28, LV_TEXT_ALIGN_LEFT);
+            if (active) {
+                lv_obj_set_style_text_color(r.title, C_ACCENT, 0);
+                ui_label_new(r.row, LV_SYMBOL_OK, s->fonts->icon_lg, C_ACCENT,
+                             424, (rh - 32) / 2);
+            }
+            y += rh;
         }
-        y += rh;
-    }
 
-    lv_obj_t *note = ui_label_new(
-        s->host,
-        TR(STR_BT_LDAC_NOTE),
-        s->fonts->text_xs, C_DIM, 24, y + 12);
-    lv_obj_set_width(note, UI_SCREEN_W - 48);
-    lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
+        lv_obj_t *note = ui_label_new(
+            s->host,
+            TR(STR_BT_LDAC_NOTE),
+            s->fonts->text_xs, C_DIM, 24, y + 12);
+        lv_obj_set_width(note, UI_SCREEN_W - 48);
+        lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
+    }
 }

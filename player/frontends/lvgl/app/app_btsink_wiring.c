@@ -12,6 +12,7 @@
 #include "frontends/lvgl/page/playlist.h"
 #include "frontends/lvgl/page/statusbar.h"
 #include "frontends/lvgl/ui/ui.h"
+#include "frontends/lvgl/ui/ui_transition.h"
 #include "shared/i18n.h"
 
 static void btsink_get_status_cb(void *ctx, BtSinkStatus *out) {
@@ -67,10 +68,12 @@ void player_ui_open_bt_sink(PlayerUI *ui) {
     if (!btsink_ui_is_demo(ui->btsink)) {
         const MfView *v = ui_view(ui);
         int btsink_available = v ? (v->btsink.present && v->btsink.available) : 0;
-        if (!btsink_available)
-            btsink_ui_set_unavailable(ui->btsink, TR(STR_HOME_BTSINK_UNSUPPORTED));
+        btsink_ui_set_unavailable(
+            ui->btsink,
+            btsink_available ? NULL : TR(STR_HOME_BTSINK_UNSUPPORTED));
     }
 
+    ui_transition_finish();
     if (ui->usbdac && usbdac_ui_is_open(ui->usbdac)) usbdac_ui_close(ui->usbdac);
     app_close_eq(ui);
     if (ui->settings && settings_ui_is_open(ui->settings))

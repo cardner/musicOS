@@ -366,6 +366,7 @@ int main(int argc, char **argv) {
             player_ui_set_wifi_indicator(&g_ui, v->wifi.powered ? 1 : 0,
                                          v->wifi.connected ? 1 : 0);
             player_ui_set_airplay_indicator(&g_ui, v->airplay.connected ? 1 : 0);
+            shell_sync_bt_addon_modal(&v->bt);
         }
     }
 

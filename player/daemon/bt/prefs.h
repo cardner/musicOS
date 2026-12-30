@@ -7,7 +7,7 @@
  *
  * Keys:
  *   auto_off_s    = 0 | 600 | 1800 | 3600 | 21600 | 43200
- *   codec         = auto | LDAC | AAC | SBC
+ *   codec         = auto | LDAC | aptX-HD | aptX | AAC | SBC
  *   ldac_quality  = abr | hq | sq | mq
  */
 int bt_prefs_load(void);

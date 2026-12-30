@@ -189,6 +189,8 @@ typedef struct {
     char serial_source[32];
     char kernel[64];
     char kernel_sub[80];
+    char bt_codecs[32];
+    char bt_codecs_sub[96];
     char region[48];
 } SettingsAbout;
 
@@ -311,6 +313,7 @@ typedef struct {              /* PAGE_BLUETOOTH and its sub-pages */
     lv_obj_t *dev_empty;
     struct {
         lv_obj_t *row;
+        lv_obj_t *icon;
         lv_obj_t *name;
         lv_obj_t *state;
     } dev[SETTINGS_BT_MAX];
@@ -321,6 +324,7 @@ typedef struct {              /* PAGE_BLUETOOTH and its sub-pages */
     lv_obj_t *header_scan;
     lv_obj_t *details_rate;
     lv_obj_t *details_delay;
+    lv_obj_t *pair_modal_title;
     lv_obj_t *pair_modal_name;
     lv_obj_t *init_label;
 } SettingsBtRefs;
@@ -560,6 +564,14 @@ void web_close_modals(SettingsUI *s);
 int  web_modal_active(const SettingsUI *s);
 int  web_handle_back(SettingsUI *s);
 /* 1 Hz in-place update of the Bluetooth page/rows (REF-12). */
+lv_obj_t *bt_live_card(lv_obj_t *parent, int x, int y, int w, int h);
+lv_obj_t *bt_live_button(SettingsUI *s, lv_obj_t *parent, int x, int y,
+                         int w, int h, const char *text, int filled,
+                         lv_event_cb_t cb, void *user);
+void bt_live_sink_cb(lv_event_t *e);
+const char *bt_auto_off_label(int seconds);
+int bt_power_display_on(const SettingsUI *s);
+const char *bt_power_display_text(const SettingsUI *s);
 void refresh_bt(SettingsUI *s);
 void build_bt_pair(SettingsUI *s);
 void build_bt_source(SettingsUI *s);
@@ -592,6 +604,15 @@ void build_rebuild(SettingsUI *s);
 void build_stats(SettingsUI *s);
 
 /* ---- status (settings_status.c) ------------------------------------ */
+typedef struct {
+    int has_aac;
+    int has_aptx;
+    int has_aptx_hd;
+    int has_ldac_enc;
+    int has_ldac_dec;
+} SettingsBtAddonCaps;
+
+void read_bt_addon_caps(SettingsBtAddonCaps *caps);
 void load_status(SettingsUI *s);
 /* True for the pages whose widgets read SettingsUI.bt. */
 int page_shows_bt(SettingsPage page);
