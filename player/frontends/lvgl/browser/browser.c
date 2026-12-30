@@ -186,7 +186,7 @@ void browser_build_row(UiList *l, int slot, lv_obj_t *row) {
      * width plus a 16 px gap; non-track rows centre their icon in the slot. */
     r->lead = ui_obj_new(row, 0, 0, B_ROW_H, B_ROW_H);
     /* A visible C_ART_BG tile makes the 92 px leading slot explicit for rows
-     * without art (album/artist/folder/m3u); track rows cover it completely.
+     * without art (folder/m3u); track rows cover it completely.
      * Media slots stay dark in both palettes, like the album art itself. */
     lv_obj_set_style_bg_color(r->lead, C_ART_BG, 0);
     lv_obj_set_style_bg_opa(r->lead, LV_OPA_COVER, 0);
@@ -219,9 +219,7 @@ void browser_bind_row(UiList *l, int slot, int index) {
     PoolRow *r = &b->pool[slot];
     BrowserItem *it = &b->items[index];
 
-    int track_index = -1;
-    if (it->type == IT_PLAY_INDEX) track_index = it->index;
-    else if (it->type == IT_PLAY_PATH) track_index = ui_lib_find_path(it->path);
+    int track_index = browser_item_track(it);
     const MfTrackInfo *t = track_index >= 0 ? ui_lib_borrow(track_index) : NULL;
     if (t) {
         char group[256] = "";
@@ -230,7 +228,9 @@ void browser_bind_row(UiList *l, int slot, int index) {
             cover_thumb_album_key(group, sizeof group, aa, t->album);
         }
         cover_thumb_show(&r->cover, 1);
-        cover_thumb_set_track_group(&r->cover, group, t->cover, t->path);
+        const char *image = browser_artist_image(it);
+        cover_thumb_set_track_group(&r->cover, group,
+                                    image[0] ? image : t->cover, t->path);
         ui_set_hidden(r->icon, 1);
     } else {
         cover_thumb_show(&r->cover, 0);
@@ -259,28 +259,6 @@ void browser_bind_row(UiList *l, int slot, int index) {
 
 /* ---- GPU row textures (library tracks page) ------------------------ */
 
-void cover_thumb_album_key(char *dst, size_t cap, const char *a, const char *b) {
-    if (!dst || cap == 0) return;
-    size_t o = 0;
-    int space = 0;
-    const char *parts[2] = { a, b };
-    for (int p = 0; p < 2 && o + 2 < cap; p++) {
-        if (p) dst[o++] = '\x01';
-        space = 0;
-        for (const char *q = parts[p]; q && *q && o + 1 < cap; q++) {
-            unsigned char c = (unsigned char)*q;
-            if (c == ' ' || c == '\t') {
-                if (o && dst[o - 1] != ' ' && dst[o - 1] != '\x01') space = 1;
-                continue;
-            }
-            if (space && o + 1 < cap) { dst[o++] = ' '; space = 0; }
-            dst[o++] = (char)(c >= 'A' && c <= 'Z' ? c + 32 : c);
-        }
-        while (o && dst[o - 1] == ' ') o--;
-    }
-    dst[o] = 0;
-}
-
 static void gpu_row_provider(void *ctx, int index, GpuBrowserRow *out)
 {
     BrowserUI *b = (BrowserUI *)ctx;
@@ -292,15 +270,14 @@ static void gpu_row_provider(void *ctx, int index, GpuBrowserRow *out)
     snprintf(out->icon, sizeof out->icon, "%s", it->icon);
     out->chevron = it->chevron;
 
-    int ti = -1;
-    if (it->type == IT_PLAY_INDEX) ti = it->index;
-    else if (it->type == IT_PLAY_PATH) ti = ui_lib_find_path(it->path);
+    int ti = browser_item_track(it);
     const MfTrackInfo *t = ti >= 0 ? ui_lib_borrow(ti) : NULL;
     if (getenv("COVER_DEBUG") && (!t || !t->album[0]))
         LOG_I("row", "idx=%d type=%d ti=%d title=%s album=%.40s\n",
                 index, it->type, ti, it->title, t ? t->album : "(no track)");
     if (t) {
-        snprintf(out->cover, sizeof out->cover, "%s", t->cover);
+        const char *image = browser_artist_image(it);
+        snprintf(out->cover, sizeof out->cover, "%s", image[0] ? image : t->cover);
         snprintf(out->track, sizeof out->track, "%s", t->path);
         /* The library does not always record a sibling cover (and a
          * folder-wide embedded-art key can pick an art-less intro track as
@@ -681,7 +658,9 @@ static const char *page_title(BrowserUI *b) {
     case BP_LIB_ALBUM:
     case BP_LIB_ARTIST:
     case BP_LIB_HIRES_ALBUM:
-    case BP_LIB_HIRES_ARTIST: {
+    case BP_LIB_HIRES_ARTIST:
+    case BP_LIB_ARTIST_TRACKS:
+    case BP_LIB_HIRES_ARTIST_TRACKS: {
         static char title_buf[128];
         return i18n_localize(b->page.arg, title_buf, sizeof(title_buf));
     }
@@ -757,9 +736,11 @@ void build_page(BrowserUI *b) {
     case BP_LIB_HIRES_ALBUMS: build_lib_hires_albums(b); break;
     case BP_LIB_HIRES_ARTISTS: build_lib_hires_artists(b); break;
     case BP_LIB_ALBUM: build_lib_filter(b, 1, 0); break;
-    case BP_LIB_ARTIST: build_lib_filter(b, 0, 0); break;
+    case BP_LIB_ARTIST: build_lib_artist_albums(b, 0); break;
+    case BP_LIB_ARTIST_TRACKS: build_lib_filter(b, 0, 0); break;
     case BP_LIB_HIRES_ALBUM: build_lib_filter(b, 1, 1); break;
-    case BP_LIB_HIRES_ARTIST: build_lib_filter(b, 0, 1); break;
+    case BP_LIB_HIRES_ARTIST: build_lib_artist_albums(b, 1); break;
+    case BP_LIB_HIRES_ARTIST_TRACKS: build_lib_filter(b, 0, 1); break;
     case BP_FILES_ROOT: build_files_root(b); break;
     case BP_FILES_DIR: build_files_dir(b); break;
     default: set_empty(b, TR(STR_BR_EMPTY_NO_CONTENT)); break;
@@ -864,7 +845,9 @@ static const char *page_queue_label(BrowserUI *b) {
     case BP_LIB_ALBUM:
     case BP_LIB_ARTIST:
     case BP_LIB_HIRES_ALBUM:
-    case BP_LIB_HIRES_ARTIST: {
+    case BP_LIB_HIRES_ARTIST:
+    case BP_LIB_ARTIST_TRACKS:
+    case BP_LIB_HIRES_ARTIST_TRACKS: {
         static char label_buf[128];
         return i18n_localize(b->page.arg, label_buf, sizeof(label_buf));
     }
@@ -888,6 +871,13 @@ UiQueueOrigin current_origin(BrowserUI *b, int item) {
     memset(&o, 0, sizeof(o));
     o.scroll_y = (int)lv_obj_get_scroll_y(b->host);
     o.parent_scroll_y = b->depth > 0 ? b->stack[b->depth - 1].scroll_y : 0;
+    /* Reopening an album always lands under the album index, so an offset in
+     * an artist's page must not be applied to it. */
+    if (b->depth > 0 && (b->page.type == BP_LIB_ALBUM ||
+                         b->page.type == BP_LIB_HIRES_ALBUM) &&
+        (b->stack[b->depth - 1].type == BP_LIB_ARTIST ||
+         b->stack[b->depth - 1].type == BP_LIB_HIRES_ARTIST))
+        o.parent_scroll_y = 0;
     o.focus = item;
     switch (b->page.type) {
     case BP_LIB_TRACKS:
@@ -898,9 +888,10 @@ UiQueueOrigin current_origin(BrowserUI *b, int item) {
         snprintf(o.arg, sizeof(o.arg), "%s", b->page.arg);
         snprintf(o.arg2, sizeof(o.arg2), "%s", b->page.arg2);
         break;
-    case BP_LIB_ARTIST:
+    case BP_LIB_ARTIST_TRACKS:
         o.kind = UI_QUEUE_ORIGIN_LIB_ARTIST;
         snprintf(o.arg, sizeof(o.arg), "%s", b->page.arg);
+        snprintf(o.arg2, sizeof(o.arg2), "%s", B_ORIGIN_ARTIST_TRACKS);
         break;
     case BP_LIB_HIRES_TRACKS:
         o.kind = UI_QUEUE_ORIGIN_LIB_HIRES_TRACKS;
@@ -910,9 +901,10 @@ UiQueueOrigin current_origin(BrowserUI *b, int item) {
         snprintf(o.arg, sizeof(o.arg), "%s", b->page.arg);
         snprintf(o.arg2, sizeof(o.arg2), "%s", b->page.arg2);
         break;
-    case BP_LIB_HIRES_ARTIST:
+    case BP_LIB_HIRES_ARTIST_TRACKS:
         o.kind = UI_QUEUE_ORIGIN_LIB_HIRES_ARTIST;
         snprintf(o.arg, sizeof(o.arg), "%s", b->page.arg);
+        snprintf(o.arg2, sizeof(o.arg2), "%s", B_ORIGIN_ARTIST_TRACKS);
         break;
     case BP_FILES_DIR:
         o.kind = UI_QUEUE_ORIGIN_FILES_DIR;
@@ -1034,7 +1026,8 @@ static void row_cb(lv_event_t *e) {
         browser_transition(b, +1);
         break;
     case IT_ALBUM:
-        page_push2(b, b->page.type == BP_LIB_HIRES_ALBUMS
+        page_push2(b, b->page.type == BP_LIB_HIRES_ALBUMS ||
+                      b->page.type == BP_LIB_HIRES_ARTIST
                           ? BP_LIB_HIRES_ALBUM : BP_LIB_ALBUM,
                    it->arg, it->arg2);
         browser_transition(b, +1);
@@ -1042,6 +1035,12 @@ static void row_cb(lv_event_t *e) {
     case IT_ARTIST:
         page_push2(b, b->page.type == BP_LIB_HIRES_ARTISTS
                           ? BP_LIB_HIRES_ARTIST : BP_LIB_ARTIST,
+                   it->arg, it->arg2);
+        browser_transition(b, +1);
+        break;
+    case IT_ARTIST_TRACKS:
+        page_push2(b, b->page.type == BP_LIB_HIRES_ARTIST
+                          ? BP_LIB_HIRES_ARTIST_TRACKS : BP_LIB_ARTIST_TRACKS,
                    it->arg, it->arg2);
         browser_transition(b, +1);
         break;
@@ -1203,6 +1202,17 @@ void browser_ui_open(BrowserUI *b, const char *kind, const char *page) {
             kind ? kind : "m3u", page ? page : "root", b->depth);
 }
 
+/* The page is an artist's album list; step into its track list when the queue
+ * was started there. */
+static void origin_artist_tracks(BrowserUI *b, const UiQueueOrigin *origin,
+                                 int tracks_page) {
+    if (!strcmp(origin->arg2, B_ORIGIN_ARTIST_TRACKS)) {
+        b->stack[b->depth++] = b->page;
+        b->page.type = tracks_page;
+    }
+    b->stack[b->depth - 1].scroll_y = origin->parent_scroll_y;
+}
+
 int browser_ui_open_origin(BrowserUI *b, const UiQueueOrigin *origin) {
     if (!b || !origin || origin->kind == UI_QUEUE_ORIGIN_NONE) return 0;
     b->depth = 0;
@@ -1229,7 +1239,7 @@ int browser_ui_open_origin(BrowserUI *b, const UiQueueOrigin *origin) {
         snprintf(b->page.arg, sizeof(b->page.arg), "%s", origin->arg);
         b->stack[b->depth++] = (BrowserPage){BP_LIB_ROOT, "", 0};
         b->stack[b->depth++] = (BrowserPage){BP_LIB_ARTISTS, "", 0};
-        b->stack[b->depth - 1].scroll_y = origin->parent_scroll_y;
+        origin_artist_tracks(b, origin, BP_LIB_ARTIST_TRACKS);
         break;
     case UI_QUEUE_ORIGIN_LIB_HIRES_TRACKS:
         b->page.type = BP_LIB_HIRES_TRACKS;
@@ -1251,7 +1261,7 @@ int browser_ui_open_origin(BrowserUI *b, const UiQueueOrigin *origin) {
         b->stack[b->depth++] = (BrowserPage){BP_LIB_ROOT, "", 0};
         b->stack[b->depth++] = (BrowserPage){BP_LIB_HIRES, "", 0};
         b->stack[b->depth++] = (BrowserPage){BP_LIB_HIRES_ARTISTS, "", 0};
-        b->stack[b->depth - 1].scroll_y = origin->parent_scroll_y;
+        origin_artist_tracks(b, origin, BP_LIB_HIRES_ARTIST_TRACKS);
         break;
     case UI_QUEUE_ORIGIN_FILES_DIR: {
         b->page.type = BP_FILES_DIR;

@@ -363,7 +363,7 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/page/toast.c frontends/lvgl/page/pull.c \
                  frontends/lvgl/app/indev_lvgl.c \
                  frontends/lvgl/browser/browser.c frontends/lvgl/browser/browser_sheets.c \
-                 frontends/lvgl/browser/m3u.c frontends/lvgl/browser/library.c \
+                 frontends/lvgl/browser/m3u.c frontends/lvgl/browser/artist_image.c frontends/lvgl/browser/library.c \
                  frontends/lvgl/browser/queue.c frontends/lvgl/browser/files.c \
                  frontends/lvgl/settings/ui.c frontends/lvgl/settings/page_system.c \
                  frontends/lvgl/settings/page_sound.c frontends/lvgl/settings/page_cal.c \
