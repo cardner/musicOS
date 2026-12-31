@@ -95,7 +95,7 @@ ZIG_ENV   := TMPDIR=$(ZIG_TMP) ZIG_GLOBAL_CACHE_DIR=$(ZIG_CACHE) ZIG_LOCAL_CACHE
 LVGL_SRCS := $(shell find $(LVGL_DIR)/src -name '*.c' 2>/dev/null)
 LVGL_OBJS := $(patsubst $(LVGL_DIR)/src/%.c,$(BUILD)/lvgl/%.o,$(LVGL_SRCS))
 
-.PHONY: all fetch clean lvgl host host-deps wasm wasm-clean airplayd-dev airplayd-host airplay-test shell-dump-regress shell-dump-regress-record power-test display-config-test opt-reset-test audio-test sink-test visualizer-test eq-test jack-test queue-order-test artist-list-test hold-test theme-test volume-cal-test loudness-calc-test loudness-test loudness-target-test mix-test mix-engine-test volume-fader-test tone-test rate-probe rate-probe-host ui-ref ui-ref-dev ref-test ref-audit ui-classic ui-classic-dev classic-audit classic-wheel-test platform-test dsp-proto-test dsp-reverb-dev dsp-reverb-host dsp-mock-provider dsp-bench dsp-reverb-test dsp-host-test dsp-sdk-test
+.PHONY: all fetch clean lvgl host host-deps wasm wasm-clean airplayd-dev airplayd-host airplay-test shell-dump-regress shell-dump-regress-record power-test display-config-test opt-reset-test audio-test sink-test visualizer-test eq-test jack-test queue-order-test artist-list-test sortname-test hold-test theme-test volume-cal-test loudness-calc-test loudness-test loudness-target-test mix-test mix-engine-test volume-fader-test tone-test rate-probe rate-probe-host ui-ref ui-ref-dev ref-test ref-audit ui-classic ui-classic-dev classic-audit classic-wheel-test platform-test dsp-proto-test dsp-reverb-dev dsp-reverb-host dsp-mock-provider dsp-bench dsp-reverb-test dsp-host-test dsp-sdk-test
 
 ifeq ($(LVGL_SRCS),)
 all: fetch
@@ -341,7 +341,7 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/app/app_settings_wiring.c frontends/lvgl/app/app_browser_wiring.c \
                  frontends/lvgl/app/app_eq_wiring.c frontends/lvgl/app/app_usbdac_wiring.c \
                  frontends/lvgl/app/app_btsink_wiring.c frontends/lvgl/app/display_lvgl.c \
-                 frontends/lvgl/ui/ui_library.c frontends/lvgl/ui/ui_art.c frontends/lvgl/ui/ui_audio.c \
+                 frontends/lvgl/ui/ui_library.c frontends/lvgl/ui/ui_sortname.c frontends/lvgl/ui/ui_art.c frontends/lvgl/ui/ui_audio.c \
                  frontends/lvgl/ui/ui.c frontends/lvgl/ui/ui_playback.c frontends/lvgl/ui/ui_volume_bt.c \
                  frontends/lvgl/ui/ui_module_dummy.c \
                  frontends/lvgl/ui/ui_fonts.c frontends/lvgl/ui/ui_scale.c frontends/lvgl/ui/ui_input.c \
@@ -369,7 +369,7 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/browser/browser.c frontends/lvgl/browser/browser_sheets.c \
                  frontends/lvgl/browser/m3u.c frontends/lvgl/browser/artist_image.c \
                  frontends/lvgl/browser/artists.c frontends/lvgl/browser/library.c \
-                 frontends/lvgl/browser/origin.c frontends/lvgl/browser/queue.c frontends/lvgl/browser/files.c \
+                 frontends/lvgl/browser/origin.c frontends/lvgl/browser/queue.c frontends/lvgl/browser/files.c frontends/lvgl/browser/items.c \
                  frontends/lvgl/settings/ui.c frontends/lvgl/settings/page_system.c frontends/lvgl/settings/page_accent.c frontends/lvgl/settings/page_accent_custom.c \
                  frontends/lvgl/settings/page_sound.c frontends/lvgl/settings/page_dsp.c frontends/lvgl/settings/page_cal.c \
                  frontends/lvgl/settings/page_bt.c frontends/lvgl/settings/page_bt_menu.c frontends/lvgl/settings/page_bt_codec.c frontends/lvgl/settings/page_wifi.c frontends/lvgl/settings/page_airplay.c frontends/lvgl/settings/page_web.c frontends/lvgl/settings/page_region.c frontends/lvgl/settings/page_connectivity.c frontends/lvgl/settings/page_info.c frontends/lvgl/settings/page_licenses.c \
@@ -1794,13 +1794,23 @@ queue-order-test: tests/queue_order_test.c daemon/core/queue_order.c daemon/core
 #   make artist-list-test
 ARTIST_LIST_TEST_BIN := artist_list_test
 ARTIST_LIST_TEST_SRCS := frontends/lvgl/browser/artists.c frontends/lvgl/browser/library.c \
-                         frontends/lvgl/browser/origin.c frontends/lvgl/ui/ui_library.c \
-                         daemon/core/session_path.c shared/i18n.c shared/fsutil.c
+                         frontends/lvgl/browser/items.c frontends/lvgl/browser/origin.c \
+                         frontends/lvgl/ui/ui_library.c frontends/lvgl/ui/ui_sortname.c \
+                         daemon/core/session_path.c shared/i18n.c shared/fsutil.c shared/log.c
 
 artist-list-test: tests/artist_list_test.c $(ARTIST_LIST_TEST_SRCS) frontends/lvgl/browser/internal.h
 	$(HOST_CC) $(HOST_CFLAGS) $(HOST_FRONTEND_INCLUDES) -ffunction-sections -Wl,--gc-sections \
 	  -o $(ARTIST_LIST_TEST_BIN) tests/artist_list_test.c $(ARTIST_LIST_TEST_SRCS)
 	./$(ARTIST_LIST_TEST_BIN)
+
+# Library name order and A-Z sections:
+#   make sortname-test
+SORTNAME_TEST_BIN := sortname_test
+
+sortname-test: tests/sortname_test.c frontends/lvgl/ui/ui_sortname.c frontends/lvgl/ui/ui_sortname.h
+	$(HOST_CC) -O2 -g -Wall -Wextra -I. -o $(SORTNAME_TEST_BIN) \
+	  tests/sortname_test.c frontends/lvgl/ui/ui_sortname.c
+	./$(SORTNAME_TEST_BIN)
 
 # HOLD switch: touch lock and settling, with scripted input.
 #   make hold-test
@@ -1885,7 +1895,7 @@ HOST_TEST_BINS := $(POWER_TEST_BIN) $(DISPLAY_CONFIG_TEST_BIN) $(OPT_RESET_TEST_
                   $(VOLUME_CAL_TEST_BIN) $(TONE_TEST_BIN) $(LOUDNESS_CALC_TEST_BIN) \
                   $(LOUDNESS_TEST_BIN) $(MIX_TEST_BIN) $(AUDIO_POLICY_TEST_BIN) \
                   $(VOLUME_FADER_TEST_BIN) $(VISUALIZER_TEST_BIN) $(EQ_TEST_BIN) \
-                  $(QUEUE_ORDER_TEST_BIN) $(ARTIST_LIST_TEST_BIN) $(THEME_TEST_BIN) $(SETTINGS_TEST_BIN) $(SETTINGS_FEATURES_TEST_BIN) \
+                  $(QUEUE_ORDER_TEST_BIN) $(ARTIST_LIST_TEST_BIN) $(SORTNAME_TEST_BIN) $(THEME_TEST_BIN) $(SETTINGS_TEST_BIN) $(SETTINGS_FEATURES_TEST_BIN) \
                   $(FRONTEND_PREFS_TEST_BIN) $(LIBRARY_ROOT_TEST_BIN) \
                   $(ARTWORK_TEST_BIN) $(PNG_TEST_BIN) $(JSON_TEST_BIN) \
                   $(RPC_TEST_BIN) $(RPC_INPROC_TEST_BIN) $(MF_TEST_BIN) $(LAUNCHER_TEST_BIN) \
@@ -1895,7 +1905,7 @@ SAN_TESTS := audio-policy-test power-test display-config-test opt-reset-test jac
              audio-test mix-engine-test sink-test volume-test \
              loudness-target-test volume-cal-test loudness-calc-test \
              loudness-test mix-test volume-fader-test tone-test \
-             visualizer-test eq-test queue-order-test artist-list-test hold-test theme-test settings-test settings-features-test \
+             visualizer-test eq-test queue-order-test artist-list-test sortname-test hold-test theme-test settings-test settings-features-test \
              frontend-prefs-test library-root-test \
              artwork-test png-test json-test rpc-test mf-test launcher-test \
              tap-test sfx-shm-test dsp-proto-test dsp-reverb-test dsp-host-test dsp-sdk-test platform-test classic-wheel-test

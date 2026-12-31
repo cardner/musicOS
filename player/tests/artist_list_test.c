@@ -30,35 +30,16 @@ const MfTrackInfo *mf_lib_row_at(const MfClient *mf, int i) {
     return i >= 0 && i < g_count ? &g_lib[i] : NULL;
 }
 
-void set_section(BrowserUI *b, const char *text) {
-    snprintf(b->section_text, sizeof(b->section_text), "%s", text);
-}
-void set_empty(BrowserUI *b, const char *text) {
-    snprintf(b->empty_text, sizeof(b->empty_text), "%s", text);
-}
-void item_add(BrowserUI *b, int type, int index, const char *path,
-              const char *arg, const char *icon, const char *title,
-              const char *sub, const char *value, int chevron) {
-    (void)path; (void)icon; (void)chevron;
-    BrowserItem *it = &b->items[b->item_count++];
-    memset(it, 0, sizeof(*it));
-    it->type = type;
-    it->index = index;
-    snprintf(it->arg, sizeof(it->arg), "%s", arg ? arg : "");
-    snprintf(it->title, sizeof(it->title), "%s", title ? title : "");
-    snprintf(it->sub, sizeof(it->sub), "%s", sub ? sub : "");
-    snprintf(it->value, sizeof(it->value), "%s", value ? value : "");
-}
-
 /* ---- library ---------------------------------------------------------- */
 static MfTrackInfo *add(const char *album_artist, const char *album,
                         const char *artist, const char *a0, const char *a1) {
     static const char *names[16][2];
-    char path[32];
+    static char paths[16][32];
+    char *path = paths[g_count];
     const char **n = names[g_count];
     MfTrackInfo *t = &g_lib[g_count++];
-    snprintf(path, sizeof(path), "/m/%02d.flac", g_count);
-    *t = (MfTrackInfo){ .uid = "", .path = strdup(path), .cover = "",
+    snprintf(path, sizeof(paths[0]), "/m/%02d.flac", g_count);
+    *t = (MfTrackInfo){ .uid = "", .path = path, .cover = "",
                         .title = "", .artist = artist, .album = album,
                         .album_artist = album_artist, .codec = "",
                         .format = "", .artists = n };
@@ -71,15 +52,15 @@ static MfTrackInfo *add(const char *album_artist, const char *album,
 static void expect(const char *what, void (*build)(BrowserUI *),
                    int album_artists, const char *page, const char *want) {
     char got[1024] = "";
-    g_b.item_count = 0;
+    browser_items_clear(&g_b);
     g_b.empty_text[0] = 0;
     g_b.page.album_artists = album_artists;
     snprintf(g_b.page.arg, sizeof(g_b.page.arg), "%s", page ? page : "");
     build(&g_b);
     for (int i = 0; i < g_b.item_count; i++) {
         size_t n = strlen(got);
-        snprintf(got + n, sizeof(got) - n, "%s=%s|", g_b.items[i].title,
-                 g_b.items[i].value);
+        const BrowserItem *it = browser_item(&g_b, i);
+        snprintf(got + n, sizeof(got) - n, "%s=%s|", it->title, it->value);
     }
     if (!strcmp(got, want)) return;
     printf("FAIL %s\n  want %s\n  got  %s\n", what, want, got);
@@ -236,6 +217,25 @@ int main(void) {
         expect_reopen("album artist's tracks", page(at, "Eminem", "", "", 1, 40),
                       page(tracks, "Eminem", "", "", 1, 90));
     }
+
+    /* Every list sorts by name: without "The" and without accents. */
+    g_count = 0;
+    add("The Beatles", "Help!", "The Beatles", "The Beatles", NULL)->title = "Yes";
+    add("Beck", "Odelay", "Beck", "Beck", "Édith Piaf")->title = "The Bird";
+    add("Édith Piaf", "An Album", "Édith Piaf", "Édith Piaf", NULL)->title = "Été";
+    add("Eels", "The Eels", "Eels", "Eels", NULL)->title = "Cat";
+    add("ABBA", "Zed", "ABBA", "ABBA", NULL)->title = "Fox";
+    expect("artists by name", artists, 0, NULL,
+           "ABBA=1 albums|The Beatles=1 albums|Beck=1 albums|"
+           "Édith Piaf=2 albums|Eels=1 albums|");
+    expect("album artists by name", artists, 1, NULL,
+           "ABBA=1 albums|The Beatles=1 albums|Beck=1 albums|"
+           "Édith Piaf=1 albums|Eels=1 albums|");
+    expect("albums by name", build_lib_albums, 0, NULL,
+           "An Album=1 tracks|The Eels=1 tracks|Help!=1 tracks|"
+           "Odelay=1 tracks|Zed=1 tracks|");
+    expect("tracks by title", build_lib_tracks, 0, NULL,
+           "The Bird=0:00|Cat=0:00|Été=0:00|Fox=0:00|Yes=0:00|");
 
     puts(g_failed ? "artist-list-test: FAILED" : "artist-list-test: OK");
     return g_failed;

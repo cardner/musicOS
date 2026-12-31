@@ -24,6 +24,7 @@ jack_test
 queue_order_test
 artist_list_test
 theme_test
+sortname_test
 volume_cal_test
 tone_test
 loudness_calc_test
