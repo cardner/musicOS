@@ -97,6 +97,11 @@ typedef struct {
     char arg[512];
     char arg2[128];
     int scroll_y;   /* saved when the page is pushed, restored on back */
+    /* Artist lists and artist pages: grouped by album artist instead of by the
+     * artists credited on each track.  Pages opened from one keep it. */
+    int album_artists;
+    /* Album pages: show only the tracks that credit this artist; "" = all. */
+    char credit[128];
 } BrowserPage;
 
 typedef struct {
@@ -125,17 +130,11 @@ struct BrowserUI {
     lv_obj_t *title;
     lv_obj_t *subtitle;
     lv_obj_t *back_btn;
-    lv_obj_t *sort_btn;          /* header dropdown of the artist lists */
-    lv_obj_t *sort_label;
-    lv_obj_t *sort_scrim;        /* holds the open menu */
-    lv_obj_t *sort_item[ARTIST_LIST_COUNT];
-    int sort_open;
     lv_obj_t *host;
     UiList list;                 /* windowed row pool (ui_list.c) */
     PoolRow pool[B_POOL];
 
     int visible;
-    int artist_list;             /* ArtistList */
     BrowserPage page;
     BrowserPage stack[B_STACK_MAX];
     int depth;
@@ -249,19 +248,19 @@ const char *artist_name(const MfTrackInfo *t);
 const char *album_artist_name(const MfTrackInfo *t);
 const char *album_artist_display(const char *name);
 
-/* ---- artist lists (artists.c) and their header switch --------------- */
-void build_lib_artists(BrowserUI *b);
-void build_lib_hires_artists(BrowserUI *b);
+/* ---- artist lists (artists.c) ---------------------------------------- */
+/* Grouped as b->page.album_artists says. */
+void build_lib_artists(BrowserUI *b, int hires_only);
 /* Artists among the first `n` tracks of b->sort_buf. */
-int browser_count_artists(const BrowserUI *b, int n);
-void sort_menu_create(BrowserUI *b);
-int sort_menu_close(BrowserUI *b);   /* 1 when it was open */
-/* Show the switch on the artist lists only, and mark the current choice. */
-void sort_menu_update(BrowserUI *b);
+int browser_count_artists(const BrowserUI *b, int n, int album_artists);
 
-/* Origin arg2 of a queue started from an artist's flat track list; an artist
- * origin without it opens the artist's album page. */
-#define B_ORIGIN_ARTIST_TRACKS "tracks"
+/* ---- where a queue was started (origin.c) ---------------------------- */
+/* A queue started below an artist keeps the whole way there: the origin is the
+ * artist, with the page (and the album) packed into its two strings.  An
+ * artist origin without that opens the artist's album page. */
+void browser_origin_pack_artist(const BrowserUI *b, UiQueueOrigin *o);
+/* Open the page of an artist origin; its parents are pushed on b->stack. */
+void browser_origin_open_artist(BrowserUI *b, const UiQueueOrigin *o);
 
 /* Library index whose cover represents the row: the track itself, an album's
  * first track, or one of an artist's own tracks.  -1 when the row has none. */

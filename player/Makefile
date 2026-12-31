@@ -336,7 +336,7 @@ HOST_CORE_OBJS   := $(addprefix $(HOST_BUILD)/hcore/,$(HOST_CORE_SRCS:.c=.o))
 HOST_CORE_ARCHIVE := $(HOST_BUILD)/libmusicos_core.a
 SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/shell_ui_events.c \
                  frontends/lvgl/app/debug_state.c frontends/lvgl/app/shell_dump.c \
-                 frontends/lvgl/app/app_peripherals.c frontends/lvgl/app/app_shell_prefs.c frontends/lvgl/app/app_runtime.c \
+                 frontends/lvgl/app/app_peripherals.c frontends/lvgl/app/app_runtime.c \
                  frontends/lvgl/app/shell_restore.c frontends/lvgl/app/app_ports.c \
                  frontends/lvgl/app/app_settings_wiring.c frontends/lvgl/app/app_browser_wiring.c \
                  frontends/lvgl/app/app_eq_wiring.c frontends/lvgl/app/app_usbdac_wiring.c \
@@ -368,9 +368,8 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/app/indev_lvgl.c \
                  frontends/lvgl/browser/browser.c frontends/lvgl/browser/browser_sheets.c \
                  frontends/lvgl/browser/m3u.c frontends/lvgl/browser/artist_image.c \
-                 frontends/lvgl/browser/artists.c frontends/lvgl/browser/sort_menu.c \
-                 frontends/lvgl/browser/library.c \
-                 frontends/lvgl/browser/queue.c frontends/lvgl/browser/files.c \
+                 frontends/lvgl/browser/artists.c frontends/lvgl/browser/library.c \
+                 frontends/lvgl/browser/origin.c frontends/lvgl/browser/queue.c frontends/lvgl/browser/files.c \
                  frontends/lvgl/settings/ui.c frontends/lvgl/settings/page_system.c frontends/lvgl/settings/page_accent.c frontends/lvgl/settings/page_accent_custom.c \
                  frontends/lvgl/settings/page_sound.c frontends/lvgl/settings/page_dsp.c frontends/lvgl/settings/page_cal.c \
                  frontends/lvgl/settings/page_bt.c frontends/lvgl/settings/page_bt_menu.c frontends/lvgl/settings/page_bt_codec.c frontends/lvgl/settings/page_wifi.c frontends/lvgl/settings/page_airplay.c frontends/lvgl/settings/page_web.c frontends/lvgl/settings/page_region.c frontends/lvgl/settings/page_connectivity.c frontends/lvgl/settings/page_info.c frontends/lvgl/settings/page_licenses.c \
@@ -1795,7 +1794,8 @@ queue-order-test: tests/queue_order_test.c daemon/core/queue_order.c daemon/core
 #   make artist-list-test
 ARTIST_LIST_TEST_BIN := artist_list_test
 ARTIST_LIST_TEST_SRCS := frontends/lvgl/browser/artists.c frontends/lvgl/browser/library.c \
-                         frontends/lvgl/ui/ui_library.c shared/i18n.c
+                         frontends/lvgl/browser/origin.c frontends/lvgl/ui/ui_library.c \
+                         daemon/core/session_path.c shared/i18n.c shared/fsutil.c
 
 artist-list-test: tests/artist_list_test.c $(ARTIST_LIST_TEST_SRCS) frontends/lvgl/browser/internal.h
 	$(HOST_CC) $(HOST_CFLAGS) $(HOST_FRONTEND_INCLUDES) -ffunction-sections -Wl,--gc-sections \
