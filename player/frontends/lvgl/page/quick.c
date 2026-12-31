@@ -13,7 +13,7 @@
 /* Pull snap points come from ui/ui_theme.h: the menu travels between them
  * and page/pull.c uses the same macros. */
 
-#define TILE_COUNT 12
+#define TILE_COUNT (QUICK_TILE_BACK + 1)
 
 struct QuickMenu {
     lv_obj_t *layer;
@@ -36,18 +36,20 @@ static const UiStrId TILE_NAME_IDS[TILE_COUNT] = {
     STR_HOME_TILE_PLAYLIST, STR_PAGE_LIBRARY, STR_HOME_TILE_FILES,
     STR_HOME_TILE_BT, STR_HOME_TILE_VIS, STR_HOME_TILE_SETTINGS,
     STR_HOME_TILE_USBDAC, STR_HOME_TILE_BTSINK, STR_POWER_TITLE,
-    STR_HOME_TILE_EQ, STR_HOME_TILE_AIRPLAY, STR_HOME_TILE_SYNC
+    STR_HOME_TILE_EQ, STR_HOME_TILE_AIRPLAY, STR_HOME_TILE_SYNC,
+    STR_HOME_TILE_BACK
 };
 static const UiStrId TILE_SUB_IDS[TILE_COUNT] = {
     STR_EMPTY, STR_HOME_ZERO_TRACKS, STR_EMPTY, STR_DISCONNECTED, STR_EMPTY,
     STR_EMPTY, STR_HOME_NOT_ENABLED, STR_HOME_STATUS_OFF, STR_EMPTY,
-    STR_EMPTY, STR_HOME_STATUS_OFF, STR_HOME_STATUS_OFF
+    STR_EMPTY, STR_HOME_STATUS_OFF, STR_HOME_STATUS_OFF,
+    STR_HOME_NOTHING_PLAYING
 };
 static const char *const TILE_SYMBOLS[TILE_COUNT] = {
     LV_SYMBOL_LIST, LV_SYMBOL_AUDIO, LV_SYMBOL_DIRECTORY,
     LV_SYMBOL_BLUETOOTH, LV_SYMBOL_VIDEO, LV_SYMBOL_SETTINGS,
     LV_SYMBOL_USB, LV_SYMBOL_BLUETOOTH, LV_SYMBOL_POWER, LV_SYMBOL_VOLUME_MID,
-    UI_ICON_AIRPLAY, LV_SYMBOL_REFRESH
+    UI_ICON_AIRPLAY, LV_SYMBOL_REFRESH, LV_SYMBOL_LEFT
 };
 
 static void tile_cb(lv_event_t *e) {
@@ -141,8 +143,10 @@ QuickMenu *quick_menu_create(lv_obj_t *parent, const UiFonts *fonts,
     lv_obj_set_scrollbar_mode(m->tiles, LV_SCROLLBAR_MODE_OFF);
     lv_obj_set_style_pad_bottom(m->tiles, 16, 0);
     for (int i = 0; i < TILE_COUNT; i++) {
-        int col = i & 1;
-        int row = i >> 1;
+        /* The numbers are identities; the Back tile takes the first place. */
+        int place = i == QUICK_TILE_BACK ? 0 : i + 1;
+        int col = place & 1;
+        int row = place >> 1;
         make_tile(m, i, col ? 221 : 0, row * 114);
     }
     return m;

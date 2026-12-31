@@ -5,11 +5,9 @@
  * reads is rebuilt by library.c when a scan finishes.
  */
 #include "daemon/library/internal.h"
-#include "daemon/library/dirconfig.h"
 #include "shared/log.h"
 #include "web_media.h"
 
-#include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,74 +19,6 @@
 
 /* scanner                                                             */
 /* ------------------------------------------------------------------ */
-
-typedef struct {
-    char path[512];
-    int root;
-    int ignored;
-} ScanItem;
-
-typedef struct {
-    ScanItem *items;
-    int n;
-    int cap;
-    int errors;          /* opendir/stat/realloc failures: snapshot incomplete */
-} ScanList;
-
-static int scan_list_add(ScanList *l, const char *path, int root, int ignored) {
-    if (l->n >= l->cap) {
-        int cap = l->cap ? l->cap * 2 : 256;
-        ScanItem *p = realloc(l->items, (size_t)cap * sizeof(*p));
-        if (!p) return -1;
-        l->items = p;
-        l->cap = cap;
-    }
-    snprintf(l->items[l->n].path, sizeof(l->items[l->n].path), "%s", path);
-    l->items[l->n].root = root;
-    l->items[l->n].ignored = ignored;
-    l->n++;
-    return 0;
-}
-
-static int has_m3u_suffix(const char *name) {
-    const char *e = strrchr(name, '.');
-    return e && !strcasecmp(e, ".m3u");
-}
-
-static void scan_dir(const char *dir, int root, int inherited_ignored,
-                     ScanList *list, ScanList *m3u) {
-    int ignored = inherited_ignored || dirconfig_own_ignore(dir);
-    DIR *d = opendir(dir);
-    if (!d) {
-        LOG_I("library", "scan: cannot open %s: %s\n", dir, strerror(errno));
-        list->errors++;
-        return;
-    }
-    struct dirent *de;
-    while ((de = readdir(d)) != NULL) {
-        if (de->d_name[0] == '.') continue;
-        char full[512];
-        int n = snprintf(full, sizeof(full), "%s/%s", dir, de->d_name);
-        if (n < 0 || (size_t)n >= sizeof(full)) {
-            list->errors++;
-            continue;
-        }
-        struct stat st;
-        if (stat(full, &st) != 0) {
-            list->errors++;
-            continue;
-        }
-        if (S_ISDIR(st.st_mode)) scan_dir(full, root, ignored, list, m3u);
-        else if (S_ISREG(st.st_mode)) {
-            if (has_audio_suffix(de->d_name)) {
-                if (scan_list_add(list, full, root, ignored) != 0) list->errors++;
-            } else if (has_m3u_suffix(de->d_name)) {
-                if (scan_list_add(m3u, full, root, 0) != 0) list->errors++;
-            }
-        }
-    }
-    closedir(d);
-}
 
 typedef struct {
     sqlite3_stmt *lookup;
@@ -130,7 +60,8 @@ static int scan_db_prepare(sqlite3 *db, ScanDb *sd) {
         " FROM tracks WHERE path=?",
         -1, &sd->lookup, NULL) != SQLITE_OK) goto fail;
     if (sqlite3_prepare_v2(db,
-        "UPDATE tracks SET last_seen_scan=?, present=1, ignored=? WHERE id=?",
+        "UPDATE tracks SET last_seen_scan=?, present=1, ignored=?, cover_path=?"
+        " WHERE id=?",
         -1, &sd->seen, NULL) != SQLITE_OK) goto fail;
     if (sqlite3_prepare_v2(db,
         "INSERT INTO tracks("
@@ -330,7 +261,7 @@ static void scan_db_upsert_ok(ScanDb *sd, int root_id, const char *rel,
                               const char *path, const struct stat *st,
                               const MediaInfo *mi, int scan_id, int64_t now,
                               int ignored) {
-    LibraryTrack t;
+    LibraryRow t;
     memset(&t, 0, sizeof(t));
     snprintf(t.path, sizeof(t.path), "%s", path);
     sibling_cover(path, t.cover, sizeof(t.cover));
@@ -566,6 +497,7 @@ void *scanner_thread(void *arg) {
         db_ok = 0;
     }
 
+    FolderCover cover = { 0 };
     int added = 0, updated = 0, failed = 0, skipped = 0;
     for (int i = 0; i < list.n; i++) {
         if (__atomic_load_n(&g_lib.stop, __ATOMIC_ACQUIRE)) break;
@@ -606,7 +538,8 @@ void *scanner_thread(void *arg) {
                     scan_db_begin(&sd);
                     sqlite3_bind_int(sd.seen, 1, scan_id);
                     sqlite3_bind_int(sd.seen, 2, it->ignored ? 1 : 0);
-                    sqlite3_bind_int(sd.seen, 3, old_id);
+                    folder_cover_bind(sd.seen, 3, it->path, &cover);
+                    sqlite3_bind_int(sd.seen, 4, old_id);
                     sqlite3_step(sd.seen);
                     sqlite3_reset(sd.seen);
                     sqlite3_clear_bindings(sd.seen);
@@ -616,7 +549,7 @@ void *scanner_thread(void *arg) {
                 if (old_id && library_find_path(it->path) < 0) {
                     sqlite3_bind_int(sd.fetch, 1, old_id);
                     if (sqlite3_step(sd.fetch) == SQLITE_ROW) {
-                        LibraryTrack t;
+                        LibraryRow t;
                         track_from_row(sd.fetch, &t);
                         publish_track(&t);
                     }
@@ -641,7 +574,7 @@ void *scanner_thread(void *arg) {
             if (sd.batch >= SCAN_BATCH) scan_db_commit(&sd);
         } else if (ok) {
             MediaInfo m2 = mi;
-            LibraryTrack t;
+            LibraryRow t;
             memset(&t, 0, sizeof(t));
             snprintf(t.path, sizeof(t.path), "%s", it->path);
             sibling_cover(it->path, t.cover, sizeof(t.cover));
@@ -727,8 +660,8 @@ void *scanner_thread(void *arg) {
             added, updated, failed, skipped, library_count(),
             (long long)(realtime_ms() - started));
 
-    free(list.items);
-    free(m3u.items);
+    scan_list_free(&list);
+    scan_list_free(&m3u);
     __atomic_store_n(&g_lib.scan_finished, 1, __ATOMIC_RELEASE);
     __atomic_store_n(&g_lib.scanning, 0, __ATOMIC_RELEASE);
     return NULL;

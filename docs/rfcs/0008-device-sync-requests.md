@@ -1,4 +1,4 @@
-# RFC-0004: Sync Requests from the Device
+# RFC-0008: Sync Requests from the Device
 
 - **Status**: Draft (implemented on the player side; no released sync app supports it yet; no sync has been run on a real device)
 - **Date**: 2026-12-29

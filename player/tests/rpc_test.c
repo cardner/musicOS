@@ -1339,7 +1339,7 @@ int main(void) {
                                   res, sizeof(res), err, sizeof(err)) == 1);
         CHECK(strstr(res, "\"decision\":\"approved\"") != NULL);
 
-        /* RFC-0004: only webd names the sync apps; only the UI asks for one. */
+        /* RFC-0008: only webd names the sync apps; only the UI asks for one. */
         CHECK(musicos_client_call(c, "web.sync_hosts", "{\"hosts\":[]}", res,
                                   sizeof(res), err, sizeof(err)) == 0);
         CHECK(strstr(err, "ROLE_TAKEN") != NULL);

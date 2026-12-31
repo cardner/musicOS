@@ -195,67 +195,6 @@ int periph_airplay_cmd(PlayerUI *ui, int kind, const char *id, const char *pin,
     return rc == MF_OK ? 1 : -1;
 }
 
-void periph_web_status(PlayerUI *ui, SettingsWebStatus *st) {
-    const MfView *v = view_of(ui);
-    memset(st, 0, sizeof(*st));
-    snprintf(st->mode, sizeof(st->mode), "off");
-    st->high_security = 1;
-    st->port = 8080;
-    if (!v || !v->web.present) return;
-    const MfWebView *w = &v->web;
-    st->available = w->available ? 1 : 0;
-    snprintf(st->mode, sizeof(st->mode), "%s", w->mode[0] ? w->mode : "off");
-    st->running = w->running ? 1 : 0;
-    st->high_security = w->high_security ? 1 : 0;
-    st->port = w->port > 0 ? w->port : 8080;
-    snprintf(st->lan_ip, sizeof(st->lan_ip), "%s", w->lan_ip);
-    snprintf(st->hostname, sizeof(st->hostname), "%s", w->hostname);
-    snprintf(st->url, sizeof(st->url), "%s", w->url);
-    snprintf(st->mdns_url, sizeof(st->mdns_url), "%s", w->mdns_url);
-    st->pair_active = w->pair_active ? 1 : 0;
-    snprintf(st->pair_code, sizeof(st->pair_code), "%s", w->pair_code);
-    snprintf(st->pair_url, sizeof(st->pair_url), "%s", w->pair_url);
-    st->pair_remaining_s = w->pair_remaining_s;
-    st->lease_active = w->lease_active ? 1 : 0;
-    st->lease_remaining_s = w->lease_remaining_s;
-    st->quiescing = w->quiescing ? 1 : 0;
-    (void)i18n_localize(w->error, st->error, sizeof(st->error));
-    for (int i = 0; i < w->sync_host_count && i < SETTINGS_SYNC_HOSTS_MAX; i++) {
-        const MfSyncHost *h = &w->sync_hosts[i];
-        SettingsSyncHost *o = &st->sync_hosts[st->sync_host_count++];
-        snprintf(o->id, sizeof(o->id), "%s", h->id);
-        snprintf(o->name, sizeof(o->name), "%s", h->name);
-        o->ready = h->ready ? 1 : 0;
-        o->expired = h->expired ? 1 : 0;
-        o->last_seen = h->last_seen;
-    }
-    const MfSyncRequest *r = &w->sync_request;
-    SettingsSyncRequest *q = &st->sync_request;
-    snprintf(q->host_id, sizeof(q->host_id), "%s", r->host_id);
-    snprintf(q->name, sizeof(q->name), "%s", r->name);
-    snprintf(q->state, sizeof(q->state), "%s", r->state);
-    snprintf(q->reason, sizeof(q->reason), "%s", r->reason);
-    snprintf(q->message, sizeof(q->message), "%s", r->message);
-    q->done = r->done;
-    q->total = r->total;
-}
-
-int periph_web_cmd(PlayerUI *ui, int kind, const char *arg, int flag) {
-    if (!ui || !ui->mf) return -1;
-    MfOpId op = 0;
-    MfError rc;
-    switch (kind) {
-    case 0: rc = mf_cmd_web_set_mode(ui->mf, arg ? arg : "off", &op); break;
-    case 1: rc = mf_cmd_web_set_high_security(ui->mf, flag != 0, &op); break;
-    case 2: rc = mf_cmd_web_pair_start(ui->mf, &op); break;
-    case 3: rc = mf_cmd_web_pair_stop(ui->mf, &op); break;
-    case 4: rc = mf_cmd_web_revoke_all(ui->mf, &op); break;
-    case 5: rc = mf_cmd_web_sync_request(ui->mf, arg, &op); break;
-    default: return -1;
-    }
-    return rc == MF_OK ? 1 : -1;
-}
-
 void periph_region_status(PlayerUI *ui, SettingsRegionStatus *st) {
     const MfView *v = view_of(ui);
     memset(st, 0, sizeof(*st));
@@ -569,4 +508,41 @@ int periph_btsink_set_power(PlayerUI *ui, int on) {
     if (!ui || !ui->mf) return -1;
     MfOpId op = 0;
     return mf_cmd_btsink_set(ui->mf, on ? true : false, &op) == MF_OK ? 1 : -1;
+}
+
+void periph_opt_usage(PlayerUI *ui, SettingsOptUsage *out) {
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+    const MfView *v = view_of(ui);
+    if (!v || !v->opt_usage.present) return;
+    const MfOptUsageView *o = &v->opt_usage;
+    out->present = 1;
+    out->available = o->available ? 1 : 0;
+    snprintf(out->root, sizeof(out->root), "%s", o->root);
+    out->total_bytes = o->total_bytes > 0 ? (unsigned long long)o->total_bytes : 0ULL;
+    out->used_bytes = o->used_bytes > 0 ? (unsigned long long)o->used_bytes : 0ULL;
+    out->free_bytes = o->free_bytes > 0 ? (unsigned long long)o->free_bytes : 0ULL;
+    out->firmware_bytes = o->firmware_bytes > 0 ? (unsigned long long)o->firmware_bytes : 0ULL;
+    out->cache_bytes = o->cache_bytes > 0 ? (unsigned long long)o->cache_bytes : 0ULL;
+    out->library_bytes = o->library_bytes > 0 ? (unsigned long long)o->library_bytes : 0ULL;
+    out->addons_bytes = o->addons_bytes > 0 ? (unsigned long long)o->addons_bytes : 0ULL;
+    out->settings_bytes = o->settings_bytes > 0 ? (unsigned long long)o->settings_bytes : 0ULL;
+    out->system_bytes = o->system_bytes > 0 ? (unsigned long long)o->system_bytes : 0ULL;
+}
+
+int periph_opt_usage_refresh(PlayerUI *ui) {
+    if (!ui || !ui->mf) return -1;
+    return mf_opt_usage_refresh(ui->mf) == MF_OK ? 1 : -1;
+}
+
+int periph_opt_reset(PlayerUI *ui, unsigned mask) {
+    if (!ui || !ui->mf) return -1;
+    uint32_t mf_mask = 0;
+    if (mask & SETTINGS_OPT_RESET_CACHE) mf_mask |= MF_OPT_RESET_CACHE;
+    if (mask & SETTINGS_OPT_RESET_LIBRARY) mf_mask |= MF_OPT_RESET_LIBRARY;
+    if (mask & SETTINGS_OPT_RESET_ADDONS) mf_mask |= MF_OPT_RESET_ADDONS;
+    if (mask & SETTINGS_OPT_RESET_SETTINGS) mf_mask |= MF_OPT_RESET_SETTINGS;
+    if (!mf_mask) return -1;
+    MfOpId op = 0;
+    return mf_cmd_opt_reset(ui->mf, mf_mask, true, &op) == MF_OK ? 1 : -1;
 }

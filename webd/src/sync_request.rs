@@ -1,4 +1,4 @@
-//! Device-initiated sync requests (RFC-0004).
+//! Device-initiated sync requests (RFC-0008).
 //!
 //! The Walkman never connects out. A paired sync app holds
 //! `POST /api/v1/sync/requests/wait` open; pressing Sync on the device answers

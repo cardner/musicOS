@@ -4,6 +4,8 @@
 
 /* Home / Quick menu & peripheral tiles */
 I18N_ENTRY(STR_HOME_MAIN_MENU, "主菜单", "Main Menu")
+I18N_ENTRY(STR_HOME_TILE_BACK, "返回", "Back to")
+I18N_ENTRY(STR_HOME_NOTHING_PLAYING, "没有播放内容", "Nothing playing")
 I18N_ENTRY(STR_HOME_TILE_PLAYLIST, "播放列表", "Playlists")
 I18N_ENTRY(STR_HOME_TILE_FILES, "文件", "Files")
 I18N_ENTRY(STR_HOME_TILE_BT, "蓝牙", "Bluetooth")
@@ -140,6 +142,10 @@ I18N_ENTRY(STR_UI_INPUT_TOO_LONG, "名称太长", "Name is too long")
 I18N_ENTRY(STR_UI_INPUT_INVALID, "名称无效", "Invalid name")
 I18N_ENTRY(STR_UI_INPUT_SAVE_FAIL, "保存失败", "Failed to save")
 I18N_ENTRY(STR_UI_INPUT_NAME_TITLE, "输入名称", "Enter Name")
+
+/* HOLD switch */
+I18N_ENTRY(STR_HOLD_ON, "已锁定触摸，按键可用", "Hold is on: touch locked, buttons work")
+I18N_ENTRY(STR_HOLD_OFF, "已解除锁定", "Hold is off")
 
 /* Web authorization confirm modal */
 I18N_ENTRY(STR_WEBCFG_APPROVED, "已允许 Web 授权", "Web authorization allowed")

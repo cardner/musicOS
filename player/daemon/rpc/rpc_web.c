@@ -299,7 +299,7 @@ static int m_web_quiesce_ack(RpcServer *srv, RpcClient *c,
     return 0;
 }
 
-/* The apps that wait for a request, from musicos-webd (RFC-0004). */
+/* The apps that wait for a request, from musicos-webd (RFC-0008). */
 static int m_web_sync_hosts(RpcServer *srv, RpcClient *c, const JsonVal *params,
                             JsonWriter *out, const char **code, const char **msg) {
     if (require_webd_role(c, code, msg) != 0) return -1;

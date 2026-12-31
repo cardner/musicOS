@@ -1,5 +1,5 @@
 /* daemon/web/sync_hosts.h - sync apps that wait for a request from this
- * device, and the one current request (RFC-0004).
+ * device, and the one current request (RFC-0008).
  *
  * musicos-webd is the authority: it replaces the whole state with
  * `web.sync_hosts`, and nothing here is saved.  musicosd only relays it to the

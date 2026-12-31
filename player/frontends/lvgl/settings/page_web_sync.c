@@ -1,4 +1,4 @@
-/* settings/page_web_sync.c - Settings > Web & Sync > Sync Now (RFC-0004).
+/* settings/page_web_sync.c - Settings > Web & Sync > Sync Now (RFC-0008).
  *
  * Lists the sync apps that have waited for a request from this device, and
  * asks the picked one to start.  An app that is away can be picked too: the
