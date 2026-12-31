@@ -1,6 +1,6 @@
 # RFC-0004: Generic Audio DSP Providers
 
-- **Status**: Draft
+- **Status**: Implemented (Phase 1 shipped in `main` via #23; host/ARM build, ASan/UBSan, `webd`/`webui` & NW-WM1A real-device verified; NW-ZX300A check pending)
 - **Date**: 2026-12-31
 - **Scope**: `player/shared/wire/` (MIT), `player/sdk/` (MIT), `player/daemon/dsp/`, `player/daemon/audio/`, `player/daemon/core/`, `player/daemon/rpc/`, `player/dsp/reverb/` (MIT), `player/frontends/lvgl/`, `webd/` (MIT), `webui/` (MIT), `docs/frontend-protocol.md` (MIT), `br2-external/`
 

@@ -1,6 +1,6 @@
 # RFC-0006: Libraries of up to 50,000 Tracks
 
-- **Status**: Draft (implemented; an earlier build with the same design runs on an NW-ZX300A, not verified on an NW-WM1A)
+- **Status**: Implemented (shipped in `main` via #12; an earlier build with the same design runs on an NW-ZX300A, NW-WM1A check pending)
 - **Date**: 2026-12-30
 - **Scope**: `player/daemon/library/`, `player/daemon/core/`, `player/daemon/rpc/`, `player/shared/wire/` (MIT), `player/sdk/` (MIT), `player/frontends/lvgl/`, `player/tools/ctl/`, `docs/frontend-protocol.md`
 
