@@ -164,7 +164,7 @@ CORESRCS := \
 	daemon/audio/volume_state.c daemon/audio/writer.c daemon/audio/decoder.c \
 	daemon/audio/tap.c daemon/audio/out_alsa.c daemon/audio/out_airplay.c \
 	daemon/media/media.c \
-	daemon/library/library.c daemon/library/order.c daemon/library/scan.c \
+	daemon/library/library.c daemon/library/order.c daemon/library/returning.c daemon/library/scan.c \
 	daemon/library/store.c daemon/library/dirconfig.c \
 	daemon/bt/backend.c daemon/bt/ops.c daemon/bt/snapshot.c daemon/bt/prefs.c daemon/bt/addon.c \
 	daemon/wifi/backend.c daemon/wifi/ops.c daemon/wifi/wpa_ctrl.c daemon/wifi/prefs.c \
@@ -1571,6 +1571,19 @@ settings-features-test: tests/settings_features_test.c platform/inproc/inproc_br
 	  $(HOST_CORE_ARCHIVE) $(HOST_LIBWIRE) $(HOST_LDLIBS)
 	./$(SETTINGS_FEATURES_TEST_BIN)
 
+# The SD card leaves (USB storage, unmount) and returns: rows are kept.
+LIBRARY_ROOT_TEST_BIN := library_root_test
+
+library-root-test: tests/library_root_test.c $(HOST_CORE_ARCHIVE) $(HOST_LIBWIRE) \
+                   $(HOST_BUILD)/daemon/media/taglib_probe.o \
+                   $(HOST_BUILD)/daemon/audio/out_sdl_daemon.o $(DAEMON_HOST_SIM)
+	$(HOST_CC) $(HOST_CORE_CFLAGS) \
+	  -c tests/library_root_test.c -o $(HOST_BUILD)/library_root_test.o
+	$(HOST_CXX) -o $(LIBRARY_ROOT_TEST_BIN) $(HOST_BUILD)/library_root_test.o \
+	  $(HOST_BUILD)/daemon/audio/out_sdl_daemon.o $(DAEMON_HOST_SIM) \
+	  $(HOST_CORE_ARCHIVE) $(HOST_LIBWIRE) $(HOST_LDLIBS)
+	./$(LIBRARY_ROOT_TEST_BIN)
+
 FRONTEND_PREFS_TEST_BIN := frontend_prefs_test
 
 frontend-prefs-test: tests/frontend_prefs_test.c platform/inproc/inproc_bridge.c platform/inproc/inproc_bridge.h \
@@ -1690,7 +1703,7 @@ HOST_TEST_BINS := $(POWER_TEST_BIN) $(DISPLAY_CONFIG_TEST_BIN) $(JACK_TEST_BIN) 
                   $(LOUDNESS_TEST_BIN) $(MIX_TEST_BIN) $(AUDIO_POLICY_TEST_BIN) \
                   $(VOLUME_FADER_TEST_BIN) $(VISUALIZER_TEST_BIN) $(EQ_TEST_BIN) \
                   $(QUEUE_ORDER_TEST_BIN) $(SETTINGS_TEST_BIN) $(SETTINGS_FEATURES_TEST_BIN) \
-                  $(FRONTEND_PREFS_TEST_BIN) \
+                  $(FRONTEND_PREFS_TEST_BIN) $(LIBRARY_ROOT_TEST_BIN) \
                   $(ARTWORK_TEST_BIN) $(PNG_TEST_BIN) $(JSON_TEST_BIN) \
                   $(RPC_TEST_BIN) $(RPC_INPROC_TEST_BIN) $(MF_TEST_BIN) $(LAUNCHER_TEST_BIN) \
                   $(TAP_TEST_BIN) $(SFX_TEST_BIN) $(PLATFORM_TEST_BIN) $(CLASSIC_WHEEL_TEST_BIN)
@@ -1700,7 +1713,7 @@ SAN_TESTS := audio-policy-test power-test display-config-test jack-test \
              loudness-target-test volume-cal-test loudness-calc-test \
              loudness-test mix-test volume-fader-test tone-test \
              visualizer-test eq-test queue-order-test settings-test settings-features-test \
-             frontend-prefs-test \
+             frontend-prefs-test library-root-test \
              artwork-test png-test json-test rpc-test mf-test launcher-test \
              tap-test sfx-shm-test platform-test classic-wheel-test
 
