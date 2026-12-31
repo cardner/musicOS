@@ -93,12 +93,18 @@ static void hold_cb(lv_timer_t *t) {
     lv_anim_start(&a);
 }
 
+/* Restoring a page's offset scrolls too; only a finger, or the glide that
+ * follows it, brings the letter up.  LVGL runs the glide from an animation, so
+ * lv_indev_active() is NULL then, but the device keeps its scroll object. */
+static int finger_scrolls(const BrowserUI *b) {
+    for (lv_indev_t *i = lv_indev_get_next(NULL); i; i = lv_indev_get_next(i))
+        if (lv_indev_get_scroll_obj(i) == b->host) return 1;
+    return 0;
+}
+
 void letters_scrolled(BrowserUI *b) {
     if (!page_has_letters(b) || b->letters.open || b->item_count <= 0) return;
-    /* Restoring a page's offset scrolls too; only a finger (or the glide that
-     * follows it) brings the letter up. */
-    lv_indev_t *indev = lv_indev_active();
-    if (!indev || lv_indev_get_scroll_obj(indev) != b->host) return;
+    if (!finger_scrolls(b)) return;
     int y = ui_un((int)lv_obj_get_scroll_y(b->host)) - B_LIST_TOP;
     int row = y > 0 ? (y + B_ROW_H / 2) / B_ROW_H : 0;
     if (row >= b->item_count) row = b->item_count - 1;
