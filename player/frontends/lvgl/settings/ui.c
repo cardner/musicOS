@@ -380,6 +380,7 @@ static SettingsPage page_from_name(const char *name, int *option_kind) {
         return PAGE_ACCENT;
     if (!strcmp(name, "accent-custom") || !strcmp(name, "settings-accent-custom"))
         return PAGE_ACCENT_CUSTOM;
+    if (!strcmp(name, "home-tiles")) return PAGE_HOME_TILES;
     if (!strcmp(name, "power") || !strcmp(name, "settings-power")) return PAGE_POWER;
     if (!strcmp(name, "playback") || !strcmp(name, "settings-playback"))
         return PAGE_PLAYBACK;

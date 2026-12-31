@@ -466,6 +466,8 @@ void player_ui_open_settings(PlayerUI *ui, const char *page) {
             .get_font_oem = settings_get_font_oem_cb,
             .set_font_oem = settings_set_font_oem_cb,
             .switch_frontend = settings_switch_frontend_cb,
+            .get_home_tiles = periph_home_tiles_get,
+            .set_home_tiles = periph_home_tiles_set,
             .request_reboot = settings_request_reboot_cb,
             .get_opt_usage = settings_get_opt_usage_cb,
             .refresh_opt_usage = settings_refresh_opt_usage_cb,
