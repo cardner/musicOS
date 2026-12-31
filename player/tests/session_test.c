@@ -107,8 +107,10 @@ static long commit_point(const char *snap, char *sg, size_t n) {
     return e ? strtol(e + 8, NULL, 10) : 0;
 }
 
-#define ORIGIN "\"origin\":{\"kind\":2,\"arg\":\"Album 1\"," \
-    "\"arg2\":\"Artist 1\",\"scroll_y\":120,\"parent_scroll_y\":340," \
+/* A key may hold several names, separated by tabs. */
+#define ORIGIN "\"origin\":{\"kind\":3," \
+    "\"arg\":\"Artist 1\\tAlbum 1\\tArtist 2\"," \
+    "\"arg2\":\"album\",\"scroll_y\":120,\"parent_scroll_y\":340," \
     "\"trail\":\"0,340\"}"
 
 /* Play one track as a queue that was started from an album page. */

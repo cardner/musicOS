@@ -190,17 +190,18 @@ void player_ui_queue_origin_name(PlayerUI *ui, char *out, size_t n) {
     UiQueueOrigin origin;
     const char *name = TR(STR_HOME_NOTHING_PLAYING);
     if (player_ui_queue_origin(ui, &origin)) {
-        const char *label = ui_view(ui)->queue.label;
+        const MfQueueView *q = &ui_view(ui)->queue;
         const char *slash = strrchr(origin.arg, '/');
-        switch (origin.kind) {
-        case UI_QUEUE_ORIGIN_LIB_TRACKS: name = TR(STR_BR_ALL_TRACKS); break;
-        case UI_QUEUE_ORIGIN_LIB_HIRES_TRACKS:
-            name = TR(STR_BR_HIRES_ALL_TRACKS); break;
-        case UI_QUEUE_ORIGIN_FILES_DIR:
-        case UI_QUEUE_ORIGIN_M3U:
-            name = label[0] ? label : slash ? slash + 1 : origin.arg; break;
-        default: name = origin.arg; break;   /* album or artist */
-        }
+        int is_path = origin.kind == UI_QUEUE_ORIGIN_FILES_DIR ||
+                      origin.kind == UI_QUEUE_ORIGIN_M3U;
+        if (origin.kind == UI_QUEUE_ORIGIN_LIB_TRACKS)
+            name = TR(STR_BR_ALL_TRACKS);
+        else if (origin.kind == UI_QUEUE_ORIGIN_LIB_HIRES_TRACKS)
+            name = TR(STR_BR_HIRES_ALL_TRACKS);
+        else if (q->origin.kind != UI_QUEUE_ORIGIN_NONE && q->label[0])
+            name = q->label;   /* the page's title; arg is only its key */
+        else
+            name = is_path && slash ? slash + 1 : origin.arg;
     }
     i18n_localize(name, out, n);
 }
