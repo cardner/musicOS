@@ -2,7 +2,7 @@
  *
  * The button shows the current choice; the menu under it lists all of them in
  * rows sized for a finger.  A new choice needs an entry in ArtistList, a label
- * here and a stored name in app_peripherals.c.
+ * here and a stored name in app_shell_prefs.c.
  *
  * The menu is plain LVGL: browser_gpu_sync() keeps the row scene off while
  * `sort_open` is set.

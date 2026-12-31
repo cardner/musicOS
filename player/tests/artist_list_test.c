@@ -12,6 +12,17 @@ static int g_failed;
 /* ---- what the builders need from the rest of the program ------------- */
 struct MfClient { int unused; };
 int64_t mf_lib_track_count(const MfClient *mf) { (void)mf; return g_count; }
+int mf_lib_page_count(const MfClient *mf) { (void)mf; return g_count; }
+/* Every reload sees a new library. */
+uint32_t mf_lib_generation(const MfClient *mf) {
+    static uint32_t generation;
+    (void)mf;
+    return ++generation;
+}
+MfCommitPoint mf_commit_point(const MfClient *mf) {
+    (void)mf;
+    return (MfCommitPoint){ 0 };
+}
 const MfTrackInfo *mf_lib_row_at(const MfClient *mf, int i) {
     (void)mf;
     return i >= 0 && i < g_count ? &g_lib[i] : NULL;
@@ -40,14 +51,17 @@ void item_add(BrowserUI *b, int type, int index, const char *path,
 /* ---- library ---------------------------------------------------------- */
 static MfTrackInfo *add(const char *album_artist, const char *album,
                         const char *artist, const char *a0, const char *a1) {
+    static const char *names[16][2];
+    char path[32];
+    const char **n = names[g_count];
     MfTrackInfo *t = &g_lib[g_count++];
-    memset(t, 0, sizeof(*t));
-    snprintf(t->album_artist, sizeof(t->album_artist), "%s", album_artist);
-    snprintf(t->album, sizeof(t->album), "%s", album);
-    snprintf(t->artist, sizeof(t->artist), "%s", artist);
-    snprintf(t->path, sizeof(t->path), "/m/%02d.flac", g_count);
-    if (a0) snprintf(t->artists[t->artist_count++], MF_MAX_ARTIST, "%s", a0);
-    if (a1) snprintf(t->artists[t->artist_count++], MF_MAX_ARTIST, "%s", a1);
+    snprintf(path, sizeof(path), "/m/%02d.flac", g_count);
+    *t = (MfTrackInfo){ .uid = "", .path = strdup(path), .cover = "",
+                        .title = "", .artist = artist, .album = album,
+                        .album_artist = album_artist, .codec = "",
+                        .format = "", .artists = n };
+    if (a0) n[t->artist_count++] = a0;
+    if (a1) n[t->artist_count++] = a1;
     return t;
 }
 
@@ -84,8 +98,7 @@ int main(void) {
     add("Rihanna", "Loud", "Rihanna", "Rihanna", NULL);
     add("Eminem", "Recovery", "Eminem feat. Rihanna", "Eminem", "Rihanna")
         ->bit_depth = 24;
-    snprintf(add("Eminem", "Recovery", "Eminem", "Eminem", NULL)->cover,
-             sizeof(g_lib[0].cover), "/m/cover.jpg");
+    add("Eminem", "Recovery", "Eminem", "Eminem", NULL)->cover = "/m/cover.jpg";
     add("Various Artists", "Hits", "Rihanna", "Rihanna", NULL);
     add("Various Artists", "Hits", "Drake", "Drake", "Drake");
     add("", "", "", NULL, NULL);

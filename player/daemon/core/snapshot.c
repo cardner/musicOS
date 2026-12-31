@@ -45,7 +45,7 @@ static const char *mode_name(int mode) {
 void core_write_playback(PlayerCore *core, JsonWriter *w) {
     json_obj_open(w, "playback");
     json_int(w, "song", core->playback.song);
-    json_str(w, "title", core->playback.now_title ? core->playback.now_title : "");
+    json_str(w, "title", core->playback.now_title);
     /* Track metadata for the first frame (a cold-boot frontend paints before
      * library.list finishes). */
     const LibraryTrack *t =
@@ -73,8 +73,8 @@ void core_write_queue(PlayerCore *core, JsonWriter *w) {
     /* The rows themselves, not just the summary: a frontend that only knows
      * `count` cannot show the playlist or map a row to a track, and sending
      * the library index as a row plays the wrong song (2026-12-03 review
-     * P0-03).  The queue is capped at LIBRARY_MAX_TRACKS (4096), so this is
-     * ~20 KiB worst case and still well under the 256 KiB frame limit. */
+     * P0-03).  The queue is capped at LIBRARY_MAX_TRACKS, so this is
+     * ~350 KiB worst case and still well under RPC_MAX_LINE. */
     json_arr_open(w, "order");
     int rows = core->queue.order_count;
     if (rows < 0) rows = 0;
@@ -101,6 +101,9 @@ void core_write_snapshot(PlayerCore *core, JsonWriter *w) {
                            NULL };
     for (int i = 0; caps[i]; i++) json_str(w, NULL, caps[i]);
     if (core_eq_available()) json_str(w, NULL, "hw_peq");
+#ifndef MUSICOS_WASM
+    json_str(w, NULL, "dsp");
+#endif
     json_arr_close(w);
 
     core_write_playback(core, w);

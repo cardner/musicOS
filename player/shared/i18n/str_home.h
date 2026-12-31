@@ -141,6 +141,10 @@ I18N_ENTRY(STR_UI_INPUT_INVALID, "名称无效", "Invalid name")
 I18N_ENTRY(STR_UI_INPUT_SAVE_FAIL, "保存失败", "Failed to save")
 I18N_ENTRY(STR_UI_INPUT_NAME_TITLE, "输入名称", "Enter Name")
 
+/* HOLD switch */
+I18N_ENTRY(STR_HOLD_ON, "已锁定触摸，按键可用", "Hold is on: touch locked, buttons work")
+I18N_ENTRY(STR_HOLD_OFF, "已解除锁定", "Hold is off")
+
 /* Web authorization confirm modal */
 I18N_ENTRY(STR_WEBCFG_APPROVED, "已允许 Web 授权", "Web authorization allowed")
 I18N_ENTRY(STR_WEBCFG_DENIED, "已拒绝 Web 授权", "Web authorization denied")

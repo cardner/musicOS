@@ -46,7 +46,7 @@ I18N_ENTRY(STR_BR_EMPTY_NO_M3U, "未找到 m3u 文件", "No m3u playlists found"
 I18N_ENTRY(STR_BR_EMPTY_NO_CONTENT, "无内容", "No content")
 I18N_ENTRY(STR_BR_EMPTY_DIR, "目录为空或不可读", "Folder is empty or unreadable")
 I18N_ENTRY(STR_BR_EMPTY_NOT_SCANNED, "音乐库未扫描", "Library not scanned")
-I18N_ENTRY(STR_BR_EMPTY_CAP_1200, "仅显示前 1200 首", "Showing first 1200 tracks")
+I18N_ENTRY(STR_BR_EMPTY_CAP_8000, "仅显示前 8000 首", "Showing first 8000 tracks")
 I18N_ENTRY(STR_BR_EMPTY_NO_HIRES_TRACKS, "没有 Hi-Res 曲目", "No Hi-Res tracks")
 I18N_ENTRY(STR_BR_EMPTY_NO_HIRES_ALBUMS, "没有 Hi-Res 专辑", "No Hi-Res albums")
 I18N_ENTRY(STR_BR_EMPTY_NO_HIRES_ARTISTS, "没有 Hi-Res 艺术家", "No Hi-Res artists")

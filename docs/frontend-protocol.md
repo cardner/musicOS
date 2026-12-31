@@ -17,7 +17,7 @@ This specification and its original musicOS protocol examples are licensed under
 | Property | Contract |
 |---|---|
 | Endpoint | `/run/musicos/core.sock` (private temporary path on desktop hosts), `AF_UNIX` `SOCK_STREAM`, mode `0660` |
-| Framing | One UTF-8 JSON object per line, terminated by `\n` (`\r\n` accepted); max frame size **256 KiB** (`RPC_MAX_LINE`) |
+| Framing | One UTF-8 JSON object per line, terminated by `\n` (`\r\n` accepted); max request size **2 MiB** (`RPC_MAX_LINE`), enough for `queue.set` with 50,000 tracks; the daemon sends at most ~350 KiB per frame at that size (SDK limit 512 KiB) |
 | Concurrency | Up to 8 concurrent connections (`RPC_MAX_CLIENTS`); 200 ms `SO_RCVTIMEO` / `SO_SNDTIMEO` per client so slow readers never stall the daemon |
 | In-process transport | Host tests and WASM run the exact same framing and dispatch over an in-memory duplex ring (`rpc_inproc`) |
 | PCM audio | Never carried over the control socket; read-only SHM tap (see §8) |
@@ -83,6 +83,8 @@ Request parameters: `protocol_version: 2` (integer, must equal `2`), `client` (s
 | `system.shutdown` | W | Initiate clean power-off (acceptance ≠ completion) |
 | `system.enter_ums` | W | Request entering USB Mass Storage export |
 | `system.switch_frontend` | W | Request launcher hot-swap by manifest `id` (or registered canonical path) in `/etc/musicos/frontends.json` |
+| `system.opt_usage` | R | On-demand `/opt3` (or host state dir) partition usage and per-category breakdown (firmware, cache, library, add-ons, settings, system) |
+| `system.opt_reset` | W | Selective reset of user-chosen `/opt3` categories (`cache`, `library`, `addons`, `settings`; optional `reboot`, default `1`; `primary` / `controller` only) |
 | `playback.play` | W | Start playback |
 | `playback.pause` | W | Pause playback |
 | `playback.toggle` | W | Toggle play/pause |
@@ -194,6 +196,11 @@ Request parameters: `protocol_version: 2` (integer, must equal `2`), `client` (s
 | `frontend.settings_register` | W | Register declarative custom setting schema for `namespace` and return persisted values (`primary` / `controller` only; [RFC-0002](rfcs/0002-frontend-custom-settings.md)) |
 | `frontend.prefs_get` | R | Read custom setting schema and persisted values for one `namespace`, or list all registered frontends when omitted |
 | `frontend.prefs_set` | W | Validate, merge, and atomically persist custom `values` for `namespace` (`primary` / `controller` / `webd`; emits `frontend.prefs_changed`) |
+| `dsp.get` | R | Current external DSP provider snapshot: `available`, `enabled`, `selected_provider`, `active_provider`, `state`, `bypass_reason`, `latency_frames`, `latency_ms`, `in_rate`, `out_rate`, `headroom_db`, `error`, and `providers[]` effect/parameter schemas ([RFC-0004](rfcs/0004-generic-dsp-providers.md)) |
+| `dsp.set_enabled` | W | Toggle master DSP enable (`enabled: true\|false`); persists preference and starts/bypasses selected provider (`primary` / `controller` / `webd`; emits `dsp.changed`) |
+| `dsp.select` | W | Select active DSP provider (`provider_id`), preserving per-provider saved parameters (`primary` / `controller` / `webd`; emits `dsp.changed`) |
+| `dsp.set_effect` | W | Update one effect's `enabled` flag and/or `params` map for `provider_id`/`effect_id` (`BAD_PARAMS` on unknown key or out-of-range value; `primary` / `controller` / `webd`; emits `dsp.changed`) |
+| `dsp.reset` | W | Reset one effect (`effect_id`) or an entire provider (`provider_id`) back to declared defaults (`primary` / `controller` / `webd`; emits `dsp.changed`) |
 
 ## 6. Events
 
@@ -220,6 +227,7 @@ Wire format (no `id` field):
 | `web.quiesce` | Storage quiesce requested before UMS/unmount | `quiesce_id`, `storage_busy` |
 | `web.revoke_all` | All sessions/tokens revoked on device | `reason` |
 | `eq.changed` | EQ curve, clock family, or apply state change | Same shape as `eq.get` |
+| `dsp.changed` | DSP enabled state, active provider, per-effect effective state, bypass reason, rate, error, or params change | Same shape as `dsp.get` |
 | `power.battery` | Sampled fuel-gauge update | Percentage, millivolts, charging state |
 | `power.screen_off` | Panel power-off transition | `ack_id`, target state |
 | `power.screen_on` | Panel power-on transition | `ack_id`, target state |
@@ -243,7 +251,7 @@ Wire format (no `id` field):
 | `METHOD_NOT_FOUND` | Unregistered method name | Fix caller |
 | `STALE` | Commit point, track identity, or transition expired | Resync authoritative state |
 | `BUSY` | Ownership conflict or in-flight operation busy | Wait or query existing operation |
-| `OVERLOAD` / `TOO_LARGE` | Queue or 256 KiB frame limit exceeded | Back off or split request |
+| `OVERLOAD` / `TOO_LARGE` | Queue (50,000 tracks) or 2 MiB request limit exceeded | Back off or split request |
 | `NOT_FOUND` | Target track or artwork does not exist | Render placeholder |
 | `NOT_SUPPORTED` | Feature disabled or unsupported on current target | Mark unavailable |
 | `NOT_READABLE` / `IO_ERROR` | Filesystem or hardware I/O error | Recover per domain |

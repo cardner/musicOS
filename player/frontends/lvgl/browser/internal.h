@@ -35,7 +35,9 @@
 #define B_ROW_H 92
 #define B_POOL 14
 #define B_STACK_MAX 12
-#define B_MAX_ITEMS 1200
+/* Rows on one page.  Enough for the albums of a full library; only the track
+ * lists of a very large one are cut off (what they play is not). */
+#define B_MAX_ITEMS 8000
 #define B_MAX_M3U 64
 #define B_MAX_DIR 400
 
@@ -144,7 +146,7 @@ struct BrowserUI {
     int item_count;
     /* Scratch for the display order (library indices) and for the queue
      * snapshot handed to the player.  Both live here so page builds and row
-     * taps do not put 16 KB arrays on the UI thread's stack. */
+     * taps do not put large arrays on the UI thread's stack. */
     int sort_buf[UI_LIB_MAX_TRACKS];
     int queue_buf[UI_LIB_MAX_TRACKS];
     char section_text[96];
@@ -277,6 +279,11 @@ int browser_item_track(BrowserItem *it);
  * Only albums credited to the artist are searched: the folder of an album they
  * are a guest on holds somebody else's picture. */
 const char *browser_artist_image(BrowserItem *it);
+
+/* On the All Tracks pages, fill queue_buf with every track in display order,
+ * also those past B_MAX_ITEMS, and set *start to the clicked row (`clicked` < 0
+ * for shuffle).  Returns the count, or 0 on any other page. */
+int browser_full_track_queue(BrowserUI *b, int clicked, int *start);
 
 /* Prepend the "Shuffle" row to a leaf page (tracks, album/artist detail,
  * m3u tracks, file directory) when it has at least one playable row.  Returns
