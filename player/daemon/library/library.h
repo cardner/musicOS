@@ -65,6 +65,10 @@ int library_init(const char *db_path);
  * rebuild derived data (pre-v2 artist rows, or the v3 m3u index). */
 int library_needs_reprobe(void);
 
+/* 1 once when library_init() found a root that was absent the last time the
+ * library was used: its kept rows may be out of date, so scan. */
+int library_take_root_returned(void);
+
 /* Start a background scan. Safe to call from the UI thread. Returns 0 when a
  * scan was started, -1 when a scan is already running or the module is not
  * initialised. Settings/mount code can call this again after mounting or
@@ -156,9 +160,9 @@ int library_reload(void);
 /* Split shell: publish the new replica only when its generation matches. */
 int library_reload_expect(unsigned want_gen);
 
-/* Explicit unmount: remove the root's tracks and hide them from the snapshot.
- * The settings UI should call this after unmounting; a later mount + rescan
- * will discover and probe the files again. */
+/* Explicit unmount: hide the root's tracks and playlists.  Their rows stay in
+ * SQLite so that a later mount + rescan only probes changed files; that scan
+ * also removes the rows of files that are gone (or of another card). */
 int library_drop_root(const char *root_path);
 
 /* Delete the SQLite database and recreate it from an empty schema, then start

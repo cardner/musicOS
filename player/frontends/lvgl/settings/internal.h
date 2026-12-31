@@ -49,6 +49,8 @@ typedef enum {
     PAGE_REGION_TIME,
     PAGE_DISPLAY,
     PAGE_GPU,
+    PAGE_ACCENT,
+    PAGE_ACCENT_CUSTOM,
     PAGE_POWER,
     PAGE_PLAYBACK,
     PAGE_SOUND,
@@ -275,6 +277,21 @@ typedef struct {              /* PAGE_DISPLAY / PAGE_GPU */
     int gpu_updating;
 } SettingsDisplayRefs;
 
+typedef struct {              /* PAGE_ACCENT_CUSTOM */
+    lv_obj_t *field;          /* saturation across, brightness up */
+    lv_obj_t *field_mark;
+    lv_obj_t *hue;
+    lv_obj_t *hue_mark;
+    lv_obj_t *swatch;
+    lv_obj_t *hex;
+    lv_obj_t *note;
+    lv_obj_t *bar;
+    lv_obj_t *apply;
+    int h, sat, val;          /* 0..359, 0..100, 0..100 */
+    uint32_t rgb;             /* the picked colour, before readability */
+    uint32_t paused_ms;
+} SettingsAccentRefs;
+
 typedef struct {              /* PAGE_POWER / PAGE_PLAYBACK */
     SettingsRow idle;
     SettingsRow low_battery;
@@ -410,6 +427,7 @@ struct SettingsUI {
         SettingsStatsRefs stats;
         SettingsUsbRefs usb;
         SettingsDisplayRefs display;
+        SettingsAccentRefs accent;
         SettingsPowerRefs power;
         SettingsSoundRefs sound;
         SettingsBtRefs bt;
@@ -535,6 +553,12 @@ void settings_build_page(SettingsUI *s);
 /* ---- pages (one builder per module) -------------------------------- */
 void build_display(SettingsUI *s);
 void build_gpu(SettingsUI *s);
+/* Accent picker, and the Display row that opens it; returns the next y. */
+void build_accent(SettingsUI *s);
+int  accent_add_row(SettingsUI *s, int y);
+/* Save the current accent and restart the UI; -1 (with a toast) on failure. */
+int  accent_save(SettingsUI *s);
+void build_accent_custom(SettingsUI *s);
 void load_display(SettingsUI *s);
 void build_power(SettingsUI *s);
 void build_playback(SettingsUI *s);

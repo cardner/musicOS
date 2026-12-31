@@ -95,6 +95,7 @@ typedef struct {
     volatile int scan_finished;   /* set once per completed scan, consumed by daemon */
     volatile int scan_total;
     int needs_reprobe;
+    int root_returned;            /* absent last time, present at init */
     ArtistEntry artist_index[ARTIST_INDEX_MAX];
     int artist_count;
     unsigned generation;
@@ -134,6 +135,16 @@ void snapshot_unlock(void);
 void publish_track(const LibraryRow *t);
 int track_cmp_path(const void *a, const void *b);
 void library_finalize_scan(void);
+
+/* ---- a root that was away (returning.c) ----------------------------- */
+/* Remember that root_id has rows but was absent until now. */
+void library_note_returned(sqlite3 *db, int root_id);
+/* The cover beside the last file asked for: one lookup per folder. */
+typedef struct {
+    char dir[512];
+    char cover[512];
+} FolderCover;
+void folder_cover_bind(sqlite3_stmt *st, int col, const char *path, FolderCover *fc);
 
 typedef struct {
     char *path;          /* malloc'd: 50000 fixed buffers would be 26 MB */

@@ -41,6 +41,7 @@ typedef struct EvdevTouch {
 
 static EvdevTouch   g_touch = { -1, 480, 800, 0, 959, 0, 1599, 0, 0, -1, -1, false, false };
 static int          g_key_fd = -1;
+static bool         g_hold;
 static MpInputQueue g_queue;
 static MpTouchTrace g_trace;
 
@@ -51,6 +52,29 @@ static int bits_isset(const unsigned long *bits, int bit) {
 
 static uint64_t ev_time_us(const struct input_event *ev) {
     return (uint64_t)ev->time.tv_sec * 1000000u + (uint64_t)ev->time.tv_usec;
+}
+
+/* Sony's wm_key.ko reports the HOLD slider as KEY_H: down while engaged. */
+#define KEY_WALKMAN_HOLD KEY_H
+
+static void push_hold(bool on, uint64_t ts) {
+    if (on == g_hold) return;
+    g_hold = on;
+    MpInputEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.kind = MP_IN_HOLD;
+    ev.pressed = on;
+    ev.timestamp_us = ts;
+    mp__iq_push(&g_queue, &ev);
+}
+
+/* The slider is a level, not a press: it may have moved before the shell
+ * started, while the panel was off, or in a dropped event batch. */
+static void sync_hold(void) {
+    unsigned long down[KEY_BITS_LONGS] = {0};
+    if (g_key_fd < 0 || ioctl(g_key_fd, EVIOCGKEY(sizeof(down)), down) < 0)
+        return;
+    push_hold(bits_isset(down, KEY_WALKMAN_HOLD) != 0, mp__mono_us());
 }
 
 static int touch_candidate_score(int fd) {
@@ -181,6 +205,7 @@ void mp_input_close(void) {
         g_touch.fd = -1;
     }
     mp_input_set_key_grab(false);
+    g_hold = false;
     mp__iq_reset(&g_queue);
 }
 
@@ -193,7 +218,10 @@ void mp_input_set_key_grab(bool on) {
         }
         return;
     }
-    if (g_key_fd < 0) g_key_fd = open_key_device();
+    if (g_key_fd < 0) {
+        g_key_fd = open_key_device();
+        sync_hold();
+    }
 }
 
 static void drain_touch(void) {
@@ -284,7 +312,12 @@ static void drain_keys(void) {
         struct input_event ie;
         ssize_t n = read(g_key_fd, &ie, sizeof(ie));
         if (n != (ssize_t)sizeof(ie)) break;
+        if (ie.type == EV_SYN && ie.code == SYN_DROPPED) sync_hold();
         if (ie.type != EV_KEY || ie.code == KEY_POWER) continue;
+        if (ie.code == KEY_WALKMAN_HOLD) {
+            push_hold(ie.value != 0, ev_time_us(&ie));
+            continue;
+        }
         bool repeat_ok = (ie.code == KEY_VOLUMEUP || ie.code == KEY_VOLUMEDOWN);
         if (ie.value == 1 || (ie.value == 2 && repeat_ok)) {
             MpInputEvent ev;
