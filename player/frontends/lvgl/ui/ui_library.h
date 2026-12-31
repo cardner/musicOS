@@ -17,7 +17,7 @@
 #include "musicos_frontend/mf_client.h"
 #include "musicos_frontend/mf_library.h"
 
-#define UI_LIB_MAX_TRACKS 4096
+#define UI_LIB_MAX_TRACKS 50000
 #define UI_LIB_UNKNOWN_ALBUM "@i18n:UNKNOWN_ALBUM"
 #define UI_LIB_UNKNOWN_ARTIST "@i18n:UNKNOWN_ARTIST"
 
@@ -35,6 +35,8 @@ int ui_lib_find_path(const char *path);
 int ui_lib_find_id(int id);
 /* Album-artist/album/disc/track/title/path order, same as the store. */
 int ui_lib_index_cmp(int a, int b);
+/* Every row index in that order; sorted once per library generation. */
+const int *ui_lib_order(int *count);
 
 bool ui_lib_dir_ignored(const char *dir);
 int ui_lib_set_dir_ignored(const char *dir, int on);

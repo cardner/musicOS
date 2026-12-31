@@ -17,7 +17,7 @@ This specification and its original musicOS protocol examples are licensed under
 | Property | Contract |
 |---|---|
 | Endpoint | `/run/musicos/core.sock` (private temporary path on desktop hosts), `AF_UNIX` `SOCK_STREAM`, mode `0660` |
-| Framing | One UTF-8 JSON object per line, terminated by `\n` (`\r\n` accepted); max frame size **256 KiB** (`RPC_MAX_LINE`) |
+| Framing | One UTF-8 JSON object per line, terminated by `\n` (`\r\n` accepted); max request size **2 MiB** (`RPC_MAX_LINE`), enough for `queue.set` with 50,000 tracks; the daemon sends at most ~350 KiB per frame at that size (SDK limit 512 KiB) |
 | Concurrency | Up to 8 concurrent connections (`RPC_MAX_CLIENTS`); 200 ms `SO_RCVTIMEO` / `SO_SNDTIMEO` per client so slow readers never stall the daemon |
 | In-process transport | Host tests and WASM run the exact same framing and dispatch over an in-memory duplex ring (`rpc_inproc`) |
 | PCM audio | Never carried over the control socket; read-only SHM tap (see §8) |
@@ -243,7 +243,7 @@ Wire format (no `id` field):
 | `METHOD_NOT_FOUND` | Unregistered method name | Fix caller |
 | `STALE` | Commit point, track identity, or transition expired | Resync authoritative state |
 | `BUSY` | Ownership conflict or in-flight operation busy | Wait or query existing operation |
-| `OVERLOAD` / `TOO_LARGE` | Queue or 256 KiB frame limit exceeded | Back off or split request |
+| `OVERLOAD` / `TOO_LARGE` | Queue (50,000 tracks) or 2 MiB request limit exceeded | Back off or split request |
 | `NOT_FOUND` | Target track or artwork does not exist | Render placeholder |
 | `NOT_SUPPORTED` | Feature disabled or unsupported on current target | Mark unavailable |
 | `NOT_READABLE` / `IO_ERROR` | Filesystem or hardware I/O error | Recover per domain |
