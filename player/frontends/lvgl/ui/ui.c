@@ -37,6 +37,7 @@
 #include "frontends/lvgl/settings/settings.h"
 #include "frontends/lvgl/page/trackinfo.h"
 #include "frontends/lvgl/page/lockscreen.h"
+#include "frontends/lvgl/page/sync_screen.h"
 #include "power_ui.h"
 #include "frontends/lvgl/ui/web_confirm_ui.h"
 #include "frontends/lvgl/ui/bt_addon_ui.h"
@@ -352,6 +353,7 @@ static void quick_tile_cb(void *ctx, int idx) {
         return;
     }
     if (idx == 11) {
+        if (ui_sync_reopen(ui)) return;
         sync_open_flow(ui);
         return;
     }
@@ -668,6 +670,7 @@ static void tick_cb(lv_timer_t *t) {
     if (!ui) return;
     statusbar_tick(ui->statusbar);
     lockscreen_tick(ui->lockscreen);
+    ui_sync_tick(ui);
     library_poll(ui);
     settings_ui_tick(ui->settings);
     quick_tiles_refresh(ui);
@@ -952,12 +955,11 @@ void player_ui_open_trackinfo(PlayerUI *ui) {
     if (t) track_info_open(ui->trackinfo, t);
 }
 
-void player_ui_lock(PlayerUI *ui) {
-    if (!ui || !ui->lockscreen) return;
+void ui_release_scenes(PlayerUI *ui) {
     /* Release every GPU scene and fullscreen/transient sheet before showing
-     * the lock screen; otherwise an active GPU sheet (trackinfo, browser
+     * the lock or sync screen; otherwise an active GPU sheet (trackinfo, browser
      * drawer) or fullscreen visualizer keeps owning the framebuffer while the
-     * invisible lockscreen overlay swallows all touch input. */
+     * invisible overlay swallows all touch input. */
     if (track_info_is_open(ui->trackinfo)) track_info_close(ui->trackinfo);
     if (visualizer_ui_is_fullscreen(ui->visualizer))
         visualizer_ui_close_full(ui->visualizer);
@@ -975,6 +977,11 @@ void player_ui_lock(PlayerUI *ui) {
     }
     if (ui->browser) browser_ui_set_modal(ui->browser, 1);
     if (ui->playlist) playlist_view_set_modal(ui->playlist, 1);
+}
+
+void player_ui_lock(PlayerUI *ui) {
+    if (!ui || !ui->lockscreen) return;
+    ui_release_scenes(ui);
     statusbar_set_lock_mode(ui->statusbar, 1);
     lockscreen_show(ui->lockscreen);
     ui_refresh_status(ui);
@@ -1165,6 +1172,10 @@ void player_ui_destroy(PlayerUI *ui) {
     if (ui->power_dialog) {
         power_ui_destroy(ui->power_dialog);
         ui->power_dialog = NULL;
+    }
+    if (ui->sync.screen) {
+        sync_screen_destroy(ui->sync.screen);
+        ui->sync.screen = NULL;
     }
     if (ui->web_confirm) {
         web_confirm_ui_destroy(ui->web_confirm);

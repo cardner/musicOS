@@ -15,6 +15,7 @@ use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::sync_progress;
 use crate::api_p2;
 use crate::auth::{AuthContext, Scope};
 use crate::http::{AppState, authenticate_scoped};
@@ -400,11 +401,16 @@ async fn handle_tool_call(
             if let Err(e) = state.media.ensure_writable_and_space(root, 0) {
                 return rpc_ok(id, tool_err("media_error", &format!("{e:?}")));
             }
-            let res = state.sync.lock().unwrap().begin_with_upload_token(
-                &ctx.session_id,
-                root,
-                label,
-            );
+            let total = |key: &str| args.get(key).and_then(Value::as_u64);
+            let res = {
+                let mut sync = state.sync.lock().unwrap();
+                let res = sync.begin_with_upload_token(&ctx.session_id, root, label);
+                if let Ok((info, _, _)) = &res {
+                    let (files, bytes) = (total("total_files"), total("total_bytes"));
+                    sync_progress::begun(state, info, ctx, files, bytes);
+                }
+                res
+            };
             match res {
                 Ok((info, upload_token, max_ttl_s)) => {
                     api_p2::renew_lease(state, SYNC_LEASE_TTL_S);
@@ -478,7 +484,8 @@ async fn handle_tool_call(
             let Some(sync_id) = args.get("sync_id").and_then(Value::as_str) else {
                 return rpc_err(id, -32602, "missing sync_id", None);
             };
-            let info = match state.sync.lock().unwrap().commit(sync_id, &ctx.session_id) {
+            let ended = sync_progress::commit(state, sync_id, &ctx.session_id);
+            let info = match ended {
                 Ok(i) => i,
                 Err(e) => return rpc_ok(id, sync_tool_err(e)),
             };
@@ -505,7 +512,8 @@ async fn handle_tool_call(
             let Some(sync_id) = args.get("sync_id").and_then(Value::as_str) else {
                 return rpc_err(id, -32602, "missing sync_id", None);
             };
-            let info = match state.sync.lock().unwrap().cancel(sync_id, &ctx.session_id) {
+            let ended = sync_progress::cancel(state, sync_id, &ctx.session_id);
+            let info = match ended {
                 Ok(i) => i,
                 Err(e) => return rpc_ok(id, sync_tool_err(e)),
             };
@@ -1022,7 +1030,9 @@ fn tool_definitions() -> Value {
                 "type": "object",
                 "properties": {
                     "root": { "type": "string", "enum": ["sd", "internal"], "default": "sd" },
-                    "label": { "type": "string", "description": "Optional short label for this upload batch (max 48 chars)" }
+                    "label": { "type": "string", "description": "Optional short label for this upload batch (max 48 chars)" },
+                    "total_files": { "type": "integer", "description": "Optional number of files to upload, for the progress on the device" },
+                    "total_bytes": { "type": "integer", "description": "Optional size of all these files, for the progress on the device" }
                 }
             }
         },

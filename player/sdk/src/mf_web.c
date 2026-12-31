@@ -20,6 +20,22 @@ static bool j_bool(const JsonVal *o, const char *k, bool def) {
     return def;
 }
 
+static void parse_sync_progress(const JsonVal *root, MfWebView *out) {
+    const JsonVal *j = json_get(root, "sync_progress");
+    MfSyncProgress *p = &out->sync_progress;
+    mf__json_str(json_get(j, "state"), p->state, sizeof(p->state));
+    mf__json_str(json_get(j, "name"), p->name, sizeof(p->name));
+    p->quiet = j_bool(j, "quiet", false);
+    p->files = j_i32(j, "files", 0);
+    p->files_total = j_i32(j, "files_total", 0);
+    p->bytes = (int64_t)json_int_or(json_get(j, "bytes"), 0);
+    p->bytes_total = (int64_t)json_int_or(json_get(j, "bytes_total"), 0);
+    mf__json_str(json_get(j, "file"), p->file, sizeof(p->file));
+    mf__json_str(json_get(j, "folder"), p->folder, sizeof(p->folder));
+    p->file_bytes = (int64_t)json_int_or(json_get(j, "file_bytes"), 0);
+    p->file_size = (int64_t)json_int_or(json_get(j, "file_size"), 0);
+}
+
 void mf__parse_web(const JsonVal *root, MfWebView *out) {
     if (!root || root->type != JSON_OBJ || !out) return;
     memset(out, 0, sizeof(*out));
@@ -50,6 +66,7 @@ void mf__parse_web(const JsonVal *root, MfWebView *out) {
     out->lease_remaining_s = j_i32(root, "lease_remaining_s", 0);
     out->quiescing = j_bool(root, "quiescing", false);
     mf__json_str(json_get(root, "error"), out->error, sizeof(out->error));
+    parse_sync_progress(root, out);
 }
 
 void mf__apply_web_event(MfClient *mf, const JsonVal *data) {

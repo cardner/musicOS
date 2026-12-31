@@ -1,6 +1,6 @@
 //! Axum HTTP router, Host/Origin/CSRF security guards, and P1 auth endpoints (ADR-0103).
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -27,6 +27,7 @@ use crate::media::{MediaService, RootKind};
 use crate::ratelimit::RateLimiter;
 use crate::rpc_bridge::{RpcBridgeError, RpcHandle};
 use crate::sync::{SyncCoordinator, UploadTokenError};
+use crate::sync_progress::SyncProgress;
 use crate::uploads::UploadManager;
 use crate::webui;
 
@@ -44,6 +45,9 @@ pub struct AppState {
     pub media: MediaService,
     pub uploads: Mutex<UploadManager>,
     pub sync: Mutex<SyncCoordinator>,
+    pub sync_progress: Mutex<SyncProgress>,
+    /// Counts connections to musicosd, which has to be told again after each.
+    pub rpc_link: AtomicU64,
     pub web_root: std::path::PathBuf,
 }
 

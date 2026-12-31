@@ -1339,6 +1339,30 @@ int main(void) {
                                   res, sizeof(res), err, sizeof(err)) == 1);
         CHECK(strstr(res, "\"decision\":\"approved\"") != NULL);
 
+        /* RFC-0009: only webd reports progress; a lost webd stops the sync. */
+        CHECK(musicos_client_call(c, "web.sync_progress", "{\"state\":\"\"}", res,
+                                  sizeof(res), err, sizeof(err)) == 0);
+        CHECK(strstr(err, "ROLE_TAKEN") != NULL);
+        const char *progress_probe =
+            "{\"id\":1,\"method\":\"session.hello\",\"params\":{"
+            "\"client\":\"musicos-webd\",\"role\":\"webd\","
+            "\"protocol_version\":2,\"subscribe\":[]}}\n"
+            "{\"id\":2,\"method\":\"web.sync_progress\",\"params\":{"
+            "\"state\":\"syncing\",\"name\":\"Mac\",\"quiet\":true,\"files\":3,"
+            "\"files_total\":9,\"bytes\":5000000000,\"bytes_total\":-1,"
+            "\"file\":\"01 A.flac\"}}\n"
+            "{\"id\":3,\"method\":\"web.sync_progress\",\"params\":{"
+            "\"state\":\"bogus\"}}\n";
+        CHECK(raw_probe_lines(progress_probe, reply, sizeof(reply), 3) > 0);
+        CHECK(strstr(reply, "\"id\":2,\"result\":{\"ok\":true") != NULL);
+        CHECK(strstr(reply, "\"id\":3,\"error\":{\"code\":\"BAD_PARAMS\"") != NULL);
+        CHECK(musicos_client_call(c, "web.get", NULL, res, sizeof(res), err,
+                                  sizeof(err)) == 1);
+        CHECK(strstr(res, "\"sync_progress\":{\"state\":\"syncing\",\"name\":\"Mac\","
+                          "\"quiet\":1,\"files\":3,\"files_total\":9,"
+                          "\"bytes\":5000000000,\"bytes_total\":0,"
+                          "\"file\":\"01 A.flac\"") != NULL);
+
         /* Turn off cleanly so no child webd lingers. */
         CHECK(musicos_client_call(c, "web.set_mode", "{\"mode\":\"off\"}",
                                   res, sizeof(res), err, sizeof(err)) == 1);

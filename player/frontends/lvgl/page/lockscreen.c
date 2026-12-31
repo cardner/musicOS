@@ -398,6 +398,10 @@ void lockscreen_hide(LockScreen *ls) {
     LOG_I("ui", "lockscreen hide\n");
 }
 
+void lockscreen_raise(LockScreen *ls) {
+    if (ls && ls->visible) lv_obj_move_foreground(ls->overlay);
+}
+
 int lockscreen_is_open(const LockScreen *ls) {
     return ls && ls->visible;
 }
