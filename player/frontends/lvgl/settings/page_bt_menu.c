@@ -30,10 +30,28 @@ const char *bt_power_display_text(const SettingsUI *s) {
     return s->bt.powered ? TR(STR_ENABLED) : TR(STR_DISABLED);
 }
 
+static void switch_row_cb(lv_event_t *e) {
+    lv_obj_t *sw = (lv_obj_t *)lv_event_get_user_data(e);
+    if (lv_obj_has_state(sw, LV_STATE_DISABLED)) return;
+    lv_obj_set_state(sw, LV_STATE_CHECKED,
+                     !lv_obj_has_state(sw, LV_STATE_CHECKED));
+    /* May rebuild the page, which deletes the row and the switch. */
+    lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, NULL);
+}
+
+void settings_switch_whole_row(SettingsRow *r, lv_obj_t *sw) {
+    lv_obj_remove_flag(sw, LV_OBJ_FLAG_CLICKABLE);   /* the row takes it */
+    lv_obj_add_flag(r->row, LV_OBJ_FLAG_CLICKABLE);
+    ui_mark_interactive(r->row);
+    ui_style_pressed(r->row, C_HOVER);
+    lv_obj_add_event_cb(r->row, switch_row_cb, LV_EVENT_CLICKED, sw);
+}
+
 void bt_power_switch_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
     if (!s || !s->pg.bt.power_switch || s->pg.bt.power_updating) return;
     int on = lv_obj_has_state(s->pg.bt.power_switch, LV_STATE_CHECKED);
+    if (s->hooks.pause_gpu) s->hooks.pause_gpu(s->hooks.ctx, 300.0);
     if (!s->hooks.bt_set_powered) {
         show_toast(s, TR(STR_BT_BACKEND_NA));
         s->pg.bt.power_updating = 1;
@@ -54,11 +72,6 @@ void bt_power_switch_cb(lv_event_t *e) {
         if (s->hooks.get_bt) s->hooks.get_bt(s->hooks.ctx, &s->bt);
         s->bt_power_want = on ? 1 : 0;
         s->bt_power_pending = s->bt.powered != s->bt_power_want ? 8 : 0;
-        if (s->bt_power_pending)
-            show_toast(s, TR(on ? STR_BT_TOAST_TURNING_ON
-                                : STR_BT_TOAST_TURNING_OFF));
-        else
-            show_toast(s, TR(on ? STR_BT_TURNED_ON : STR_BT_TURNED_OFF));
         settings_build_page(s);
     }
 }
@@ -106,6 +119,7 @@ void build_bluetooth(SettingsUI *s) {
     s->pg.bt.menu_power = r;
     s->pg.bt.power_switch = settings_make_switch(s, &r, bt_power_display_on(s),
                                                  bt_power_switch_cb);
+    settings_switch_whole_row(&r, s->pg.bt.power_switch);
     y += 92;
 
     r = add_row(s, y, rh, NULL, TR(STR_BT_SOURCE),

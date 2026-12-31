@@ -480,6 +480,7 @@ void build_bt_pair(SettingsUI *s) {
     s->pg.bt.power_switch = settings_make_switch(s, &top, bt_power_display_on(s),
                                                  bt_power_switch_cb);
     lv_obj_set_pos(s->pg.bt.power_switch, 348, 31);
+    settings_switch_whole_row(&top, s->pg.bt.power_switch);
     bt_adapter_text(s);
 
     if (off) {

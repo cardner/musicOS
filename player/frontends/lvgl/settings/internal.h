@@ -688,6 +688,8 @@ void bt_live_sink_cb(lv_event_t *e);
 const char *bt_auto_off_label(int seconds);
 int bt_power_display_on(const SettingsUI *s);
 void bt_power_switch_cb(lv_event_t *e);
+/* The whole row works as the switch, not just the small knob at its end. */
+void settings_switch_whole_row(SettingsRow *r, lv_obj_t *sw);
 const char *bt_power_display_text(const SettingsUI *s);
 void refresh_bt(SettingsUI *s);
 void build_bt_pair(SettingsUI *s);

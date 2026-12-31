@@ -331,6 +331,7 @@ int wifi_add_quick_rows(SettingsUI *s, int y) {
                             NULL, NULL);
     ui_label_dot(r.sub, 300, 26, LV_TEXT_ALIGN_LEFT);
     lv_obj_t *sw = settings_make_switch(s, &r, w->powered, wifi_power_sw_cb);
+    settings_switch_whole_row(&r, sw);
     if (!w->available) lv_obj_add_state(sw, LV_STATE_DISABLED);
     y += 92;
     if (w->powered) {
@@ -371,6 +372,7 @@ void build_wifi(SettingsUI *s) {
     s->pg.wifi.power_sw = settings_make_switch(s, &pwr, w->powered,
                                                wifi_power_sw_cb);
     if (!w->available) lv_obj_add_state(s->pg.wifi.power_sw, LV_STATE_DISABLED);
+    settings_switch_whole_row(&pwr, s->pg.wifi.power_sw);
     y += 96;
 
     SettingsRow ka = add_row(s, y, 108, LV_SYMBOL_POWER, TR(STR_WIFI_KEEP_AWAKE),

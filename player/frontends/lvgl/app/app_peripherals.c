@@ -69,8 +69,8 @@ void periph_bt_status(PlayerUI *ui, SettingsBtStatus *st) {
 }
 
 /* The daemon reports radio changes once a second.  After a power switch, ask
- * a few times a second instead, until the radio settles or 8 s have passed. */
-#define RADIO_WATCH_MS 200
+ * ten times a second instead, until the radio settles or 8 s have passed. */
+#define RADIO_WATCH_MS 100
 static struct { lv_timer_t *timer; int left; bool wifi, on; } g_watch;
 
 static void radio_watch_cb(lv_timer_t *t) {
