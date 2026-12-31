@@ -424,7 +424,8 @@ void daemon_poll(MusicosDaemon *d, int timeout_ms) {
         d->last_second_ms = now;
         /* A card inserted after boot is mounted by this poll; a deferred
          * session restore waits for the library to be usable (P1-07). */
-        if (!library_scanning() && storage_auto_mount_apply() == 1)
+        if (!library_scanning() && (storage_auto_mount_apply() == 1 ||
+                                    library_take_root_returned()))
             library_rescan();
         /* ums-guard restores the gadget unless the UMS screen keeps the
          * heartbeat alive (fix review: it used to be a one-shot). */

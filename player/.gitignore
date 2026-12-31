@@ -19,6 +19,7 @@ browser_test
 volume_test
 visualizer_test
 eq_test
+hold_test
 jack_test
 queue_order_test
 theme_test
@@ -72,3 +73,4 @@ musicos-ui-classic-host
 classic_wheel_test
 sfx_shm_test
 frontend_prefs_test
+library_root_test

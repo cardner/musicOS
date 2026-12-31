@@ -8,6 +8,7 @@
  *   Right / Left 163 / 165 (next / previous)
  *   Up / Down    115 / 114 (volume +/-; allows key repeat)
  *   P            116 (short power press)
+ *   H            HOLD switch (toggles)
  *   Esc          MP_IN_QUIT
  */
 #ifndef _GNU_SOURCE
@@ -25,6 +26,7 @@ static int          g_w = 480;
 static int          g_h = 800;
 static bool         g_down;
 static bool         g_quit;
+static bool         g_hold;
 static MpInputQueue g_queue;
 static MpTouchTrace g_trace;
 
@@ -125,6 +127,17 @@ static void drain_sdl(void) {
                 }
                 break;
             }
+            if (e.key.key == SDLK_H) {
+                if (e.key.repeat) break;
+                g_hold = !g_hold;
+                MpInputEvent ev;
+                memset(&ev, 0, sizeof(ev));
+                ev.kind = MP_IN_HOLD;
+                ev.pressed = g_hold;
+                ev.timestamp_us = ts;
+                mp__iq_push(&g_queue, &ev);
+                break;
+            }
             int code = map_sdl_key(e.key.key);
             if (!code) break;
             bool repeat_ok = (code == 115 || code == 114);
@@ -149,6 +162,7 @@ int mp_input_init(int w, int h) {
     g_h = h > 0 ? h : 800;
     g_down = false;
     g_quit = false;
+    g_hold = false;
     memset(&g_trace, 0, sizeof(g_trace));
     mp__iq_reset(&g_queue);
     return 0;
