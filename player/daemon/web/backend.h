@@ -77,6 +77,10 @@ int web_backend_confirm_request(const char *id, const char *kind,
 int web_backend_confirm_decide(const char *id, int approved,
                                char *resolved_id, size_t cap);
 
+/* Revoke All when no musicos-webd is connected to hear `web.revoke_all`: stops a
+ * starting one and deletes the stored approvals.  Returns 0 or -errno. */
+int web_backend_revoke_stored(void);
+
 /* Temporary power_inhibit_mem lease owned by musicos-webd during active sync.
  * ttl_s == 0 releases immediately; otherwise clamped to 1..600 s. */
 int web_backend_set_lease(int ttl_s);

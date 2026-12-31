@@ -259,6 +259,11 @@ int gpu_panel_open(lv_obj_t *host, lv_obj_t *header, const UiFonts *fonts,
 static int bg_capture(void)
 {
     if (!g_bg) return -1;
+    /* Render the background (with the scrolling host hidden) into g_fb without
+     * committing that empty-body frame to the display; the first GPU swap will
+     * present bg + child rows together seamlessly. */
+    int prev_gpu = display_gpu_render();
+    display_set_gpu_render(1);
     if (g_host && g_hide_host) lv_obj_add_flag(g_host, LV_OBJ_FLAG_HIDDEN);
     lv_obj_update_layout(g_bg);
     display_force_redraw();
@@ -278,6 +283,7 @@ static int bg_capture(void)
     }
     if (g_host && g_hide_host) lv_obj_clear_flag(g_host, LV_OBJ_FLAG_HIDDEN);
     lv_obj_invalidate(g_bg);
+    display_set_gpu_render(prev_gpu);
     return rc;
 }
 

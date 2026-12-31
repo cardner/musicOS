@@ -35,9 +35,17 @@ int periph_web_cmd(PlayerUI *ui, int kind, const char *arg, int flag);
 void periph_region_status(PlayerUI *ui, SettingsRegionStatus *st);
 int periph_region_set(PlayerUI *ui, const char *timezone, int clock_24h,
                       int ntp_auto);
+int periph_region_set_statusbar_clock(PlayerUI *ui, int on);
 int periph_region_set_locale(PlayerUI *ui, const char *locale);
 int periph_region_set_time(PlayerUI *ui, long long epoch_s);
 int periph_region_ntp_sync(PlayerUI *ui);
+
+void periph_shell_prefs_register(PlayerUI *ui);
+void periph_shell_prefs_sync(PlayerUI *ui);
+int  periph_lockscreen_get(PlayerUI *ui);
+int  periph_lockscreen_set(PlayerUI *ui, int on);
+int  periph_battery_pct_get(PlayerUI *ui);
+int  periph_battery_pct_set(PlayerUI *ui, int on);
 
 void periph_usbdac_status(PlayerUI *ui, UsbDacStatus *out);
 int periph_usbdac_scope(PlayerUI *ui, int32_t *dst, int max_frames,

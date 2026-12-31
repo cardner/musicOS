@@ -134,8 +134,8 @@ Request parameters: `protocol_version: 2` (integer, must equal `2`), `client` (s
 | `audio.set_mix_format` | W | Set mixer sample format |
 | `display.get` | R | Display / GPU scene switches and thumbnail policy |
 | `display.set` | W | Write display settings |
-| `region.get` | R | Timezone, 12/24 h format, NTP auto-sync toggle, and sync status |
-| `region.set` | W | Update and persist `timezone` / `clock_24h` / `ntp_auto` (`region.conf`) |
+| `region.get` | R | Timezone, locale, 12/24 h format, status-bar clock toggle, NTP auto-sync toggle, and sync status |
+| `region.set` | W | Update and persist `timezone` / `locale` / `clock_24h` / `statusbar_clock` / `ntp_auto` (`region.conf`) |
 | `region.set_time` | W | Set system clock manually (`epoch_s`, syncs RTC on device; `NOT_SUPPORTED` on desktop) |
 | `region.ntp_sync` | W | Trigger async NTP time sync (`BUSY` if already running) |
 | `bt.get` | R | Bluetooth adapter, peer list, negotiated/preferred codec, LDAC quality, auto-off timer, and pending codec add-on drop-in status |
@@ -166,7 +166,7 @@ Request parameters: `protocol_version: 2` (integer, must equal `2`), `client` (s
 | `web.pair_stop` | W | Dismiss/consume active pairing code |
 | `web.confirm_request` | R* | Request on-device confirmation modal (`webd` role only) |
 | `web.confirm_decide` | W | Approve or deny pending confirmation (`confirm_id` + `approved: 0\|1`; `primary` / `controller` only) |
-| `web.revoke_all` | W | Revoke all browser sessions and agent tokens (`primary` / `controller` only) |
+| `web.revoke_all` | W | Revoke all browser sessions and agent tokens, also while the web service is off or starting (`primary` / `controller` only) |
 | `web.lease` | R* | Renew or release temporary `power_inhibit_mem` lease (`ttl_s: 0..600`; `webd` role only) |
 | `web.quiesce_ack` | R* | Acknowledge storage quiesce and handle release (`quiesce_id`; `webd` role only) |
 | `btsink.get` | R | Bluetooth A2DP Receiver status |

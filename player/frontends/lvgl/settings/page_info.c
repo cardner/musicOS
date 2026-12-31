@@ -1,5 +1,4 @@
 #include "frontends/lvgl/settings/internal.h"
-#include "frontends/lvgl/ui/assets/airplay_icon.h"
 #include "frontends/lvgl/app/app_runtime.h"
 #include "shared/fsutil.h"
 #include "shared/log.h"
@@ -157,6 +156,11 @@ void build_root(SettingsUI *s) {
     lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_ABOUT);
     y += rh;
 
+    r = add_row(s, y, rh, LV_SYMBOL_WIFI, TR(STR_SET_PAGE_CONNECTIVITY),
+                NULL, NULL, 1, nav_row_cb, s);
+    lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_CONNECTIVITY);
+    y += rh;
+
     r = add_row(s, y, 92, LV_SYMBOL_DRIVE, TR(STR_SET_PAGE_STORAGE),
                 TR(STR_SET_ROOT_STOR_SUB_INIT), TR(STR_SET_ROOT_STOR_VAL_INIT),
                 1, nav_row_cb, s);
@@ -188,64 +192,6 @@ void build_root(SettingsUI *s) {
     r = add_row(s, y, rh, LV_SYMBOL_AUDIO, TR(STR_SET_PAGE_SOUND),
                 NULL, NULL, 1, nav_row_cb, s);
     lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_SOUND);
-    y += rh;
-
-    y = add_section(s, y + 16, TR(STR_SET_SEC_CONNECTIVITY));
-    r = add_row(s, y, rh, LV_SYMBOL_USB, TR(STR_SET_PAGE_USB),
-                NULL,
-#ifdef MUSICOS_HOST
-                TR(STR_PREVIEW_MODE),
-#else
-                NULL,
-#endif
-                1, nav_row_cb, s);
-    lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_USB);
-    y += rh;
-
-    r = add_row(s, y, rh, LV_SYMBOL_BLUETOOTH, TR(STR_SET_PAGE_BLUETOOTH),
-                NULL,
-#ifdef MUSICOS_HOST
-                TR(STR_DEVICE_ONLY),
-#else
-                NULL,
-#endif
-                1, nav_row_cb, s);
-    lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_BLUETOOTH);
-    y += rh;
-
-    const char *wsub = s->wifi.connected && s->wifi.ssid[0] ? s->wifi.ssid
-                     : TR(s->wifi.powered ? STR_DISCONNECTED : STR_DISABLED);
-    r = add_row(s, y, 92, LV_SYMBOL_WIFI, TR(STR_SET_PAGE_WIFI), wsub,
-                TR(s->wifi.connected ? STR_CONNECTED
-                                     : (s->wifi.powered ? STR_ENABLED : STR_DISABLED)),
-                1, nav_row_cb, s);
-    lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_WIFI);
-    s->pg.root.wifi = r;
-    y += 92;
-
-    const char *apsub = s->airplay.connected && s->airplay.current_name[0]
-                            ? s->airplay.current_name
-                            : TR(s->airplay.enabled ? STR_DISCONNECTED : STR_DISABLED);
-    const char *apval = TR(s->airplay.connected ? STR_CONNECTED
-                         : (s->airplay.enabled ? STR_ENABLED : STR_DISABLED));
-    r = add_row(s, y, 92, UI_ICON_AIRPLAY, TR(STR_SET_PAGE_AIRPLAY), apsub, apval,
-                1, nav_row_cb, s);
-    lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_AIRPLAY);
-    s->pg.root.airplay = r;
-    y += 92;
-
-    const char *websub = !strcmp(s->web.mode, "lan")
-                             ? (s->web.running && s->web.url[0] ? s->web.url
-                                                                : TR(STR_SET_ROOT_WEB_LAN_SUB))
-                       : TR(!strcmp(s->web.mode, "tunnel") ? STR_SET_ROOT_WEB_TUNNEL_SUB
-                                                           : STR_DISABLED);
-    const char *webval = TR(!strcmp(s->web.mode, "lan") ? STR_SET_ROOT_WEB_LAN
-                       : !strcmp(s->web.mode, "tunnel") ? STR_SET_ROOT_WEB_TUNNEL
-                                                        : STR_DISABLED);
-    r = add_row(s, y, 92, LV_SYMBOL_REFRESH, TR(STR_SET_PAGE_WEB), websub, webval,
-                1, nav_row_cb, s);
-    lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_WEB);
-    s->pg.root.web = r;
 }
 
 static void about_version_cb(lv_event_t *e) {
@@ -304,9 +250,8 @@ void build_about(SettingsUI *s) {
     y += 84;
 
     y = add_section(s, y + 12, TR(STR_SET_ABOUT_SEC_LEGAL));
-    SettingsRow lic = add_row(s, y, 92, NULL, TR(STR_SET_PAGE_LICENSES),
-                              TR(STR_SET_ABOUT_LIC_SUB), NULL, 1,
-                              nav_row_cb, s);
+    SettingsRow lic = add_row(s, y, 84, NULL, TR(STR_SET_PAGE_LICENSES),
+                              NULL, NULL, 1, nav_row_cb, s);
     lv_obj_set_user_data(lic.row, (void *)(intptr_t)PAGE_LICENSES);
 }
 
@@ -487,35 +432,6 @@ void refresh_root(SettingsUI *s) {
              st->scanning ? TR(STR_SET_ROOT_STOR_SCAN_SFX) : "");
     if (s->pg.root.storage.sub)
         lv_label_set_text(s->pg.root.storage.sub, buf);
-    if (s->pg.root.wifi.row) {
-        const char *wsub = s->wifi.connected && s->wifi.ssid[0] ? s->wifi.ssid
-                         : TR(s->wifi.powered ? STR_DISCONNECTED : STR_DISABLED);
-        const char *wval = TR(s->wifi.connected ? STR_CONNECTED
-                         : (s->wifi.powered ? STR_ENABLED : STR_DISABLED));
-        ui_label_set_if_changed(s->pg.root.wifi.sub, wsub);
-        ui_label_set_if_changed(s->pg.root.wifi.value, wval);
-    }
-    if (s->pg.root.airplay.row) {
-        const char *apsub = s->airplay.connected && s->airplay.current_name[0]
-                                ? s->airplay.current_name
-                                : TR(s->airplay.enabled ? STR_DISCONNECTED : STR_DISABLED);
-        const char *apval = TR(s->airplay.connected ? STR_CONNECTED
-                          : (s->airplay.enabled ? STR_ENABLED : STR_DISABLED));
-        ui_label_set_if_changed(s->pg.root.airplay.sub, apsub);
-        ui_label_set_if_changed(s->pg.root.airplay.value, apval);
-    }
-    if (s->pg.root.web.row) {
-        const char *websub = !strcmp(s->web.mode, "lan")
-                                 ? (s->web.running && s->web.url[0] ? s->web.url
-                                                                    : TR(STR_SET_ROOT_WEB_LAN_SUB))
-                           : TR(!strcmp(s->web.mode, "tunnel") ? STR_SET_ROOT_WEB_TUNNEL_SUB
-                                                               : STR_DISABLED);
-        const char *webval = TR(!strcmp(s->web.mode, "lan") ? STR_SET_ROOT_WEB_LAN
-                           : !strcmp(s->web.mode, "tunnel") ? STR_SET_ROOT_WEB_TUNNEL
-                                                            : STR_DISABLED);
-        ui_label_set_if_changed(s->pg.root.web.sub, websub);
-        ui_label_set_if_changed(s->pg.root.web.value, webval);
-    }
 }
 
 void refresh_advanced(SettingsUI *s) {

@@ -191,7 +191,7 @@ void ui_volume_refresh(PlayerUI *ui) {
 /* Status-bar volume cluster tapped: toggle the popover. */
 void statusbar_volume_cb(void *ctx) {
     PlayerUI *ui = (PlayerUI *)ctx;
-    if (!ui) return;
+    if (!ui || player_ui_is_locked(ui)) return;
     /* VolumePop is a full-screen opaque mixer: stop GPU home right away so
      * LVGL paints the meter and sliders directly at 60 fps instead of 10 Hz
      * full-screen overlay_tex snapshots. */
@@ -286,6 +286,68 @@ void bt_open_flow(PlayerUI *ui, int target) {
     bt_open_target(ui, target);
 }
 
+/* Sync tile: prompt to connect Wi-Fi when offline, matching bt_prompt_show(). */
+void sync_wifi_prompt_close(PlayerUI *ui) {
+    if (ui && ui->wifi_prompt) {
+        lv_obj_delete(ui->wifi_prompt);
+        ui->wifi_prompt = NULL;
+    }
+}
+
+static void sync_wifi_prompt_cancel_cb(lv_event_t *e) {
+    PlayerUI *ui = (PlayerUI *)lv_event_get_user_data(e);
+    if (ui) sync_wifi_prompt_close(ui);
+}
+
+static void sync_wifi_prompt_open_wifi_cb(lv_event_t *e) {
+    PlayerUI *ui = (PlayerUI *)lv_event_get_user_data(e);
+    if (!ui) return;
+    sync_wifi_prompt_close(ui);
+    player_ui_open_settings(ui, "wifi");
+}
+
+void sync_wifi_prompt_show(PlayerUI *ui) {
+    if (!ui) return;
+    sync_wifi_prompt_close(ui);
+    if (gpu_home_active()) home_gpu_stop(ui);
+    lv_obj_t *ov = ui->wifi_prompt =
+        ui_obj_new(ui->content, 0, 0, UI_SCREEN_W, UI_CONTENT_H);
+    lv_obj_set_style_bg_color(ov, C_SCRIM, 0);
+    lv_obj_set_style_bg_opa(ov, LV_OPA_70, 0);
+    lv_obj_add_flag(ov, LV_OBJ_FLAG_CLICKABLE);
+
+    lv_obj_t *card = ui_obj_new(ov, 40, 248 + UI_PANEL_EXTRA / 2, 400, 238);
+    lv_obj_set_style_bg_color(card, C_ELEV, 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(card, 18, 0);
+    lv_obj_set_style_border_width(card, 1, 0);
+    lv_obj_set_style_border_color(card, C_LINE, 0);
+    lv_obj_set_style_border_opa(card, LV_OPA_COVER, 0);
+
+    ui_label_new(card, TR(STR_UI_WIFI_OFF_TITLE), ui->fonts.text_lg, C_STRONG,
+                 24, 22);
+    lv_obj_t *body = ui_label_new(card, TR(STR_UI_SYNC_NEED_WIFI_Q),
+                                  ui->fonts.text_base, C_DIM, 24, 70);
+    lv_obj_set_width(body, 352);
+    lv_label_set_long_mode(body, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_line_space(body, 6, 0);
+
+    ui_button(card, 24, 164, 148, 48, TR(STR_CANCEL), ui->fonts.text_base,
+              UI_BTN_OUTLINE, sync_wifi_prompt_cancel_cb, ui);
+    ui_button(card, 184, 164, 192, 48, TR(STR_UI_WIFI_SETTINGS_BTN),
+              ui->fonts.text_base, UI_BTN_ACCENT,
+              sync_wifi_prompt_open_wifi_cb, ui);
+}
+
+void sync_open_flow(PlayerUI *ui) {
+    const MfView *v = ui_view(ui);
+    if (!v || !v->wifi.connected) {
+        sync_wifi_prompt_show(ui);
+        return;
+    }
+    player_ui_open_settings(ui, "web");
+}
+
 /* Status-bar Bluetooth glyph policy: hidden while BT is off, glyph only while
  * the adapter is up but no peer is connected, glyph+dot for a connected or
  * otherwise in-use peer.  Owned by the app's snapshot poll so USB DAC and
@@ -296,9 +358,9 @@ void player_ui_set_bt_indicator(PlayerUI *ui, int on, int active) {
     player_ui_statusbar_dirty();
 }
 
-void player_ui_set_wifi_indicator(PlayerUI *ui, int on, int connected) {
+void player_ui_set_wifi_indicator(PlayerUI *ui, int on, int connected, int rssi) {
     if (!ui) return;
-    statusbar_set_wifi(ui->statusbar, on, connected);
+    statusbar_set_wifi(ui->statusbar, on, connected, rssi);
     player_ui_statusbar_dirty();
 }
 

@@ -56,11 +56,19 @@ void statusbar_set_volume(StatusBar *bar, int value);
  * no peer) shows the glyph; active (a peer is connected/in use) adds the
  * small accent dot at the top-right. */
 void statusbar_set_bt(StatusBar *bar, int on, int active);
-/* Wi-Fi indicator: hidden when off, muted glyph when powered/disconnected,
- * accent dot when connected (ADR-0101). */
-void statusbar_set_wifi(StatusBar *bar, int on, int connected);
+/* Wi-Fi signal icon: hidden when off, dark-grey full glyph when powered and
+ * disconnected, 1-bar (weak) or 2-bar (good) bright glyph when connected.
+ * No separate indicator dot (only Bluetooth keeps one). */
+void statusbar_set_wifi(StatusBar *bar, int on, int connected, int rssi);
 /* AirPlay Sender indicator: hidden when idle, accent glyph + dot when active. */
 void statusbar_set_airplay(StatusBar *bar, int active);
+
+/* Show/hide the numeric battery percentage label next to the battery icon. */
+void statusbar_set_battery_pct_visible(StatusBar *bar, int visible);
+
+/* Lock screen simplified status bar: hides only the clock (since the lock
+ * screen itself shows a large clock) while keeping playback/track and icons. */
+void statusbar_set_lock_mode(StatusBar *bar, int locked);
 
 /* 1 Hz: clock and battery gauge. */
 void statusbar_tick(StatusBar *bar);

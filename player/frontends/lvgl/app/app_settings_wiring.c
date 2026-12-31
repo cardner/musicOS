@@ -85,7 +85,6 @@ static int settings_write(PlayerUI *ui, const char *key, int value) {
 }
 
 static int settings_get_auto_mount_cb(void *ctx) {
-    (void)ctx;
     int v = 0;
     return settings_read((PlayerUI *)ctx, "storage.auto_mount", &v) == 1 ? v : 0;
 }
@@ -94,48 +93,40 @@ static int settings_get_auto_mount_cb(void *ctx) {
  * core/settings_defaults.c; the pages go through the registry so the native UI
  * and a future RPC frontend cannot drift apart. */
 static int settings_get_persist_playback_cb(void *ctx) {
-    (void)ctx;
     int v = 0;
     return settings_read((PlayerUI *)ctx, "playback.persist", &v) == 1 ? v : 0;
 }
 
 static int settings_set_persist_playback_cb(void *ctx, int on) {
-    (void)ctx;
     return settings_write((PlayerUI *)ctx, "playback.persist", on);
 }
 
 static int settings_get_volume_step_cb(void *ctx) {
-    (void)ctx;
     int v = 0;
     return settings_read((PlayerUI *)ctx, "sound.volume_step", &v) == 1 ? v : ui_volume_state_step();
 }
 
 static int settings_set_volume_step_cb(void *ctx, int step) {
-    (void)ctx;
     return settings_write((PlayerUI *)ctx, "sound.volume_step", step);
 }
 
 static int settings_get_high_gain_cb(void *ctx) {
-    (void)ctx;
     int v = 0;
     return settings_read((PlayerUI *)ctx, "sound.high_gain", &v) == 1 ? v : 0;
 }
 
 static int settings_set_high_gain_cb(void *ctx, int on) {
-    (void)ctx;
     /* The registry row owns the volume-halving / rollback rule; see
      * core/settings_defaults.c. */
     return settings_write((PlayerUI *)ctx, "sound.high_gain", on);
 }
 
 static int settings_get_loudness_cb(void *ctx) {
-    (void)ctx;
     int v = 0;
     return settings_read((PlayerUI *)ctx, "sound.loudness", &v) == 1 ? v : 0;
 }
 
 static int settings_set_loudness_cb(void *ctx, int on) {
-    (void)ctx;
     return settings_write((PlayerUI *)ctx, "sound.loudness", on);
 }
 
@@ -150,7 +141,6 @@ static const char *loudness_target_key(int route) {
 }
 
 static int settings_get_loudness_target_cb(void *ctx, int route) {
-    (void)ctx;
     const char *key = loudness_target_key(route);
     int v = UI_LOUDNESS_TARGET_OFF;
     if (key && settings_read((PlayerUI *)ctx, key, &v) == 1) return v;
@@ -158,7 +148,6 @@ static int settings_get_loudness_target_cb(void *ctx, int route) {
 }
 
 static int settings_set_loudness_target_cb(void *ctx, int route, int lufs) {
-    (void)ctx;
     const char *key = loudness_target_key(route);
     if (!key) return -1;
     return settings_write((PlayerUI *)ctx, key, lufs);
@@ -393,6 +382,7 @@ static int settings_web_pair_stop_cb(void *ctx) { return periph_web_cmd((PlayerU
 static int settings_web_revoke_all_cb(void *ctx) { return periph_web_cmd((PlayerUI *)ctx, 4, NULL, 0); }
 static void settings_get_region_cb(void *ctx, SettingsRegionStatus *st) { periph_region_status((PlayerUI *)ctx, st); }
 static int settings_region_set_cb(void *ctx, const char *tz, int c24, int ntp) { return periph_region_set((PlayerUI *)ctx, tz, c24, ntp); }
+static int settings_region_set_sb_clock_cb(void *ctx, int on) { return periph_region_set_statusbar_clock((PlayerUI *)ctx, on); }
 static int settings_region_set_locale_cb(void *ctx, const char *locale) {
     int rc = periph_region_set_locale((PlayerUI *)ctx, locale);
     if (rc > 0) ui_app_request_restart();
@@ -400,11 +390,14 @@ static int settings_region_set_locale_cb(void *ctx, const char *locale) {
 }
 static int settings_region_set_time_cb(void *ctx, long long epoch_s) { return periph_region_set_time((PlayerUI *)ctx, epoch_s); }
 static int settings_region_ntp_sync_cb(void *ctx) { return periph_region_ntp_sync((PlayerUI *)ctx); }
+static int settings_get_lockscreen_cb(void *ctx) { return periph_lockscreen_get((PlayerUI *)ctx); }
+static int settings_set_lockscreen_cb(void *ctx, int on) { return periph_lockscreen_set((PlayerUI *)ctx, on); }
+static int settings_get_batt_pct_cb(void *ctx) { return periph_battery_pct_get((PlayerUI *)ctx); }
+static int settings_set_batt_pct_cb(void *ctx, int on) { return periph_battery_pct_set((PlayerUI *)ctx, on); }
 
 static void settings_request_reboot_cb(void *ctx) {
     PlayerUI *ui = (PlayerUI *)ctx;
-    if (!ui || !ui->power_on_shutdown) return;
-    ui->power_on_shutdown(ui->power_ctx, 1);
+    if (ui && ui->power_on_shutdown) ui->power_on_shutdown(ui->power_ctx, 1);
 }
 
 static int settings_switch_frontend_cb(void *ctx, const char *id) {
@@ -486,6 +479,7 @@ void player_ui_open_settings(PlayerUI *ui, const char *page) {
             .web_pair_stop = settings_web_pair_stop_cb,
             .web_revoke_all = settings_web_revoke_all_cb,
             .region_set = settings_region_set_cb,
+            .region_set_statusbar_clock = settings_region_set_sb_clock_cb,
             .region_set_locale = settings_region_set_locale_cb,
             .region_set_time = settings_region_set_time_cb,
             .region_ntp_sync = settings_region_ntp_sync_cb,
@@ -493,6 +487,10 @@ void player_ui_open_settings(PlayerUI *ui, const char *page) {
             .set_power = settings_set_power_cb,
             .get_display = settings_get_display_cb,
             .set_display = settings_set_display_cb,
+            .get_lockscreen = settings_get_lockscreen_cb,
+            .set_lockscreen = settings_set_lockscreen_cb,
+            .get_battery_pct = settings_get_batt_pct_cb,
+            .set_battery_pct = settings_set_batt_pct_cb,
             .get_theme = settings_get_theme_cb,
             .set_theme = settings_set_theme_cb,
             .get_font_oem = settings_get_font_oem_cb,

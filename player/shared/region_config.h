@@ -24,6 +24,7 @@ typedef struct {
     char timezone[REGION_TZ_MAX];   /* IANA zone name, e.g. "Asia/Shanghai" */
     char locale[REGION_LOCALE_MAX]; /* "zh_CN" or "en_US" */
     int clock_24h;                  /* 1 = 24-hour clock, 0 = 12-hour AM/PM */
+    int statusbar_clock;            /* 1 = show clock in status bar (default on) */
     int ntp_auto;                   /* 1 = sync via NTP when Wi-Fi connects */
 } RegionConfig;
 
@@ -48,9 +49,11 @@ int region_config_save(const char *path, const RegionConfig *cfg);
 /* Apply TZ to the current process (`setenv("TZ", tz, 1); tzset()`). */
 void region_config_apply_tz(const char *tz);
 
-/* Process-wide snapshot published by the shell so statusbar.c can read 12h/24h
- * formatting without owning a config file or MfClient handle. */
+/* Process-wide snapshot published by the shell so statusbar.c and lockscreen.c
+ * can read 12h/24h formatting and clock visibility without owning a config file
+ * or MfClient handle. */
 void region_config_set_active(const RegionConfig *cfg);
 int region_config_clock_24h(void);
+int region_config_statusbar_clock(void);
 
 #endif /* PLAYER_REGION_CONFIG_H */

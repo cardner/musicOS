@@ -27,6 +27,7 @@ struct NowPlaying;
 struct PowerUI;
 struct WebConfirmUI;
 struct TrackInfoSheet;
+struct LockScreen;
 struct Visualizer;
 struct EqUI;
 
@@ -112,6 +113,11 @@ typedef struct {
      * the master value stays here because the status bar and media keys share it. */
     struct VolumePop *volume_pop;
 
+    /* Minimalist wake lock screen overlay (page/lockscreen.c). */
+    struct LockScreen *lockscreen;
+    int lockscreen_enabled;
+    int battery_pct_visible;
+
     /* Lazy full-screen settings overlay (settings/).  It owns its own page
      * stack; ui.c only tracks page_depth and open/close. */
     struct SettingsUI *settings;
@@ -150,9 +156,10 @@ typedef struct {
     int (*power_set_config)(void *ctx, const PowerConfig *cfg);
     void *power_config_ctx;
 
-    /* Bluetooth enable prompt (the receiver page itself is a lazy module). */
+    /* Bluetooth enable prompt & Sync Wi-Fi-required prompt. */
     lv_obj_t *bt_prompt;
     int bt_prompt_target;
+    lv_obj_t *wifi_prompt;
 
     /* Lazy Bluetooth receiver (A2DP sink) mode page. */
     struct BtSinkUI *btsink;
@@ -199,7 +206,7 @@ void player_ui_set_bt_output(PlayerUI *ui, const char *address, int sample_rate)
 /* Status-bar Bluetooth glyph: off hides it, on shows the glyph, active adds
  * the top-right dot (connected peer / USB DAC bridging to Bluetooth). */
 void player_ui_set_bt_indicator(PlayerUI *ui, int on, int active);
-void player_ui_set_wifi_indicator(PlayerUI *ui, int on, int connected);
+void player_ui_set_wifi_indicator(PlayerUI *ui, int on, int connected, int rssi);
 void player_ui_set_airplay_indicator(PlayerUI *ui, int active);
 void player_ui_statusbar_dirty(void);
 /* Monotonic: consumers compare it with their own last-seen generation. */
@@ -227,6 +234,9 @@ void player_ui_open_playlist(PlayerUI *ui);
 /* Deterministic/debug entry point for --dump --state trackinfo.  On the device
  * the sheet is opened by a long press on the album art. */
 void player_ui_open_trackinfo(PlayerUI *ui);
+void player_ui_lock(PlayerUI *ui);
+void player_ui_unlock(PlayerUI *ui);
+int  player_ui_is_locked(const PlayerUI *ui);
 void player_ui_debug_scan_indicator(PlayerUI *ui, int x);
 void player_ui_open_settings(PlayerUI *ui, const char *page);
 void player_ui_open_browser(PlayerUI *ui, const char *kind, const char *page);

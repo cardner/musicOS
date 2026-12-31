@@ -6,6 +6,7 @@
 #include "shared/region_config.h"
 
 #include "frontends/lvgl/ui/assets/airplay_icon.h"
+#include "frontends/lvgl/ui/assets/wifi_icon.h"
 #include "frontends/lvgl/ui/ui_theme.h"
 #include "frontends/lvgl/ui/ui_widgets.h"
 
@@ -34,6 +35,8 @@ struct StatusBar {
 
     lv_obj_t *clock_label;
     char clock_text[16];    /* last rendered "HH:MM" or "H:MM AM/PM" */
+    int clock_visible;
+    int lock_mode;
     lv_obj_t *bt_box;
     lv_obj_t *bt_icon;
     lv_obj_t *bt_dot;
@@ -41,10 +44,11 @@ struct StatusBar {
     int bt_active;
 
     lv_obj_t *wifi_box;
-    lv_obj_t *wifi_icon;
-    lv_obj_t *wifi_dot;
+    lv_obj_t *wifi_bg;
+    lv_obj_t *wifi_fg;
     int wifi_on;
     int wifi_connected;
+    int wifi_bars;          /* 0 = disconnected, 1 = weak, 2 = strong */
 
     lv_obj_t *airplay_box;
     lv_obj_t *airplay_icon;
@@ -53,10 +57,12 @@ struct StatusBar {
 
     lv_obj_t *battery;
     lv_obj_t *battery_box;  /* hidden while the platform reports no battery */
+    lv_obj_t *battery_bolt; /* shown while charging or full on the charger */
     lv_obj_t *battery_fill;
     lv_obj_t *battery_label;
     int battery_pct;        /* -1 unknown */
     int battery_charging;
+    int show_battery_pct;
 
     lv_obj_t *scan_track;
     lv_obj_t *scan_bar;
@@ -160,17 +166,34 @@ void statusbar_set_bt(StatusBar *b, int on, int active) {
     LOG_I("ui", "bt indicator on=%d active=%d\n", on, active);
 }
 
-void statusbar_set_wifi(StatusBar *b, int on, int connected) {
+static int wifi_bars_from_rssi(int connected, int rssi, int prev_bars) {
+    if (!connected) return 0;
+    if (rssi == 0) return 2;
+    if (prev_bars == 1) return rssi >= -67 ? 2 : 1;
+    if (prev_bars == 2) return rssi < -73 ? 1 : 2;
+    return rssi >= -70 ? 2 : 1;
+}
+
+void statusbar_set_wifi(StatusBar *b, int on, int connected, int rssi) {
     if (!b || !b->wifi_box) return;
     on = on ? 1 : 0;
     connected = on && connected ? 1 : 0;
-    if (b->wifi_on == on && b->wifi_connected == connected) return;
+    int bars = wifi_bars_from_rssi(connected, rssi, b->wifi_bars);
+    if (b->wifi_on == on && b->wifi_connected == connected &&
+        b->wifi_bars == bars)
+        return;
     b->wifi_on = on;
     b->wifi_connected = connected;
+    b->wifi_bars = bars;
     ui_set_hidden(b->wifi_box, !on);
-    ui_set_hidden(b->wifi_dot, !connected);
-    lv_obj_set_style_text_color(b->wifi_icon, connected ? C_STRONG : C_MUTED, 0);
-    LOG_I("ui", "wifi indicator on=%d connected=%d\n", on, connected);
+    if (bars == 0) {
+        ui_set_hidden(b->wifi_fg, 1);
+    } else {
+        lv_image_set_src(b->wifi_fg, ui_wifi_icon_src(bars, 22));
+        ui_set_hidden(b->wifi_fg, 0);
+    }
+    LOG_I("ui", "wifi indicator on=%d connected=%d rssi=%d bars=%d\n",
+          on, connected, rssi, bars);
 }
 
 void statusbar_set_airplay(StatusBar *b, int active) {
@@ -216,6 +239,7 @@ static void update_battery(StatusBar *b) {
     lv_obj_set_width(b->battery_fill, (22 * pct + 50) / 100);
     lv_obj_set_style_bg_color(b->battery_fill,
         charging ? C_ACCENT : C_BATTERY_FILL, 0);
+    ui_set_hidden(b->battery_bolt, !charging);
 }
 
 static void update_clock(StatusBar *b) {
@@ -223,7 +247,14 @@ static void update_clock(StatusBar *b) {
     /* Frame dumps pin the clock so the status-bar pixels are comparable and
      * the regression mask can stay narrow (ADR-0100 Phase 3 review P2). */
     const char *pinned = getenv("MUSICOS_CLOCK_OVERRIDE");
-    if (pinned && strlen(pinned) == 5) {
+    int has_pin = (pinned && strlen(pinned) == 5);
+    int show = !b->lock_mode && (has_pin || region_config_statusbar_clock());
+    if (b->clock_visible != show) {
+        b->clock_visible = show;
+        ui_set_hidden(b->clock_label, !show);
+    }
+    if (!show) return;
+    if (has_pin) {
         snprintf(buf, sizeof(buf), "%s", pinned);
     } else {
         time_t now = time(NULL);
@@ -244,6 +275,22 @@ static void update_clock(StatusBar *b) {
     if (strcmp(buf, b->clock_text) == 0) return;
     snprintf(b->clock_text, sizeof(b->clock_text), "%s", buf);
     lv_label_set_text(b->clock_label, buf);
+}
+
+void statusbar_set_battery_pct_visible(StatusBar *b, int visible) {
+    if (!b || !b->battery_label) return;
+    int show = visible ? 1 : 0;
+    if (b->show_battery_pct == show) return;
+    b->show_battery_pct = show;
+    ui_set_hidden(b->battery_label, !show);
+}
+
+void statusbar_set_lock_mode(StatusBar *b, int locked) {
+    if (!b) return;
+    locked = locked ? 1 : 0;
+    if (b->lock_mode == locked) return;
+    b->lock_mode = locked;
+    update_clock(b);
 }
 
 void statusbar_tick(StatusBar *b) {
@@ -322,6 +369,8 @@ StatusBar *statusbar_create(lv_obj_t *root, const UiFonts *fonts,
     if (!b) return NULL;
     b->fonts = fonts;
     b->battery_pct = -1;
+    b->show_battery_pct = 1;
+    b->clock_visible = 1;
     if (hooks) b->hooks = *hooks;
 
     lv_obj_t *bar = ui_obj_new(root, 0, 0, UI_SCREEN_W, UI_STATUS_H);
@@ -379,7 +428,8 @@ StatusBar *statusbar_create(lv_obj_t *root, const UiFonts *fonts,
     lv_obj_set_style_translate_y(b->volume_icon, 2, 0);
     b->volume_label = ui_label_new_overflow(b->volume_btn, "42", fonts->text_sm,
                                             C_MUTED, 0, 0);
-    lv_obj_set_width(b->volume_label, 42);
+    /* Three digits; the rest goes to the state text beside a charging bolt. */
+    lv_obj_set_width(b->volume_label, 34);
     lv_obj_set_style_text_align(b->volume_label, LV_TEXT_ALIGN_CENTER, 0);
 
     b->clock_label = ui_label_new_overflow(right, "--:--", fonts->text_sm,
@@ -397,14 +447,10 @@ StatusBar *statusbar_create(lv_obj_t *root, const UiFonts *fonts,
     ui_set_hidden(b->bt_dot, 1);
 
     b->wifi_box = ui_obj_new(right, 0, 0, 22, 22);
-    b->wifi_icon = ui_label_new_overflow(b->wifi_box, LV_SYMBOL_WIFI,
-                                         fonts->icon_md, C_MUTED, 0, 1);
-    b->wifi_dot = ui_obj_new(b->wifi_box, 18, 0, 3, 3);
-    lv_obj_set_style_radius(b->wifi_dot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(b->wifi_dot, C_ACCENT, 0);
-    lv_obj_set_style_bg_opa(b->wifi_dot, LV_OPA_COVER, 0);
+    b->wifi_bg = ui_wifi_icon_new(b->wifi_box, 2, 22, C_DIVIDER, 0, 0);
+    b->wifi_fg = ui_wifi_icon_new(b->wifi_box, 2, 22, C_STRONG, 0, 0);
     ui_set_hidden(b->wifi_box, 1);
-    ui_set_hidden(b->wifi_dot, 1);
+    ui_set_hidden(b->wifi_fg, 1);
 
     b->airplay_box = ui_obj_new(right, 0, 0, 22, 22);
     b->airplay_icon = ui_airplay_icon_new(b->airplay_box, 18, C_STRONG, 0, 2);
@@ -421,6 +467,13 @@ StatusBar *statusbar_create(lv_obj_t *root, const UiFonts *fonts,
     lv_obj_set_flex_align(bat_group, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(bat_group, 6, 0);
+
+    /* The fill tint alone is too close to the idle fill to read as charging. */
+    b->battery_bolt = ui_label_new_overflow(bat_group, LV_SYMBOL_CHARGE,
+                                            fonts->icon_xs, C_ACCENT, 0, 0);
+    lv_obj_set_style_translate_y(b->battery_bolt, 1, 0);
+    lv_obj_set_style_margin_right(b->battery_bolt, -3, 0);
+    ui_set_hidden(b->battery_bolt, 1);
 
     lv_obj_t *bat = ui_obj_new(bat_group, 0, 0, 30, 16);
     b->battery = bat;

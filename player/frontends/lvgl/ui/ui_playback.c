@@ -36,6 +36,7 @@
 #include "frontends/lvgl/page/playlist.h"
 #include "frontends/lvgl/page/statusbar.h"
 #include "frontends/lvgl/page/cover.h"
+#include "frontends/lvgl/page/lockscreen.h"
 #include "frontends/lvgl/page/nowplaying.h"
 #include "frontends/lvgl/page/quick.h"
 #include "frontends/lvgl/page/mini.h"
@@ -78,6 +79,7 @@ void apply_track(PlayerUI *ui) {
     if (!v) return;
     if (v->playback.song < 0) {
         /* The queue/library went empty: drop the old cover and title rows. */
+        lockscreen_set_cover_dsc(ui->lockscreen, NULL);
         cover_art_clear(ui->cover);
         nowplaying_clear(ui->nowplaying);
         ui->home_seen_pct = -1;
@@ -87,6 +89,7 @@ void apply_track(PlayerUI *ui) {
     }
     const MfTrackInfo *t = ui_lib_borrow(v->playback.song);
     if (!t) return;
+    lockscreen_set_cover_dsc(ui->lockscreen, NULL);
     cover_art_clear(ui->cover);
 
     /* Recolor markup with hard-coded hex was invisible on the light theme:
@@ -119,6 +122,7 @@ void load_album_cover(PlayerUI *ui) {
     lv_image_dsc_t dsc;
     if (t->cover[0] && ui_art_load(t->cover, 448, &data, &dsc) == 0) {
         cover_art_set_image(ui->cover, data, &dsc);
+        lockscreen_set_cover_dsc(ui->lockscreen, cover_art_dsc(ui->cover));
         return;
     }
     /* Split stack: the daemon extracts embedded art for the *track* path, so
@@ -127,6 +131,7 @@ void load_album_cover(PlayerUI *ui) {
      * next branch runs, so the legacy behaviour is unchanged. */
     if (ui_art_load(t->path, 448, &data, &dsc) == 0) {
         cover_art_set_image(ui->cover, data, &dsc);
+        lockscreen_set_cover_dsc(ui->lockscreen, cover_art_dsc(ui->cover));
         return;
     }
 }

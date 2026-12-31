@@ -58,7 +58,11 @@ FT_LDLIBS   := -L$(FT_DIR)/lib -lfreetype
 FT_DEP      := $(FT_DIR)/lib/libfreetype.so
 endif
 
+# 64-bit file calls: with the 32-bit ones readdir() fails (EOVERFLOW) on exFAT
+# folders whose entries have large inode numbers, and files over 2 GiB do not
+# open.
 CFLAGS  := -O3 -g0 -Wall -Wextra -Wno-unused-parameter -DMUSICOS_SHELL \
+           -U_FILE_OFFSET_BITS -D_FILE_OFFSET_BITS=64 \
            -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard \
            -ffunction-sections -fdata-sections \
            -DLV_CONF_INCLUDE_SIMPLE -DMUSICOS_DEVICE -DMUSICOS_PANEL_H=$(PANEL_H) \
@@ -160,12 +164,12 @@ CORESRCS := \
 	daemon/audio/volume_state.c daemon/audio/writer.c daemon/audio/decoder.c \
 	daemon/audio/tap.c daemon/audio/out_alsa.c daemon/audio/out_airplay.c \
 	daemon/media/media.c \
-	daemon/library/library.c daemon/library/order.c daemon/library/scan.c \
+	daemon/library/library.c daemon/library/order.c daemon/library/returning.c daemon/library/scan.c \
 	daemon/library/store.c daemon/library/dirconfig.c \
 	daemon/bt/backend.c daemon/bt/ops.c daemon/bt/snapshot.c daemon/bt/prefs.c daemon/bt/addon.c \
 	daemon/wifi/backend.c daemon/wifi/ops.c daemon/wifi/wpa_ctrl.c daemon/wifi/prefs.c \
 	daemon/airplay/backend.c daemon/airplay/ipc.c \
-	daemon/web/backend.c \
+	daemon/web/backend.c daemon/web/revoke.c \
 	daemon/btsink/backend.c daemon/btsink/buffer.c \
 	daemon/usbdac/backend.c daemon/usbdac/uac_gadget.c daemon/usbdac/uac_guard.c \
 	daemon/usbdac/uac_stream.c daemon/usbdac/uac_events.c \
@@ -344,6 +348,7 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/ui/fonts/symbols_56.c frontends/lvgl/ui/fonts/symbols_64.c \
                  frontends/lvgl/ui/fonts/symbols_80.c \
                  frontends/lvgl/ui/assets/note_icon.c frontends/lvgl/ui/assets/airplay_icon.c \
+                 frontends/lvgl/ui/assets/wifi_icon.c \
                  frontends/lvgl/ui/cover_thumbs.c \
                  frontends/lvgl/ui/scope.c \
                  frontends/lvgl/ui/gl_common.c frontends/lvgl/ui/gpu_browser.c \
@@ -352,6 +357,7 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/page/volume.c frontends/lvgl/page/playlist.c \
                  frontends/lvgl/page/statusbar.c frontends/lvgl/page/cover.c \
                  frontends/lvgl/page/nowplaying.c frontends/lvgl/page/trackinfo.c \
+                 frontends/lvgl/page/lockscreen.c \
                  frontends/lvgl/page/quick.c frontends/lvgl/page/mini.c \
                  frontends/lvgl/page/toast.c frontends/lvgl/page/pull.c \
                  frontends/lvgl/app/indev_lvgl.c \
@@ -360,7 +366,7 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/browser/queue.c frontends/lvgl/browser/files.c \
                  frontends/lvgl/settings/ui.c frontends/lvgl/settings/page_system.c \
                  frontends/lvgl/settings/page_sound.c frontends/lvgl/settings/page_cal.c \
-                 frontends/lvgl/settings/page_bt.c frontends/lvgl/settings/page_bt_menu.c frontends/lvgl/settings/page_bt_codec.c frontends/lvgl/settings/page_wifi.c frontends/lvgl/settings/page_airplay.c frontends/lvgl/settings/page_web.c frontends/lvgl/settings/page_region.c frontends/lvgl/settings/page_info.c frontends/lvgl/settings/page_licenses.c \
+                 frontends/lvgl/settings/page_bt.c frontends/lvgl/settings/page_bt_menu.c frontends/lvgl/settings/page_bt_codec.c frontends/lvgl/settings/page_wifi.c frontends/lvgl/settings/page_airplay.c frontends/lvgl/settings/page_web.c frontends/lvgl/settings/page_region.c frontends/lvgl/settings/page_connectivity.c frontends/lvgl/settings/page_info.c frontends/lvgl/settings/page_licenses.c \
                  frontends/lvgl/settings/page_logs.c frontends/lvgl/settings/page_storage.c \
                  frontends/lvgl/settings/registry.c frontends/lvgl/settings/status.c \
                  frontends/lvgl/settings/nvp.c frontends/lvgl/settings/touch_test.c \
@@ -459,7 +465,7 @@ $(HOST_LIBFRONTEND): $(FRONTEND_OBJS)
 FRONTEND_DEV_BUILD  := $(BUILD)/sdk
 FRONTEND_DEV_OBJS   := $(patsubst sdk/src/%.c,$(FRONTEND_DEV_BUILD)/%.o,$(FRONTEND_SRCS))
 LIBFRONTEND_DEV     := $(BUILD)/libmusicos_frontend.a
-FRONTEND_DEV_CFLAGS := -O2 -g0 -std=c99 -Wall -Wextra -Werror -pedantic \
+FRONTEND_DEV_CFLAGS := -U_FILE_OFFSET_BITS -D_FILE_OFFSET_BITS=64 -O2 -g0 -std=c99 -Wall -Wextra -Werror -pedantic \
                        -D_GNU_SOURCE -DMUSICOS_DEVICE \
                        -Isdk/include -Ishared/wire/include
 
@@ -1565,6 +1571,19 @@ settings-features-test: tests/settings_features_test.c platform/inproc/inproc_br
 	  $(HOST_CORE_ARCHIVE) $(HOST_LIBWIRE) $(HOST_LDLIBS)
 	./$(SETTINGS_FEATURES_TEST_BIN)
 
+# The SD card leaves (USB storage, unmount) and returns: rows are kept.
+LIBRARY_ROOT_TEST_BIN := library_root_test
+
+library-root-test: tests/library_root_test.c $(HOST_CORE_ARCHIVE) $(HOST_LIBWIRE) \
+                   $(HOST_BUILD)/daemon/media/taglib_probe.o \
+                   $(HOST_BUILD)/daemon/audio/out_sdl_daemon.o $(DAEMON_HOST_SIM)
+	$(HOST_CC) $(HOST_CORE_CFLAGS) \
+	  -c tests/library_root_test.c -o $(HOST_BUILD)/library_root_test.o
+	$(HOST_CXX) -o $(LIBRARY_ROOT_TEST_BIN) $(HOST_BUILD)/library_root_test.o \
+	  $(HOST_BUILD)/daemon/audio/out_sdl_daemon.o $(DAEMON_HOST_SIM) \
+	  $(HOST_CORE_ARCHIVE) $(HOST_LIBWIRE) $(HOST_LDLIBS)
+	./$(LIBRARY_ROOT_TEST_BIN)
+
 FRONTEND_PREFS_TEST_BIN := frontend_prefs_test
 
 frontend-prefs-test: tests/frontend_prefs_test.c platform/inproc/inproc_bridge.c platform/inproc/inproc_bridge.h \
@@ -1694,7 +1713,7 @@ HOST_TEST_BINS := $(POWER_TEST_BIN) $(DISPLAY_CONFIG_TEST_BIN) $(JACK_TEST_BIN) 
                   $(LOUDNESS_TEST_BIN) $(MIX_TEST_BIN) $(AUDIO_POLICY_TEST_BIN) \
                   $(VOLUME_FADER_TEST_BIN) $(VISUALIZER_TEST_BIN) $(EQ_TEST_BIN) \
                   $(QUEUE_ORDER_TEST_BIN) $(SETTINGS_TEST_BIN) $(SETTINGS_FEATURES_TEST_BIN) \
-                  $(FRONTEND_PREFS_TEST_BIN) \
+                  $(FRONTEND_PREFS_TEST_BIN) $(LIBRARY_ROOT_TEST_BIN) \
                   $(ARTWORK_TEST_BIN) $(PNG_TEST_BIN) $(JSON_TEST_BIN) \
                   $(RPC_TEST_BIN) $(RPC_INPROC_TEST_BIN) $(MF_TEST_BIN) $(LAUNCHER_TEST_BIN) \
                   $(TAP_TEST_BIN) $(SFX_TEST_BIN) $(PLATFORM_TEST_BIN) $(CLASSIC_WHEEL_TEST_BIN)
@@ -1704,7 +1723,7 @@ SAN_TESTS := audio-policy-test power-test display-config-test jack-test \
              loudness-target-test volume-cal-test loudness-calc-test \
              loudness-test mix-test volume-fader-test tone-test \
              visualizer-test eq-test queue-order-test hold-test settings-test settings-features-test \
-             frontend-prefs-test \
+             frontend-prefs-test library-root-test \
              artwork-test png-test json-test rpc-test mf-test launcher-test \
              tap-test sfx-shm-test platform-test classic-wheel-test
 

@@ -72,3 +72,4 @@ musicos-ui-classic-host
 classic_wheel_test
 sfx_shm_test
 frontend_prefs_test
+library_root_test

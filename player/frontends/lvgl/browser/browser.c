@@ -466,8 +466,10 @@ void browser_ui_sheet_gpu_abandoned(BrowserUI *b)
 {
     if (!b) return;
     /* The GPU sheet itself lives in gpu_panel (already closed by the caller);
-     * what the browser can still be holding is the row scene, and the rows must
-     * go back to LVGL so the page behind the sheet repaints. */
+     * clear sheet GPU flags and hand any active row scene back to LVGL so the
+     * page behind the sheet repaints. */
+    b->drawer_gpu = 0;
+    b->folder_gpu = 0;
     if (b->gpu_active) browser_gpu_stop(b);
 }
 
