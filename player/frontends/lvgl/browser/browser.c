@@ -120,17 +120,6 @@ void item_add(BrowserUI *b, int type, int index,
 }
 
 /* ------------------------------------------------------------------ */
-/* m3u                                                                 */
-/* ------------------------------------------------------------------ */
-
-
-/* ------------------------------------------------------------------ */
-/* library                                                             */
-/* ------------------------------------------------------------------ */
-
-
-
-/* ------------------------------------------------------------------ */
 /* shell / pool                                                        */
 /* ------------------------------------------------------------------ */
 
@@ -186,7 +175,7 @@ void browser_build_row(UiList *l, int slot, lv_obj_t *row) {
      * width plus a 16 px gap; non-track rows centre their icon in the slot. */
     r->lead = ui_obj_new(row, 0, 0, B_ROW_H, B_ROW_H);
     /* A visible C_ART_BG tile makes the 92 px leading slot explicit for rows
-     * without art (album/artist/folder/m3u); track rows cover it completely.
+     * without art (folder/m3u); track rows cover it completely.
      * Media slots stay dark in both palettes, like the album art itself. */
     lv_obj_set_style_bg_color(r->lead, C_ART_BG, 0);
     lv_obj_set_style_bg_opa(r->lead, LV_OPA_COVER, 0);
@@ -219,9 +208,7 @@ void browser_bind_row(UiList *l, int slot, int index) {
     PoolRow *r = &b->pool[slot];
     BrowserItem *it = &b->items[index];
 
-    int track_index = -1;
-    if (it->type == IT_PLAY_INDEX) track_index = it->index;
-    else if (it->type == IT_PLAY_PATH) track_index = ui_lib_find_path(it->path);
+    int track_index = browser_item_track(it);
     const MfTrackInfo *t = track_index >= 0 ? ui_lib_borrow(track_index) : NULL;
     if (t) {
         char group[256] = "";
@@ -230,7 +217,9 @@ void browser_bind_row(UiList *l, int slot, int index) {
             cover_thumb_album_key(group, sizeof group, aa, t->album);
         }
         cover_thumb_show(&r->cover, 1);
-        cover_thumb_set_track_group(&r->cover, group, t->cover, t->path);
+        const char *image = browser_artist_image(it);
+        cover_thumb_set_track_group(&r->cover, group,
+                                    image[0] ? image : t->cover, t->path);
         ui_set_hidden(r->icon, 1);
     } else {
         cover_thumb_show(&r->cover, 0);
@@ -259,28 +248,6 @@ void browser_bind_row(UiList *l, int slot, int index) {
 
 /* ---- GPU row textures (library tracks page) ------------------------ */
 
-void cover_thumb_album_key(char *dst, size_t cap, const char *a, const char *b) {
-    if (!dst || cap == 0) return;
-    size_t o = 0;
-    int space = 0;
-    const char *parts[2] = { a, b };
-    for (int p = 0; p < 2 && o + 2 < cap; p++) {
-        if (p) dst[o++] = '\x01';
-        space = 0;
-        for (const char *q = parts[p]; q && *q && o + 1 < cap; q++) {
-            unsigned char c = (unsigned char)*q;
-            if (c == ' ' || c == '\t') {
-                if (o && dst[o - 1] != ' ' && dst[o - 1] != '\x01') space = 1;
-                continue;
-            }
-            if (space && o + 1 < cap) { dst[o++] = ' '; space = 0; }
-            dst[o++] = (char)(c >= 'A' && c <= 'Z' ? c + 32 : c);
-        }
-        while (o && dst[o - 1] == ' ') o--;
-    }
-    dst[o] = 0;
-}
-
 static void gpu_row_provider(void *ctx, int index, GpuBrowserRow *out)
 {
     BrowserUI *b = (BrowserUI *)ctx;
@@ -292,15 +259,14 @@ static void gpu_row_provider(void *ctx, int index, GpuBrowserRow *out)
     snprintf(out->icon, sizeof out->icon, "%s", it->icon);
     out->chevron = it->chevron;
 
-    int ti = -1;
-    if (it->type == IT_PLAY_INDEX) ti = it->index;
-    else if (it->type == IT_PLAY_PATH) ti = ui_lib_find_path(it->path);
+    int ti = browser_item_track(it);
     const MfTrackInfo *t = ti >= 0 ? ui_lib_borrow(ti) : NULL;
     if (getenv("COVER_DEBUG") && (!t || !t->album[0]))
         LOG_I("row", "idx=%d type=%d ti=%d title=%s album=%.40s\n",
                 index, it->type, ti, it->title, t ? t->album : "(no track)");
     if (t) {
-        snprintf(out->cover, sizeof out->cover, "%s", t->cover);
+        const char *image = browser_artist_image(it);
+        snprintf(out->cover, sizeof out->cover, "%s", image[0] ? image : t->cover);
         snprintf(out->track, sizeof out->track, "%s", t->path);
         /* The library does not always record a sibling cover (and a
          * folder-wide embedded-art key can pick an art-less intro track as
@@ -673,15 +639,20 @@ static const char *page_title(BrowserUI *b) {
     case BP_LIB_ROOT: return TR(STR_BR_LIBRARY);
     case BP_LIB_TRACKS: return TR(STR_BR_ALL_TRACKS);
     case BP_LIB_ALBUMS: return TR(STR_BR_ALBUMS);
-    case BP_LIB_ARTISTS: return TR(STR_BR_ARTISTS);
+    case BP_LIB_ARTISTS:
+        return TR(b->page.album_artists ? STR_BR_ALBUM_ARTISTS : STR_BR_ARTISTS);
     case BP_LIB_HIRES: return "Hi-Res";
     case BP_LIB_HIRES_TRACKS: return TR(STR_BR_HIRES_ALL);
     case BP_LIB_HIRES_ALBUMS: return TR(STR_BR_HIRES_ALBUMS);
-    case BP_LIB_HIRES_ARTISTS: return TR(STR_BR_HIRES_ARTISTS);
+    case BP_LIB_HIRES_ARTISTS:
+        return TR(b->page.album_artists ? STR_BR_HIRES_ALBUM_ARTISTS
+                                        : STR_BR_HIRES_ARTISTS);
     case BP_LIB_ALBUM:
     case BP_LIB_ARTIST:
     case BP_LIB_HIRES_ALBUM:
-    case BP_LIB_HIRES_ARTIST: {
+    case BP_LIB_HIRES_ARTIST:
+    case BP_LIB_ARTIST_TRACKS:
+    case BP_LIB_HIRES_ARTIST_TRACKS: {
         static char title_buf[128];
         return i18n_localize(b->page.arg, title_buf, sizeof(title_buf));
     }
@@ -694,6 +665,9 @@ static const char *page_title(BrowserUI *b) {
 static const char *page_sub(BrowserUI *b) {
     switch (b->page.type) {
     case BP_FILES_DIR: return b->page.arg;
+    case BP_LIB_ALBUM:
+    case BP_LIB_HIRES_ALBUM:   /* whose tracks the page is limited to */
+        return b->page.credit[0] ? album_artist_display(b->page.credit) : "";
     default: return "";
     }
 }
@@ -751,15 +725,17 @@ void build_page(BrowserUI *b) {
     case BP_LIB_ROOT: build_lib_root(b); break;
     case BP_LIB_TRACKS: build_lib_tracks(b); break;
     case BP_LIB_ALBUMS: build_lib_albums(b); break;
-    case BP_LIB_ARTISTS: build_lib_artists(b); break;
+    case BP_LIB_ARTISTS: build_lib_artists(b, 0); break;
     case BP_LIB_HIRES: build_lib_hires_root(b); break;
     case BP_LIB_HIRES_TRACKS: build_lib_hires_tracks(b); break;
     case BP_LIB_HIRES_ALBUMS: build_lib_hires_albums(b); break;
-    case BP_LIB_HIRES_ARTISTS: build_lib_hires_artists(b); break;
+    case BP_LIB_HIRES_ARTISTS: build_lib_artists(b, 1); break;
     case BP_LIB_ALBUM: build_lib_filter(b, 1, 0); break;
-    case BP_LIB_ARTIST: build_lib_filter(b, 0, 0); break;
+    case BP_LIB_ARTIST: build_lib_artist_albums(b, 0); break;
+    case BP_LIB_ARTIST_TRACKS: build_lib_filter(b, 0, 0); break;
     case BP_LIB_HIRES_ALBUM: build_lib_filter(b, 1, 1); break;
-    case BP_LIB_HIRES_ARTIST: build_lib_filter(b, 0, 1); break;
+    case BP_LIB_HIRES_ARTIST: build_lib_artist_albums(b, 1); break;
+    case BP_LIB_HIRES_ARTIST_TRACKS: build_lib_filter(b, 0, 1); break;
     case BP_FILES_ROOT: build_files_root(b); break;
     case BP_FILES_DIR: build_files_dir(b); break;
     default: set_empty(b, TR(STR_BR_EMPTY_NO_CONTENT)); break;
@@ -850,6 +826,7 @@ static void page_push2(BrowserUI *b, int type, const char *arg,
     b->page.type = type;
     snprintf(b->page.arg, sizeof(b->page.arg), "%s", arg ? arg : "");
     snprintf(b->page.arg2, sizeof(b->page.arg2), "%s", arg2 ? arg2 : "");
+    b->page.credit[0] = 0;
     b->page.scroll_y = 0;
     LOG_I("browser", "push page=%d depth=%d arg=%s arg2=%s\n",
             type, b->depth, b->page.arg, b->page.arg2);
@@ -864,7 +841,9 @@ static const char *page_queue_label(BrowserUI *b) {
     case BP_LIB_ALBUM:
     case BP_LIB_ARTIST:
     case BP_LIB_HIRES_ALBUM:
-    case BP_LIB_HIRES_ARTIST: {
+    case BP_LIB_HIRES_ARTIST:
+    case BP_LIB_ARTIST_TRACKS:
+    case BP_LIB_HIRES_ARTIST_TRACKS: {
         static char label_buf[128];
         return i18n_localize(b->page.arg, label_buf, sizeof(label_buf));
     }
@@ -889,6 +868,11 @@ UiQueueOrigin current_origin(BrowserUI *b, int item) {
     o.scroll_y = (int)lv_obj_get_scroll_y(b->host);
     o.parent_scroll_y = b->depth > 0 ? b->stack[b->depth - 1].scroll_y : 0;
     o.focus = item;
+    int parent = b->depth > 0 ? b->stack[b->depth - 1].type : BP_LIB_ROOT;
+    if (parent == BP_LIB_ARTIST || parent == BP_LIB_HIRES_ARTIST) {
+        browser_origin_pack_artist(b, &o);
+        return o;
+    }
     switch (b->page.type) {
     case BP_LIB_TRACKS:
         o.kind = UI_QUEUE_ORIGIN_LIB_TRACKS;
@@ -898,10 +882,6 @@ UiQueueOrigin current_origin(BrowserUI *b, int item) {
         snprintf(o.arg, sizeof(o.arg), "%s", b->page.arg);
         snprintf(o.arg2, sizeof(o.arg2), "%s", b->page.arg2);
         break;
-    case BP_LIB_ARTIST:
-        o.kind = UI_QUEUE_ORIGIN_LIB_ARTIST;
-        snprintf(o.arg, sizeof(o.arg), "%s", b->page.arg);
-        break;
     case BP_LIB_HIRES_TRACKS:
         o.kind = UI_QUEUE_ORIGIN_LIB_HIRES_TRACKS;
         break;
@@ -909,10 +889,6 @@ UiQueueOrigin current_origin(BrowserUI *b, int item) {
         o.kind = UI_QUEUE_ORIGIN_LIB_HIRES_ALBUM;
         snprintf(o.arg, sizeof(o.arg), "%s", b->page.arg);
         snprintf(o.arg2, sizeof(o.arg2), "%s", b->page.arg2);
-        break;
-    case BP_LIB_HIRES_ARTIST:
-        o.kind = UI_QUEUE_ORIGIN_LIB_HIRES_ARTIST;
-        snprintf(o.arg, sizeof(o.arg), "%s", b->page.arg);
         break;
     case BP_FILES_DIR:
         o.kind = UI_QUEUE_ORIGIN_FILES_DIR;
@@ -987,21 +963,24 @@ static void row_cb(lv_event_t *e) {
 
     if (ui_transition_busy()) return;
 
-    /* The library root's three rows reuse IT_DIR as a page selector. */
+    /* The library root's rows reuse IT_DIR as a page selector. */
     if (b->page.type == BP_LIB_ROOT) {
         int which = it->index;
         if (which == 1) page_push(b, BP_LIB_ALBUMS, NULL);
-        else if (which == 2) page_push(b, BP_LIB_ARTISTS, NULL);
+        else if (which == 2 || which == 4) page_push(b, BP_LIB_ARTISTS, NULL);
         else if (which == 3) page_push(b, BP_LIB_HIRES, NULL);
         else page_push(b, BP_LIB_TRACKS, NULL);
+        b->page.album_artists = which == 4;
         browser_transition(b, +1);
         return;
     }
     if (b->page.type == BP_LIB_HIRES) {
         int which = it->index;
         if (which == 1) page_push(b, BP_LIB_HIRES_ALBUMS, NULL);
-        else if (which == 2) page_push(b, BP_LIB_HIRES_ARTISTS, NULL);
+        else if (which == 2 || which == 4)
+            page_push(b, BP_LIB_HIRES_ARTISTS, NULL);
         else page_push(b, BP_LIB_HIRES_TRACKS, NULL);
+        b->page.album_artists = which == 4;
         browser_transition(b, +1);
         return;
     }
@@ -1033,15 +1012,27 @@ static void row_cb(lv_event_t *e) {
         page_push(b, BP_M3U_TRACKS, it->path);
         browser_transition(b, +1);
         break;
-    case IT_ALBUM:
-        page_push2(b, b->page.type == BP_LIB_HIRES_ALBUMS
+    case IT_ALBUM: {
+        int from = b->page.type;
+        page_push2(b, from == BP_LIB_HIRES_ALBUMS || from == BP_LIB_HIRES_ARTIST
                           ? BP_LIB_HIRES_ALBUM : BP_LIB_ALBUM,
                    it->arg, it->arg2);
+        if ((from == BP_LIB_ARTIST || from == BP_LIB_HIRES_ARTIST) &&
+            !b->page.album_artists)
+            snprintf(b->page.credit, sizeof(b->page.credit), "%.127s",
+                     b->stack[b->depth - 1].arg);
         browser_transition(b, +1);
         break;
+    }
     case IT_ARTIST:
         page_push2(b, b->page.type == BP_LIB_HIRES_ARTISTS
                           ? BP_LIB_HIRES_ARTIST : BP_LIB_ARTIST,
+                   it->arg, it->arg2);
+        browser_transition(b, +1);
+        break;
+    case IT_ARTIST_TRACKS:
+        page_push2(b, b->page.type == BP_LIB_HIRES_ARTIST
+                          ? BP_LIB_HIRES_ARTIST_TRACKS : BP_LIB_ARTIST_TRACKS,
                    it->arg, it->arg2);
         browser_transition(b, +1);
         break;
@@ -1104,12 +1095,14 @@ static BrowserPageType page_from_name(const char *kind, const char *page,
             return BP_LIB_TRACKS;
         if (!strcmp(page, "albums") || !strcmp(page, "library-albums"))
             return BP_LIB_ALBUMS;
-        if (!strcmp(page, "artists") || !strcmp(page, "library-artists"))
+        if (!strcmp(page, "artists") || !strcmp(page, "library-artists") ||
+            !strcmp(page, "album-artists") || !strcmp(page, "library-album-artists"))
             return BP_LIB_ARTISTS;
         if (!strcmp(page, "hires")) return BP_LIB_HIRES;
         if (!strcmp(page, "hires-tracks")) return BP_LIB_HIRES_TRACKS;
         if (!strcmp(page, "hires-albums")) return BP_LIB_HIRES_ALBUMS;
-        if (!strcmp(page, "hires-artists")) return BP_LIB_HIRES_ARTISTS;
+        if (!strcmp(page, "hires-artists") || !strcmp(page, "hires-album-artists"))
+            return BP_LIB_HIRES_ARTISTS;
         return BP_LIB_ROOT;
     }
     if (!strcmp(kind, "files")) {
@@ -1170,10 +1163,10 @@ void browser_ui_open(BrowserUI *b, const char *kind, const char *page) {
     char arg[512];
     BrowserPageType type = page_from_name(kind, page, arg, sizeof(arg));
     b->depth = 0;
-    b->page.type = type;
+    b->page = (BrowserPage){ .type = type };
     snprintf(b->page.arg, sizeof(b->page.arg), "%s", arg);
-    b->page.arg2[0] = 0;
-    b->page.scroll_y = 0;
+    b->page.album_artists = (type == BP_LIB_ARTISTS || type == BP_LIB_HIRES_ARTISTS) &&
+                            strstr(page, "album-artists") != NULL;
 
     if (type == BP_LIB_TRACKS || type == BP_LIB_ALBUMS || type == BP_LIB_ARTISTS)
         b->stack[b->depth++] = (BrowserPage){BP_LIB_ROOT, ""};
@@ -1206,10 +1199,7 @@ void browser_ui_open(BrowserUI *b, const char *kind, const char *page) {
 int browser_ui_open_origin(BrowserUI *b, const UiQueueOrigin *origin) {
     if (!b || !origin || origin->kind == UI_QUEUE_ORIGIN_NONE) return 0;
     b->depth = 0;
-    b->page.type = BP_M3U;
-    b->page.arg[0] = 0;
-    b->page.arg2[0] = 0;
-    b->page.scroll_y = origin->scroll_y;
+    b->page = (BrowserPage){ .type = BP_M3U, .scroll_y = origin->scroll_y };
 
     switch (origin->kind) {
     case UI_QUEUE_ORIGIN_LIB_TRACKS:
@@ -1225,11 +1215,8 @@ int browser_ui_open_origin(BrowserUI *b, const UiQueueOrigin *origin) {
         b->stack[b->depth - 1].scroll_y = origin->parent_scroll_y;
         break;
     case UI_QUEUE_ORIGIN_LIB_ARTIST:
-        b->page.type = BP_LIB_ARTIST;
-        snprintf(b->page.arg, sizeof(b->page.arg), "%s", origin->arg);
-        b->stack[b->depth++] = (BrowserPage){BP_LIB_ROOT, "", 0};
-        b->stack[b->depth++] = (BrowserPage){BP_LIB_ARTISTS, "", 0};
-        b->stack[b->depth - 1].scroll_y = origin->parent_scroll_y;
+    case UI_QUEUE_ORIGIN_LIB_HIRES_ARTIST:
+        browser_origin_open_artist(b, origin);
         break;
     case UI_QUEUE_ORIGIN_LIB_HIRES_TRACKS:
         b->page.type = BP_LIB_HIRES_TRACKS;
@@ -1243,14 +1230,6 @@ int browser_ui_open_origin(BrowserUI *b, const UiQueueOrigin *origin) {
         b->stack[b->depth++] = (BrowserPage){BP_LIB_ROOT, "", 0};
         b->stack[b->depth++] = (BrowserPage){BP_LIB_HIRES, "", 0};
         b->stack[b->depth++] = (BrowserPage){BP_LIB_HIRES_ALBUMS, "", 0};
-        b->stack[b->depth - 1].scroll_y = origin->parent_scroll_y;
-        break;
-    case UI_QUEUE_ORIGIN_LIB_HIRES_ARTIST:
-        b->page.type = BP_LIB_HIRES_ARTIST;
-        snprintf(b->page.arg, sizeof(b->page.arg), "%s", origin->arg);
-        b->stack[b->depth++] = (BrowserPage){BP_LIB_ROOT, "", 0};
-        b->stack[b->depth++] = (BrowserPage){BP_LIB_HIRES, "", 0};
-        b->stack[b->depth++] = (BrowserPage){BP_LIB_HIRES_ARTISTS, "", 0};
         b->stack[b->depth - 1].scroll_y = origin->parent_scroll_y;
         break;
     case UI_QUEUE_ORIGIN_FILES_DIR: {

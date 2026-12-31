@@ -58,7 +58,7 @@ typedef struct {
 
 /* kind: "m3u", "library", "files".  page is a direct page name used by
  * --dump and the main menu ("root", "tracks", "albums", "artists",
- * "internal", "sd"). */
+ * "album-artists", "internal", "sd"). */
 BrowserUI *browser_ui_create(lv_obj_t *parent, const UiFonts *fonts,
                              const BrowserHooks *hooks);
 void browser_ui_open(BrowserUI *b, const char *kind, const char *page);

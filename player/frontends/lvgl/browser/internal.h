@@ -18,6 +18,7 @@
 #include "frontends/lvgl/ui/ui_list.h"
 #include "frontends/lvgl/ui/ui_shell.h"
 #include "frontends/lvgl/ui/ui_theme.h"
+#include "frontends/lvgl/ui/ui_transition.h"
 #include "frontends/lvgl/ui/ui_widgets.h"
 
 #include <ctype.h>
@@ -57,6 +58,9 @@ typedef enum {
     BP_LIB_HIRES_ARTISTS,
     BP_LIB_HIRES_ALBUM,
     BP_LIB_HIRES_ARTIST,
+    /* Flat track list of one artist, one level below the artist's albums. */
+    BP_LIB_ARTIST_TRACKS,
+    BP_LIB_HIRES_ARTIST_TRACKS,
     BP_FILES_ROOT,
     BP_FILES_DIR
 } BrowserPageType;
@@ -67,6 +71,7 @@ typedef enum {
     IT_PLAY_PATH,
     IT_ALBUM,
     IT_ARTIST,
+    IT_ARTIST_TRACKS,   /* "All Tracks" row on an artist's album page */
     IT_DIR,
     IT_M3U,
     /* Fixed first row on leaf pages: start random playback of the page's
@@ -92,6 +97,11 @@ typedef struct {
     char arg[512];
     char arg2[128];
     int scroll_y;   /* saved when the page is pushed, restored on back */
+    /* Artist lists and artist pages: grouped by album artist instead of by the
+     * artists credited on each track.  Pages opened from one keep it. */
+    int album_artists;
+    /* Album pages: show only the tracks that credit this artist; "" = all. */
+    char credit[128];
 } BrowserPage;
 
 typedef struct {
@@ -224,12 +234,50 @@ void browser_bind_row(UiList *l, int slot, int index);
 void build_lib_root(BrowserUI *b);
 void build_lib_tracks(BrowserUI *b);
 void build_lib_albums(BrowserUI *b);
-void build_lib_artists(BrowserUI *b);
 void build_lib_hires_root(BrowserUI *b);
 void build_lib_hires_tracks(BrowserUI *b);
 void build_lib_hires_albums(BrowserUI *b);
-void build_lib_hires_artists(BrowserUI *b);
 void build_lib_filter(BrowserUI *b, int by_album, int hires_only);
+void build_lib_artist_albums(BrowserUI *b, int hires_only);
+
+/* Fill b->sort_buf with the visible tracks in display order. */
+int browser_lib_order(BrowserUI *b, int hires_only);
+/* Albums in a run of library indices that is in display order. */
+int browser_count_albums(const int *idx, int n);
+const char *artist_name(const MfTrackInfo *t);
+const char *album_artist_name(const MfTrackInfo *t);
+const char *album_artist_display(const char *name);
+
+/* ---- artist lists (artists.c) ---------------------------------------- */
+/* Grouped as b->page.album_artists says. */
+void build_lib_artists(BrowserUI *b, int hires_only);
+/* Artists among the first `n` tracks of b->sort_buf. */
+int browser_count_artists(const BrowserUI *b, int n, int album_artists);
+
+/* ---- where a queue was started (origin.c) ---------------------------- */
+/* A queue started below an artist keeps the whole way there: the origin is the
+ * artist, with the page (and the album) packed into its two strings.  An
+ * artist origin without that opens the artist's album page. */
+void browser_origin_pack_artist(const BrowserUI *b, UiQueueOrigin *o);
+/* Open the page of an artist origin; its parents are pushed on b->stack. */
+void browser_origin_open_artist(BrowserUI *b, const UiQueueOrigin *o);
+
+/* Library index whose cover represents the row: the track itself, an album's
+ * first track, or one of an artist's own tracks.  -1 when the row has none. */
+int browser_item_track(BrowserItem *it);
+
+/* ---- artist images (artist_image.c) ---------------------------------- */
+/* Image file for an IT_ARTIST row, or "" when there is none.  The lookup runs
+ * on first display and is remembered in the row, so a long artist list only
+ * touches the disk for the rows on screen.  Search order:
+ *   1. <music root>/.artist-images/<name>.{jpg,jpeg,png} (internal, then SD),
+ *      with / \ : * ? " < > | in the name written as _
+ *   2. artist.{jpg,jpeg,png} in an album's folder or up to two levels above
+ *   3. folder.{jpg,jpeg,png} in such a folder when it is named after the
+ *      artist
+ * Only albums credited to the artist are searched: the folder of an album they
+ * are a guest on holds somebody else's picture. */
+const char *browser_artist_image(BrowserItem *it);
 
 /* On the All Tracks pages, fill queue_buf with every track in display order,
  * also those past B_MAX_ITEMS, and set *start to the clicked row (`clicked` < 0
