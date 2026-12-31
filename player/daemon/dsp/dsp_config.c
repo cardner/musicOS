@@ -16,6 +16,56 @@
 
 #define DSP_CONFIG_MAX_BYTES 32768u
 
+const char *dsp_state_name(DspRuntimeState st) {
+    switch (st) {
+    case DSP_STATE_OFF:      return "off";
+    case DSP_STATE_STARTING: return "starting";
+    case DSP_STATE_IDLE:     return "idle";
+    case DSP_STATE_ACTIVE:   return "active";
+    case DSP_STATE_BYPASSED: return "bypassed";
+    case DSP_STATE_ERROR:    return "error";
+    default:                 return "off";
+    }
+}
+
+int dsp_route_opt_in_allowed(const DspExtraRoutes *r, const char *route) {
+    if (!route || !route[0]) return 1;
+    if (strcmp(route, "mix") == 0) return r && r->mix != 0;
+    if (strcmp(route, "usbdac") == 0) return r && r->usbdac != 0;
+    if (strcmp(route, "btsink") == 0) return r && r->btsink != 0;
+    return 1;
+}
+
+const char *dsp_route_bypass_reason(const char *route) {
+    if (route && strcmp(route, "mix") == 0) return "mix_mode";
+    return "route_unsupported";
+}
+
+void dsp_config_build_spec_cache(int enabled, const DspExtraRoutes *extra,
+                                 const DspProviderInfo *p, DspSpecCache *sc) {
+    memset(sc, 0, sizeof(*sc));
+    sc->enabled = enabled;
+    if (extra) {
+        if (extra->mix) sc->extra_route_mask |= DSP_ROUTE_MIX;
+        if (extra->usbdac) sc->extra_route_mask |= DSP_ROUTE_USBDAC;
+        if (extra->btsink) sc->extra_route_mask |= DSP_ROUTE_BTSINK;
+    }
+    if (!p || !p->probed) return;
+    sc->has_provider = 1;
+    sc->effect_count = p->effect_count;
+    for (int i = 0; i < p->effect_count; i++) {
+        sc->effects[i].enabled = p->effects[i].enabled;
+        sc->effects[i].changes_output_rate = p->effects[i].changes_output_rate;
+        sc->effects[i].route_mask = p->effects[i].route_mask;
+        sc->effects[i].rate_count = p->effects[i].rate_count;
+        memcpy(sc->effects[i].supported_rates, p->effects[i].supported_rates,
+               sizeof(sc->effects[i].supported_rates));
+        sc->effects[i].ratio_count = p->effects[i].ratio_count;
+        memcpy(sc->effects[i].rate_ratios, p->effects[i].rate_ratios,
+               sizeof(sc->effects[i].rate_ratios));
+    }
+}
+
 static void config_path(char *out, size_t cap) {
     snprintf(out, cap, "%s/dsp.json", music_config_dir());
 }
@@ -73,6 +123,19 @@ void dsp_config_load(DspConfig *cfg) {
     else if (en && en->type == JSON_NUM) cfg->enabled = (en->num != 0.0) ? 1 : 0;
     (void)json_str_to(json_get(root, "selected_provider"),
                       cfg->selected_provider, sizeof(cfg->selected_provider));
+
+    const JsonVal *rts = json_get(root, "routes");
+    if (rts && rts->type == JSON_OBJ) {
+        const JsonVal *mv = json_get(rts, "mix");
+        const JsonVal *uv = json_get(rts, "usbdac");
+        const JsonVal *bv = json_get(rts, "btsink");
+        if (mv && (mv->type == JSON_BOOL || mv->type == JSON_NUM))
+            cfg->extra_routes.mix = (mv->type == JSON_BOOL ? mv->bval : mv->num != 0.0) ? 1 : 0;
+        if (uv && (uv->type == JSON_BOOL || uv->type == JSON_NUM))
+            cfg->extra_routes.usbdac = (uv->type == JSON_BOOL ? uv->bval : uv->num != 0.0) ? 1 : 0;
+        if (bv && (bv->type == JSON_BOOL || bv->type == JSON_NUM))
+            cfg->extra_routes.btsink = (bv->type == JSON_BOOL ? bv->bval : bv->num != 0.0) ? 1 : 0;
+    }
 
     const JsonVal *provs = json_get(root, "providers");
     if (provs && provs->type == JSON_OBJ) {
@@ -142,6 +205,11 @@ void dsp_config_save_now(const DspConfig *cfg) {
     json_obj_open(&w, NULL);
     json_bool(&w, "enabled", cfg->enabled ? 1 : 0);
     json_str(&w, "selected_provider", cfg->selected_provider);
+    json_obj_open(&w, "routes");
+    json_bool(&w, "mix", cfg->extra_routes.mix ? 1 : 0);
+    json_bool(&w, "usbdac", cfg->extra_routes.usbdac ? 1 : 0);
+    json_bool(&w, "btsink", cfg->extra_routes.btsink ? 1 : 0);
+    json_obj_close(&w);
     json_obj_open(&w, "providers");
     for (int i = 0; i < cfg->saved_count; i++) {
         const DspSavedProvider *sp = &cfg->saved[i];

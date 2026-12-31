@@ -21,6 +21,7 @@
 #endif
 
 #include "daemon/audio/audio.h"
+#include "daemon/audio/mix.h"
 #include "daemon/dsp/dsp.h"
 #include "shared/fsutil.h"
 #include "shared/pathcfg.h"
@@ -81,6 +82,29 @@ static void tap_reset(TapCapture *tc) {
     pthread_mutex_unlock(&tc->mu);
 }
 
+typedef struct {
+    pthread_mutex_t mu;
+    size_t total_frames;
+    int64_t early_energy;
+    int64_t tail_energy;
+} MixTapCapture;
+
+static void mix_tap_cb(void *ctx, const int32_t *pcm, size_t frames,
+                       int ch, int rate, int clipped) {
+    (void)rate; (void)clipped;
+    MixTapCapture *m = (MixTapCapture *)ctx;
+    pthread_mutex_lock(&m->mu);
+    for (size_t i = 0; i < frames; i++) {
+        size_t idx = m->total_frames + i;
+        int64_t e = 0;
+        for (int c = 0; c < ch; c++) e += llabs((long long)pcm[i * (size_t)ch + (size_t)c]);
+        if (idx < 512) m->early_energy += e;
+        else if (idx >= 1536) m->tail_energy += e;
+    }
+    m->total_frames += frames;
+    pthread_mutex_unlock(&m->mu);
+}
+
 static void tap_cb(void *ctx, const int16_t *pcm, int frames, int rate) {
     TapCapture *tc = (TapCapture *)ctx;
     pthread_mutex_lock(&tc->mu);
@@ -97,6 +121,16 @@ static void write_manifest(const char *dir, const char *id, const char *name, co
              "{\"id\":\"%s\",\"name\":\"%s\",\"version\":\"1.0.0\",\"exec\":\"%s\"}\n",
              id, name, exec);
     CHECK(fsutil_write_atomic(p, doc, strlen(doc)) == 0);
+}
+
+static int wait_dsp_state(DspRuntimeState want, int timeout_ms) {
+    for (int i = 0; i < timeout_ms; i += 20) {
+        DspSnapshot snap;
+        dsp_get_snapshot(&snap);
+        if (snap.state == want) return 0;
+        msleep(20);
+    }
+    return -1;
 }
 
 static void wait_provider_ready(const char *id, int timeout_ms) {
@@ -416,6 +450,141 @@ int main(void) {
         if (strcmp(snap.providers[i].id, "sym_addon") == 0) has_sym = 1;
     }
     CHECK(has_good == 1 && has_stale == 0 && has_sym == 0);
+    dsp_supervisor_shutdown();
+    g_pass++;
+
+    /* ---- 11. Stale uninstalled selected_provider falls back cleanly ---- */
+    char dsp_json_path[512];
+    snprintf(dsp_json_path, sizeof(dsp_json_path), "%s/dsp.json", cfg_dir);
+    const char *stale_cfg = "{\"enabled\":true,\"selected_provider\":\"uninstalled_addon\"}\n";
+    CHECK(fsutil_write_atomic(dsp_json_path, stale_cfg, strlen(stale_cfg)) == 0);
+    /* With built-in providers present, falls back to first available and reaches IDLE. */
+    dsp_supervisor_start();
+    CHECK(wait_dsp_state(DSP_STATE_IDLE, 4000) == 0);
+    dsp_get_snapshot(&snap);
+    CHECK(strcmp(snap.selected_provider, "uninstalled_addon") != 0);
+    CHECK(snap.active_provider[0] != '\0' &&
+          strcmp(snap.active_provider, snap.selected_provider) == 0);
+    dsp_supervisor_shutdown();
+
+    /* With zero providers discovered and enabled=true, must land in ERROR (never stuck STARTING). */
+    char empty_dir[256];
+    snprintf(empty_dir, sizeof(empty_dir), "%s/empty_dsp", tmp);
+    CHECK(fsutil_mkdir_p(empty_dir) == 0);
+    setenv("MUSICOS_DSP_DIR", empty_dir, 1);
+    setenv("MUSICOS_DSP_ADDON_DIR", empty_dir, 1);
+    CHECK(fsutil_write_atomic(dsp_json_path, stale_cfg, strlen(stale_cfg)) == 0);
+    dsp_supervisor_start();
+    dsp_get_snapshot(&snap);
+    CHECK(snap.state == DSP_STATE_ERROR && snap.error[0] != '\0');
+    CHECK(dsp_set_enabled(0) == 0);
+    CHECK(wait_dsp_state(DSP_STATE_OFF, 2000) == 0);
+    dsp_supervisor_shutdown();
+    g_pass++;
+
+    /* ---- 12. Phase 3b opt-in extra routes: mix, usbdac, btsink ---- */
+    setenv("MUSICOS_DSP_DIR", dsp_dir, 1);
+    setenv("MUSICOS_DSP_ADDON_DIR", addon_dir, 1);
+    unlink(dsp_json_path);
+    dsp_supervisor_start();
+    CHECK(dsp_select_provider("reverb") == 0);
+    CHECK(dsp_set_enabled(1) == 0);
+    wait_provider_ready("reverb", 4000);
+    CHECK(dsp_set_effect("reverb", "reverb", 1, 1, "{\"wet_pct\":80}") == 0);
+
+    /* 12a. Dual-source mix route: bypassed by default, active on live opt-in. */
+    MixTapCapture mtc;
+    memset(&mtc, 0, sizeof(mtc));
+    pthread_mutex_init(&mtc.mu, NULL);
+    mix_set_tap_sink(mix_tap_cb, &mtc);
+    OutputSpec mspec = { .rate = 48000, .channels = 2, .bits = 32 };
+    CHECK(mix_open(&mspec) == 0);
+    CHECK(wait_dsp_state(DSP_STATE_BYPASSED, 2000) == 0);
+    dsp_get_snapshot(&snap);
+    CHECK(strcmp(snap.bypass_reason, "mix_mode") == 0);
+
+    CHECK(dsp_set_extra_routes(1, 1, 0, 0, 0, 0) == 0);
+    CHECK(wait_dsp_state(DSP_STATE_ACTIVE, 3000) == 0);
+    dsp_get_snapshot(&snap);
+    CHECK(snap.extra_routes.mix == 1 && snap.in_rate == 48000 && snap.out_rate == 48000);
+
+    CHECK(mix_source_config(MIX_SRC_EXTERNAL, 48000, 2) == 0);
+    int32_t mblk[512 * 2];
+    for (int k = 0; k < 8; k++) {
+        memset(mblk, 0, sizeof(mblk));
+        if (k == 0) {
+            for (int i = 0; i < 64; i++) { mblk[i * 2] = 600000000; mblk[i * 2 + 1] = 600000000; }
+        }
+        (void)mix_feed(MIX_SRC_EXTERNAL, mblk, 512);
+    }
+    for (int t = 0; t < 2000; t += 20) {
+        pthread_mutex_lock(&mtc.mu);
+        size_t got = mtc.total_frames;
+        pthread_mutex_unlock(&mtc.mu);
+        if (got >= 3584) break;
+        msleep(20);
+    }
+    CHECK(mtc.total_frames >= 3584 && mtc.early_energy > 0 && mtc.tail_energy > 0);
+    CHECK(dsp_set_extra_routes(1, 0, 0, 0, 0, 0) == 0);
+    CHECK(wait_dsp_state(DSP_STATE_BYPASSED, 2000) == 0);
+    mix_close();
+    mix_set_tap_sink(NULL, NULL);
+    pthread_mutex_destroy(&mtc.mu);
+    CHECK(wait_dsp_state(DSP_STATE_IDLE, 2000) == 0);
+
+    /* 12b. Exclusive USB DAC route (S32): bypassed by default, wet tail on opt-in. */
+    dsp_route_usbdac_open(48000);
+    CHECK(wait_dsp_state(DSP_STATE_BYPASSED, 2000) == 0);
+    dsp_get_snapshot(&snap);
+    CHECK(strcmp(snap.bypass_reason, "route_unsupported") == 0);
+    int32_t ubuf[1024 * 2];
+    memset(ubuf, 0, sizeof(ubuf));
+    ubuf[0] = 500000000; ubuf[1] = -500000000;
+    CHECK(dsp_route_usbdac_process(ubuf, 512, 1024) == 512);
+    CHECK(ubuf[0] == 500000000 && ubuf[1] == -500000000);
+
+    CHECK(dsp_set_extra_routes(0, 0, 1, 1, 0, 0) == 0);
+    CHECK(wait_dsp_state(DSP_STATE_ACTIVE, 3000) == 0);
+    int64_t uac_tail = 0;
+    for (int c = 0; c < 8; c++) {
+        memset(ubuf, 0, sizeof(ubuf));
+        if (c == 0) {
+            for (int i = 0; i < 64; i++) { ubuf[i * 2] = 600000000; ubuf[i * 2 + 1] = 600000000; }
+        }
+        int out_n = dsp_route_usbdac_process(ubuf, 512, 1024);
+        CHECK(out_n >= 0 && out_n <= 1024);
+        if (c >= 2) for (int i = 0; i < out_n * 2; i++) uac_tail += llabs((long long)ubuf[i]);
+    }
+    CHECK(uac_tail > 0);
+    dsp_route_usbdac_discontinuity();
+    dsp_route_usbdac_close();
+    CHECK(wait_dsp_state(DSP_STATE_IDLE, 2000) == 0);
+
+    /* 12c. Exclusive BT Sink route (S16 <-> S32): bypassed by default, wet tail on opt-in. */
+    dsp_route_btsink_open(44100);
+    CHECK(wait_dsp_state(DSP_STATE_BYPASSED, 2000) == 0);
+    int16_t bbuf[1024 * 2];
+    memset(bbuf, 0, sizeof(bbuf));
+    bbuf[0] = 12345; bbuf[1] = -12345;
+    CHECK(dsp_route_btsink_process_s16(bbuf, 512, 1024) == 512);
+    CHECK(bbuf[0] == 12345 && bbuf[1] == -12345);
+
+    CHECK(dsp_set_extra_routes(0, 0, 0, 0, 1, 1) == 0);
+    CHECK(wait_dsp_state(DSP_STATE_ACTIVE, 3000) == 0);
+    int64_t bt_tail = 0;
+    for (int c = 0; c < 8; c++) {
+        memset(bbuf, 0, sizeof(bbuf));
+        if (c == 0) {
+            for (int i = 0; i < 64; i++) { bbuf[i * 2] = 16000; bbuf[i * 2 + 1] = 16000; }
+        }
+        int out_n = dsp_route_btsink_process_s16(bbuf, 512, 1024);
+        CHECK(out_n >= 0 && out_n <= 1024);
+        if (c >= 2) for (int i = 0; i < out_n * 2; i++) bt_tail += llabs((long long)bbuf[i]);
+    }
+    CHECK(bt_tail > 0);
+    dsp_route_btsink_discontinuity();
+    dsp_route_btsink_close();
+    CHECK(wait_dsp_state(DSP_STATE_IDLE, 2000) == 0);
     dsp_supervisor_shutdown();
     g_pass++;
 

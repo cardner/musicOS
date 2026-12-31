@@ -16,40 +16,24 @@
 #include <string.h>
 #include <time.h>
 
-const char *dsp_state_name(DspRuntimeState st) {
-    switch (st) {
-    case DSP_STATE_OFF:      return "off";
-    case DSP_STATE_STARTING: return "starting";
-    case DSP_STATE_IDLE:     return "idle";
-    case DSP_STATE_ACTIVE:   return "active";
-    case DSP_STATE_BYPASSED: return "bypassed";
-    case DSP_STATE_ERROR:    return "error";
-    default:                 return "off";
-    }
-}
-
 #if defined(MUSICOS_WASM)
-
 void dsp_supervisor_start(void) {}
 void dsp_supervisor_shutdown(void) {}
 void dsp_supervisor_suspend(void) {}
 void dsp_supervisor_tick(void) {}
+void dsp_supervisor_reload_providers(const char *id) { (void)id; }
 int dsp_supervisor_take_reopen_needed(void) { return 0; }
 int dsp_supervisor_take_dirty(void) { return 0; }
-void dsp_get_snapshot(DspSnapshot *out) { if (out) memset(out, 0, sizeof(*out)); }
-int dsp_set_enabled(int enabled) { (void)enabled; return -ENOSYS; }
-int dsp_select_provider(const char *provider_id) { (void)provider_id; return -ENOSYS; }
-int dsp_set_effect(const char *p, const char *e, int he, int en, const char *pj) {
-    (void)p; (void)e; (void)he; (void)en; (void)pj; return -ENOSYS;
-}
+void dsp_get_snapshot(DspSnapshot *o) { if (o) memset(o, 0, sizeof(*o)); }
+int dsp_set_enabled(int e) { (void)e; return -ENOSYS; }
+int dsp_select_provider(const char *p) { (void)p; return -ENOSYS; }
+int dsp_set_effect(const char *p, const char *e, int h, int en, const char *j) { (void)p; (void)e; (void)h; (void)en; (void)j; return -ENOSYS; }
 int dsp_reset_provider(const char *p, const char *e) { (void)p; (void)e; return -ENOSYS; }
+int dsp_set_extra_routes(int hm, int m, int hu, int u, int hb, int b) { (void)hm; (void)m; (void)hu; (void)u; (void)hb; (void)b; return -ENOSYS; }
 void dsp_config_flush(void) {}
-void dsp_supervisor_notify_stream_open(int sr, int or_, int rr, int ch, const char *rt) {
-    (void)sr; (void)or_; (void)rr; (void)ch; (void)rt;
-}
+void dsp_supervisor_notify_stream_open(int sr, int or_, int rr, int ch, const char *rt) { (void)sr; (void)or_; (void)rr; (void)ch; (void)rt; }
 void dsp_supervisor_notify_stream_close(void) {}
-void dsp_supervisor_notify_fault(uint32_t sid, const char *reason) { (void)sid; (void)reason; }
-
+void dsp_supervisor_notify_fault(uint32_t sid, const char *r) { (void)sid; (void)r; }
 #else /* !MUSICOS_WASM */
 
 typedef struct {
@@ -103,24 +87,8 @@ static DspProviderInfo *find_provider_locked(const char *id) {
 
 static void refresh_spec_cache_locked(void) {
     DspSpecCache sc;
-    memset(&sc, 0, sizeof(sc));
-    sc.enabled = g_sup.cfg.enabled;
-    const DspProviderInfo *p = find_provider_locked(g_sup.cfg.selected_provider);
-    if (p && p->probed) {
-        sc.has_provider = 1;
-        sc.effect_count = p->effect_count;
-        for (int i = 0; i < p->effect_count; i++) {
-            sc.effects[i].enabled = p->effects[i].enabled;
-            sc.effects[i].changes_output_rate = p->effects[i].changes_output_rate;
-            sc.effects[i].route_mask = p->effects[i].route_mask;
-            sc.effects[i].rate_count = p->effects[i].rate_count;
-            memcpy(sc.effects[i].supported_rates, p->effects[i].supported_rates,
-                   sizeof(sc.effects[i].supported_rates));
-            sc.effects[i].ratio_count = p->effects[i].ratio_count;
-            memcpy(sc.effects[i].rate_ratios, p->effects[i].rate_ratios,
-                   sizeof(sc.effects[i].rate_ratios));
-        }
-    }
+    dsp_config_build_spec_cache(g_sup.cfg.enabled, &g_sup.cfg.extra_routes,
+                                find_provider_locked(g_sup.cfg.selected_provider), &sc);
     dsp_host_update_spec_cache(&sc);
 }
 
@@ -159,10 +127,8 @@ static void handle_fault(void) {
     int fast = (getenv("MUSICOS_DSP_TEST_FAST_BACKOFF") != NULL);
 
     int kept = 0;
-    for (int i = 0; i < g_sup.fault_window_count; i++) {
-        if (now - g_sup.fault_times[i] <= 30000u)
-            g_sup.fault_times[kept++] = g_sup.fault_times[i];
-    }
+    for (int i = 0; i < g_sup.fault_window_count; i++)
+        if (now - g_sup.fault_times[i] <= 30000u) g_sup.fault_times[kept++] = g_sup.fault_times[i];
     if (kept < 4) g_sup.fault_times[kept++] = now;
     g_sup.fault_window_count = kept;
 
@@ -175,14 +141,24 @@ static void handle_fault(void) {
         static const uint64_t normal_ms[3] = { 1000u, 3000u, 10000u };
         static const uint64_t fast_ms[3] = { 50u, 100u, 200u };
         int idx = g_sup.fault_window_count - 1;
-        if (idx < 0) idx = 0;
-        if (idx > 2) idx = 2;
+        if (idx < 0) idx = 0; else if (idx > 2) idx = 2;
         g_sup.backoff_until_ms = now + (fast ? fast_ms[idx] : normal_ms[idx]);
         g_sup.state = DSP_STATE_BYPASSED;
         snprintf(g_sup.bypass_reason, sizeof(g_sup.bypass_reason), "fault_recovery");
     }
     g_sup.dirty_event = 1;
     pthread_mutex_unlock(&g_sup.mu);
+}
+
+static void copy_effect_states_locked(const DspProviderInfo *src) {
+    DspProviderInfo *live = find_provider_locked(g_sup.active_provider);
+    if (!live || !src) return;
+    for (int i = 0; i < live->effect_count && i < src->effect_count; i++) {
+        snprintf(live->effects[i].effective_state, sizeof(live->effects[i].effective_state),
+                 "%s", src->effects[i].effective_state);
+        snprintf(live->effects[i].bypass_reason, sizeof(live->effects[i].bypass_reason),
+                 "%s", src->effects[i].bypass_reason);
+    }
 }
 
 static void open_active_stream_session(void) {
@@ -194,10 +170,8 @@ static void open_active_stream_session(void) {
     DspProviderInfo *p = find_provider_locked(g_sup.active_provider);
     if (!p || !g_sup.stream_open) { pthread_mutex_unlock(&g_sup.mu); return; }
     snap = *p;
-    in_rate = g_sup.stream_src_rate;
-    out_rate = g_sup.stream_out_rate;
-    ratio = g_sup.stream_ratio;
-    channels = g_sup.stream_channels;
+    in_rate = g_sup.stream_src_rate; out_rate = g_sup.stream_out_rate;
+    ratio = g_sup.stream_ratio; channels = g_sup.stream_channels;
     snprintf(route, sizeof(route), "%s", g_sup.stream_route);
     pgen = g_sup.param_gen;
     pthread_mutex_unlock(&g_sup.mu);
@@ -211,15 +185,7 @@ static void open_active_stream_session(void) {
 
     dsp_host_publish_session(sess);
     pthread_mutex_lock(&g_sup.mu);
-    DspProviderInfo *live = find_provider_locked(g_sup.active_provider);
-    if (live) {
-        for (int i = 0; i < live->effect_count && i < states_copy.effect_count; i++) {
-            snprintf(live->effects[i].effective_state, sizeof(live->effects[i].effective_state),
-                     "%s", states_copy.effects[i].effective_state);
-            snprintf(live->effects[i].bypass_reason, sizeof(live->effects[i].bypass_reason),
-                     "%s", states_copy.effects[i].bypass_reason);
-        }
-    }
+    copy_effect_states_locked(&states_copy);
     g_sup.headroom_db = hr;
     g_sup.state = DSP_STATE_ACTIVE;
     g_sup.bypass_reason[0] = '\0';
@@ -242,25 +208,24 @@ static void push_live_config(void) {
     if (dsp_ipc_set_config(&g_sup.child, &snap, pgen, &states_copy, &needs_reopen) != 0) return;
 
     pthread_mutex_lock(&g_sup.mu);
-    DspProviderInfo *live = find_provider_locked(g_sup.active_provider);
-    if (live) {
-        for (int i = 0; i < live->effect_count && i < states_copy.effect_count; i++) {
-            snprintf(live->effects[i].effective_state, sizeof(live->effects[i].effective_state),
-                     "%s", states_copy.effects[i].effective_state);
-            snprintf(live->effects[i].bypass_reason, sizeof(live->effects[i].bypass_reason),
-                     "%s", states_copy.effects[i].bypass_reason);
-        }
-    }
+    copy_effect_states_locked(&states_copy);
     if (needs_reopen && g_sup.stream_open) g_sup.reopen_needed = 1;
     g_sup.dirty_event = 1;
     pthread_mutex_unlock(&g_sup.mu);
+}
+
+static void close_active_session_if_any(void) {
+    DspDataSession *act = dsp_host_take_active_session();
+    if (act) {
+        (void)dsp_ipc_close_session(&g_sup.child, act->session_id);
+        dsp_host_destroy_session(act);
+    }
 }
 
 static void *supervisor_main(void *arg) {
     (void)arg;
     for (;;) {
         reap_retired_sessions();
-
         pthread_mutex_lock(&g_sup.mu);
         while (!g_sup.stop && g_sup.pending_cmds == 0u) {
             if (g_sup.backoff_until_ms > 0u) {
@@ -275,10 +240,7 @@ static void *supervisor_main(void *arg) {
                 uint64_t wait_ms = g_sup.backoff_until_ms - now;
                 if (wait_ms > 100u) wait_ms = 100u;
                 ts.tv_nsec += (long)(wait_ms * 1000000u);
-                if (ts.tv_nsec >= 1000000000L) {
-                    ts.tv_sec += ts.tv_nsec / 1000000000L;
-                    ts.tv_nsec %= 1000000000L;
-                }
+                if (ts.tv_nsec >= 1000000000L) { ts.tv_sec += ts.tv_nsec / 1000000000L; ts.tv_nsec %= 1000000000L; }
                 pthread_cond_timedwait(&g_sup.cv, &g_sup.mu, &ts);
             } else {
                 pthread_cond_wait(&g_sup.cv, &g_sup.mu);
@@ -301,13 +263,12 @@ static void *supervisor_main(void *arg) {
         if (cmds & DSP_CMD_FAULT) { handle_fault(); continue; }
 
         if (cmds & DSP_CMD_STREAM_CLOSE) {
-            DspDataSession *act = dsp_host_take_active_session();
-            if (act) {
-                (void)dsp_ipc_close_session(&g_sup.child, act->session_id);
-                dsp_host_destroy_session(act);
-            }
+            close_active_session_if_any();
             pthread_mutex_lock(&g_sup.mu);
-            if (g_sup.state == DSP_STATE_ACTIVE) g_sup.state = DSP_STATE_IDLE;
+            if (g_sup.state == DSP_STATE_ACTIVE ||
+                (g_sup.state == DSP_STATE_BYPASSED && g_sup.backoff_until_ms == 0u)) {
+                g_sup.state = DSP_STATE_IDLE; g_sup.bypass_reason[0] = '\0'; g_sup.dirty_event = 1;
+            }
             pthread_mutex_unlock(&g_sup.mu);
         }
 
@@ -322,48 +283,57 @@ static void *supervisor_main(void *arg) {
             latched_err = (g_sup.state == DSP_STATE_ERROR);
             DspProviderInfo *p = find_provider_locked(g_sup.cfg.selected_provider);
             if (p) target = *p;
-            if (!want_enabled || !p || strcmp(g_sup.active_provider, target.id) != 0)
-                need_restart = 1;
+            if (!want_enabled || !p || strcmp(g_sup.active_provider, target.id) != 0) need_restart = 1;
             if (!want_enabled) {
-                g_sup.state = DSP_STATE_OFF;
-                g_sup.active_provider[0] = '\0';
+                g_sup.state = DSP_STATE_OFF; g_sup.active_provider[0] = '\0'; g_sup.error[0] = '\0'; g_sup.bypass_reason[0] = '\0';
+            } else if (!p) {
+                g_sup.active_provider[0] = '\0'; g_sup.state = DSP_STATE_ERROR;
+                snprintf(g_sup.error, sizeof(g_sup.error), "selected provider unavailable");
+                g_sup.dirty_event = 1;
             }
             pthread_mutex_unlock(&g_sup.mu);
 
             if (!want_enabled || !target.id[0]) { stop_child_and_sessions(1); continue; }
-            if (latched_err ||
-                (g_sup.backoff_until_ms > 0u && dsp_monotonic_ms() < g_sup.backoff_until_ms))
+            if (latched_err || (g_sup.backoff_until_ms > 0u && dsp_monotonic_ms() < g_sup.backoff_until_ms))
                 continue;
             if (need_restart && g_sup.child.pid > 0) stop_child_and_sessions(1);
 
             if (g_sup.child.pid < 0) {
-                pthread_mutex_lock(&g_sup.mu);
-                g_sup.state = DSP_STATE_STARTING;
-                pthread_mutex_unlock(&g_sup.mu);
+                pthread_mutex_lock(&g_sup.mu); g_sup.state = DSP_STATE_STARTING; pthread_mutex_unlock(&g_sup.mu);
                 DspProviderInfo parsed;
-                if (dsp_ipc_spawn_and_hello(&g_sup.child, &target,
-                                            spawn_cancelled_cb, NULL, &parsed) != 0) {
-                    handle_fault();
-                    continue;
+                if (dsp_ipc_spawn_and_hello(&g_sup.child, &target, spawn_cancelled_cb, NULL, &parsed) != 0) {
+                    handle_fault(); continue;
                 }
                 pthread_mutex_lock(&g_sup.mu);
                 DspProviderInfo *live = find_provider_locked(target.id);
                 if (live) {
-                    *live = parsed;
-                    dsp_config_apply_to_provider(&g_sup.cfg, live);
+                    *live = parsed; dsp_config_apply_to_provider(&g_sup.cfg, live);
                     refresh_spec_cache_locked();
                     snprintf(g_sup.active_provider, sizeof(g_sup.active_provider), "%s", live->id);
-                    g_sup.error[0] = '\0';
-                    g_sup.state = DSP_STATE_IDLE;
-                    g_sup.dirty_event = 1;
+                    g_sup.error[0] = '\0'; g_sup.bypass_reason[0] = '\0'; g_sup.state = DSP_STATE_IDLE; g_sup.dirty_event = 1;
                     check_rate_reopen_locked();
                 }
                 pthread_mutex_unlock(&g_sup.mu);
             }
-            if (stream_open && dsp_host_active_session_id() == 0u)
+            int route_ok = 1; const char *br = "";
+            pthread_mutex_lock(&g_sup.mu);
+            stream_open = g_sup.stream_open;
+            if (stream_open && !dsp_route_opt_in_allowed(&g_sup.cfg.extra_routes, g_sup.stream_route)) {
+                route_ok = 0; br = dsp_route_bypass_reason(g_sup.stream_route);
+            }
+            pthread_mutex_unlock(&g_sup.mu);
+            if (stream_open && !route_ok) {
+                close_active_session_if_any();
+                pthread_mutex_lock(&g_sup.mu);
+                g_sup.state = DSP_STATE_BYPASSED;
+                snprintf(g_sup.bypass_reason, sizeof(g_sup.bypass_reason), "%s", br);
+                g_sup.dirty_event = 1;
+                pthread_mutex_unlock(&g_sup.mu);
+            } else if (stream_open && ((cmds & DSP_CMD_STREAM_OPEN) || dsp_host_active_session_id() == 0u)) {
+                close_active_session_if_any();
                 open_active_stream_session();
+            }
         }
-
         if (cmds & DSP_CMD_SET_CONFIG) push_live_config();
     }
     return NULL;
@@ -374,37 +344,76 @@ static void wake_supervisor_locked(unsigned cmd) {
     pthread_cond_broadcast(&g_sup.cv);
 }
 
+static void normalize_selected_locked(void) {
+    if (g_sup.provider_count > 0 && !find_provider_locked(g_sup.cfg.selected_provider)) {
+        if (g_sup.cfg.selected_provider[0])
+            LOG_I("dsp", "selected provider '%s' missing; falling back to '%s'\n",
+                  g_sup.cfg.selected_provider, g_sup.providers[0].id);
+        snprintf(g_sup.cfg.selected_provider, sizeof(g_sup.cfg.selected_provider),
+                 "%s", g_sup.providers[0].id);
+    }
+    if (!g_sup.cfg.enabled) {
+        g_sup.state = DSP_STATE_OFF;
+        g_sup.error[0] = '\0';
+    } else if (find_provider_locked(g_sup.cfg.selected_provider)) {
+        if (g_sup.state == DSP_STATE_OFF || g_sup.state == DSP_STATE_ERROR)
+            g_sup.state = DSP_STATE_STARTING;
+        g_sup.error[0] = '\0';
+    } else {
+        g_sup.state = DSP_STATE_ERROR;
+        snprintf(g_sup.error, sizeof(g_sup.error), "no DSP providers available");
+    }
+}
+
 void dsp_supervisor_start(void) {
     pthread_mutex_lock(&g_sup.mu);
     if (g_sup.started) { pthread_mutex_unlock(&g_sup.mu); return; }
-    g_sup.stop = 0;
-    g_sup.pending_cmds = 0u;
+    g_sup.stop = 0; g_sup.pending_cmds = 0u;
     dsp_ipc_init(&g_sup.child);
-    g_sup.fault_window_count = 0;
-    g_sup.backoff_until_ms = 0u;
-    g_sup.reopen_needed = 0;
-    g_sup.dirty_event = 0;
-    g_sup.error[0] = '\0';
-    g_sup.bypass_reason[0] = '\0';
-    g_sup.active_provider[0] = '\0';
+    g_sup.fault_window_count = 0; g_sup.backoff_until_ms = 0u;
+    g_sup.reopen_needed = 0; g_sup.dirty_event = 0;
+    g_sup.error[0] = '\0'; g_sup.bypass_reason[0] = '\0'; g_sup.active_provider[0] = '\0';
+    g_sup.state = DSP_STATE_OFF;
 
     g_sup.provider_count = dsp_registry_discover(g_sup.providers, DSP_MAX_PROVIDERS);
     dsp_config_load(&g_sup.cfg);
-    if (!g_sup.cfg.selected_provider[0] && g_sup.provider_count > 0)
-        snprintf(g_sup.cfg.selected_provider, sizeof(g_sup.cfg.selected_provider),
-                 "%s", g_sup.providers[0].id);
-    g_sup.state = g_sup.cfg.enabled ? DSP_STATE_STARTING : DSP_STATE_OFF;
+    normalize_selected_locked();
     refresh_spec_cache_locked();
 
     if (pthread_create(&g_sup.thr, NULL, supervisor_main, NULL) == 0) {
         g_sup.started = 1;
-        if (g_sup.cfg.enabled && g_sup.provider_count > 0)
+        if (g_sup.cfg.enabled && find_provider_locked(g_sup.cfg.selected_provider))
             wake_supervisor_locked(DSP_CMD_RECONCILE);
     }
+    pthread_mutex_unlock(&g_sup.mu);
+    dsp_routes_register_mix();
+}
+
+void dsp_supervisor_reload_providers(const char *changed_id) {
+    DspProviderInfo fresh[DSP_MAX_PROVIDERS];
+    int n = dsp_registry_discover(fresh, DSP_MAX_PROVIDERS);
+    pthread_mutex_lock(&g_sup.mu);
+    for (int i = 0; i < n; i++) {
+        if (changed_id && changed_id[0] && strcmp(fresh[i].id, changed_id) == 0) continue;
+        DspProviderInfo *old = find_provider_locked(fresh[i].id);
+        if (old && old->probed && strcmp(old->exec_path, fresh[i].exec_path) == 0)
+            fresh[i] = *old;
+    }
+    g_sup.provider_count = n;
+    for (int i = 0; i < n; i++) g_sup.providers[i] = fresh[i];
+    if (changed_id && changed_id[0] && strcmp(g_sup.active_provider, changed_id) == 0)
+        g_sup.active_provider[0] = '\0';
+    g_sup.fault_window_count = 0; g_sup.backoff_until_ms = 0u;
+    normalize_selected_locked();
+    refresh_spec_cache_locked();
+    check_rate_reopen_locked();
+    g_sup.dirty_event = 1;
+    if (g_sup.started) wake_supervisor_locked(DSP_CMD_RECONCILE);
     pthread_mutex_unlock(&g_sup.mu);
 }
 
 void dsp_supervisor_shutdown(void) {
+    dsp_routes_unregister_mix();
     dsp_config_flush();
     pthread_mutex_lock(&g_sup.mu);
     if (!g_sup.started) { pthread_mutex_unlock(&g_sup.mu); return; }
@@ -429,30 +438,26 @@ void dsp_supervisor_suspend(void) {
     pthread_mutex_unlock(&g_sup.mu);
 }
 
-void dsp_supervisor_tick(void) {
-    int do_save = 0;
-    DspConfig snap;
-    pthread_mutex_lock(&g_sup.mu);
-    if (g_sup.cfg_dirty && dsp_monotonic_ms() - g_sup.cfg_dirty_ms >= 1000u) {
-        g_sup.cfg_dirty = 0;
-        snap = g_sup.cfg;
-        do_save = 1;
-    }
+static void flush_config_locked_if(int force) {
+    if (!g_sup.cfg_dirty) return;
+    if (!force && dsp_monotonic_ms() - g_sup.cfg_dirty_ms < 1000u) return;
+    g_sup.cfg_dirty = 0;
+    DspConfig snap = g_sup.cfg;
     pthread_mutex_unlock(&g_sup.mu);
-    if (do_save) dsp_config_save_now(&snap);
+    dsp_config_save_now(&snap);
+    pthread_mutex_lock(&g_sup.mu);
+}
+
+void dsp_supervisor_tick(void) {
+    pthread_mutex_lock(&g_sup.mu);
+    flush_config_locked_if(0);
+    pthread_mutex_unlock(&g_sup.mu);
 }
 
 void dsp_config_flush(void) {
-    int do_save = 0;
-    DspConfig snap;
     pthread_mutex_lock(&g_sup.mu);
-    if (g_sup.cfg_dirty) {
-        g_sup.cfg_dirty = 0;
-        snap = g_sup.cfg;
-        do_save = 1;
-    }
+    flush_config_locked_if(1);
     pthread_mutex_unlock(&g_sup.mu);
-    if (do_save) dsp_config_save_now(&snap);
 }
 
 int dsp_supervisor_take_reopen_needed(void) {
@@ -489,21 +494,25 @@ void dsp_get_snapshot(DspSnapshot *out) {
     snprintf(out->error, sizeof(out->error), "%s", g_sup.error);
     out->provider_count = g_sup.provider_count;
     for (int i = 0; i < g_sup.provider_count; i++) out->providers[i] = g_sup.providers[i];
+    out->extra_routes = g_sup.cfg.extra_routes;
     pthread_mutex_unlock(&g_sup.mu);
 }
 
-int dsp_set_enabled(int enabled) {
-    pthread_mutex_lock(&g_sup.mu);
-    g_sup.cfg.enabled = enabled ? 1 : 0;
-    g_sup.fault_window_count = 0;
-    g_sup.backoff_until_ms = 0u;
-    if (g_sup.state == DSP_STATE_ERROR) g_sup.state = DSP_STATE_OFF;
+static void commit_cfg_locked(unsigned cmd) {
     g_sup.cfg_dirty = 1;
     g_sup.cfg_dirty_ms = dsp_monotonic_ms();
     refresh_spec_cache_locked();
     check_rate_reopen_locked();
     g_sup.dirty_event = 1;
-    wake_supervisor_locked(DSP_CMD_RECONCILE);
+    if (cmd) wake_supervisor_locked(cmd);
+}
+
+int dsp_set_enabled(int enabled) {
+    pthread_mutex_lock(&g_sup.mu);
+    g_sup.cfg.enabled = enabled ? 1 : 0;
+    g_sup.fault_window_count = 0; g_sup.backoff_until_ms = 0u;
+    if (g_sup.state == DSP_STATE_ERROR) g_sup.state = DSP_STATE_OFF;
+    commit_cfg_locked(DSP_CMD_RECONCILE);
     pthread_mutex_unlock(&g_sup.mu);
     return 0;
 }
@@ -514,15 +523,9 @@ int dsp_select_provider(const char *provider_id) {
     DspProviderInfo *p = find_provider_locked(provider_id);
     if (!p) { pthread_mutex_unlock(&g_sup.mu); return -ENOENT; }
     snprintf(g_sup.cfg.selected_provider, sizeof(g_sup.cfg.selected_provider), "%s", p->id);
-    g_sup.fault_window_count = 0;
-    g_sup.backoff_until_ms = 0u;
+    g_sup.fault_window_count = 0; g_sup.backoff_until_ms = 0u;
     if (g_sup.state == DSP_STATE_ERROR) g_sup.state = DSP_STATE_IDLE;
-    g_sup.cfg_dirty = 1;
-    g_sup.cfg_dirty_ms = dsp_monotonic_ms();
-    refresh_spec_cache_locked();
-    check_rate_reopen_locked();
-    g_sup.dirty_event = 1;
-    wake_supervisor_locked(DSP_CMD_RECONCILE);
+    commit_cfg_locked(DSP_CMD_RECONCILE);
     pthread_mutex_unlock(&g_sup.mu);
     return 0;
 }
@@ -536,13 +539,7 @@ int dsp_set_effect(const char *provider_id, const char *effect_id,
     if (rc != 0) { pthread_mutex_unlock(&g_sup.mu); return rc; }
     dsp_config_capture_provider(&g_sup.cfg, p);
     g_sup.param_gen++;
-    g_sup.cfg_dirty = 1;
-    g_sup.cfg_dirty_ms = dsp_monotonic_ms();
-    refresh_spec_cache_locked();
-    check_rate_reopen_locked();
-    g_sup.dirty_event = 1;
-    if (strcmp(p->id, g_sup.active_provider) == 0)
-        wake_supervisor_locked(DSP_CMD_SET_CONFIG);
+    commit_cfg_locked(strcmp(p->id, g_sup.active_provider) == 0 ? DSP_CMD_SET_CONFIG : 0u);
     pthread_mutex_unlock(&g_sup.mu);
     return 0;
 }
@@ -554,13 +551,19 @@ int dsp_reset_provider(const char *provider_id, const char *effect_id) {
     dsp_config_reset_provider_defaults(p, effect_id);
     dsp_config_capture_provider(&g_sup.cfg, p);
     g_sup.param_gen++;
-    g_sup.cfg_dirty = 1;
-    g_sup.cfg_dirty_ms = dsp_monotonic_ms();
-    refresh_spec_cache_locked();
-    check_rate_reopen_locked();
-    g_sup.dirty_event = 1;
-    if (strcmp(p->id, g_sup.active_provider) == 0)
-        wake_supervisor_locked(DSP_CMD_SET_CONFIG);
+    commit_cfg_locked(strcmp(p->id, g_sup.active_provider) == 0 ? DSP_CMD_SET_CONFIG : 0u);
+    pthread_mutex_unlock(&g_sup.mu);
+    return 0;
+}
+
+int dsp_set_extra_routes(int has_mix, int mix, int has_usbdac, int usbdac,
+                         int has_btsink, int btsink) {
+    if (!has_mix && !has_usbdac && !has_btsink) return -EINVAL;
+    pthread_mutex_lock(&g_sup.mu);
+    if (has_mix) g_sup.cfg.extra_routes.mix = mix ? 1 : 0;
+    if (has_usbdac) g_sup.cfg.extra_routes.usbdac = usbdac ? 1 : 0;
+    if (has_btsink) g_sup.cfg.extra_routes.btsink = btsink ? 1 : 0;
+    commit_cfg_locked(DSP_CMD_RECONCILE);
     pthread_mutex_unlock(&g_sup.mu);
     return 0;
 }

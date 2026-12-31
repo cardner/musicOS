@@ -155,8 +155,8 @@ static int rpc_method_counts_as_activity(const char *method) {
         "eq.profile_delete",
         "route.set_mix",     "settings.set",      "display.set",
         "dsp.set_enabled",   "dsp.select",        "dsp.set_effect",
-        "dsp.reset",
-        "frontend.prefs_set",
+        "dsp.reset",         "dsp.set_routes",    "dsp.addon_decide",
+        "dsp.addon_remove",  "frontend.prefs_set",
         /* device / session */
         "session.set",       "bt.connect",        "bt.pair",
         "bt.scan",           "bt.power",          "bt.addon_decide",
@@ -204,7 +204,7 @@ static int rpc_method_allowed_for_webd(const char *method) {
         "display.get",        "display.set",
         "region.get",         "region.set",
         "dsp.get",            "dsp.set_enabled",     "dsp.select",
-        "dsp.set_effect",     "dsp.reset",
+        "dsp.set_effect",     "dsp.reset",           "dsp.set_routes",
         "frontend.prefs_get", "frontend.prefs_set",
         NULL,
     };
