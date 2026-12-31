@@ -271,7 +271,7 @@ int main(int argc, char **argv) {
     }
     {
         /* Widgets copy their colours when they are created, so the saved theme
-         * has to be active before the first one. */
+         * and accent have to be active before the first one. */
         char theme_path[320];
         snprintf(theme_path, sizeof(theme_path), "%s/theme.conf",
                  music_config_dir());

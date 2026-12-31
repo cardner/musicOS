@@ -502,6 +502,7 @@ void build_display(SettingsUI *s) {
     s->pg.display.theme = settings_make_switch(
         s, &theme, theme_light ? 1 : 0, display_theme_cb);
     y += 104;
+    y = accent_add_row(s, y);
 
     /* ADR-0089: prepend the stock Walkman faces (SST UI + DFHei + SSTJpPro)
      * to the font chain.  The faces are created once with the labels, so the
