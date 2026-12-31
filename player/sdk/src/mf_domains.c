@@ -76,6 +76,22 @@ static void parse_storage(const JsonVal *obj, MfStorageView *out) {
         json_i64(in, "total", out->internal_total_bytes);
 }
 
+static void parse_opt_usage(const JsonVal *obj, MfOptUsageView *out) {
+    if (!obj || obj->type != JSON_OBJ) return;
+    out->present = true;
+    out->available = json_boolv(obj, "available", false);
+    mf__json_str(json_get(obj, "root"), out->root, sizeof(out->root));
+    out->total_bytes = json_i64(obj, "total_bytes", 0);
+    out->used_bytes = json_i64(obj, "used_bytes", 0);
+    out->free_bytes = json_i64(obj, "free_bytes", 0);
+    out->firmware_bytes = json_i64(obj, "firmware_bytes", 0);
+    out->cache_bytes = json_i64(obj, "cache_bytes", 0);
+    out->library_bytes = json_i64(obj, "library_bytes", 0);
+    out->addons_bytes = json_i64(obj, "addons_bytes", 0);
+    out->settings_bytes = json_i64(obj, "settings_bytes", 0);
+    out->system_bytes = json_i64(obj, "system_bytes", 0);
+}
+
 static void parse_bt(const JsonVal *obj, MfBtView *out) {
     if (!obj || obj->type != JSON_OBJ) return;
     out->present = true;
@@ -422,6 +438,11 @@ void mf__apply_domain(MfClient *mf, MfReqKind kind, const JsonVal *root,
         parse_storage(root, &v->storage);
         v->dirty |= MF_DIRTY_STORAGE;
         mf__emit_ext(mf, MF_EXT_STORAGE, MF_DIRTY_STORAGE);
+        break;
+    case MF_REQ_OPT_USAGE:
+        parse_opt_usage(root, &v->opt_usage);
+        v->dirty |= MF_DIRTY_OPT_USAGE;
+        mf__emit_ext(mf, MF_EXT_OPT_USAGE, MF_DIRTY_OPT_USAGE);
         break;
     case MF_REQ_BT:
         parse_bt(root, &v->bt);

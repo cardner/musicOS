@@ -46,8 +46,6 @@ int  periph_lockscreen_get(PlayerUI *ui);
 int  periph_lockscreen_set(PlayerUI *ui, int on);
 int  periph_battery_pct_get(PlayerUI *ui);
 int  periph_battery_pct_set(PlayerUI *ui, int on);
-int  periph_artist_list_get(PlayerUI *ui);
-void periph_artist_list_set(PlayerUI *ui, int list);
 
 void periph_usbdac_status(PlayerUI *ui, UsbDacStatus *out);
 int periph_usbdac_scope(PlayerUI *ui, int32_t *dst, int max_frames,
@@ -60,5 +58,9 @@ int periph_btsink_scope(PlayerUI *ui, int32_t *dst, int max_frames,
                         int *rate, int *channels);
 int periph_btsink_forget(PlayerUI *ui, const char *address);
 int periph_btsink_set_power(PlayerUI *ui, int on);
+
+void periph_opt_usage(PlayerUI *ui, SettingsOptUsage *out);
+int periph_opt_usage_refresh(PlayerUI *ui);
+int periph_opt_reset(PlayerUI *ui, unsigned mask);
 
 #endif /* PLAYER_APP_PERIPHERALS_H */

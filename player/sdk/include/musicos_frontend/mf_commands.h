@@ -127,6 +127,12 @@ MfError mf_cmd_storage_unmount(MfClient *mf, MfOpId *op_out);
 MfError mf_cmd_storage_set_auto_mount(MfClient *mf, bool on, MfOpId *op_out);
 MfError mf_cmd_storage_ums(MfClient *mf, bool on, MfOpId *op_out);
 
+/* On-demand /opt3 partition usage breakdown and selective reset
+ * (system.opt_usage / system.opt_reset). */
+MfError mf_opt_usage_refresh(MfClient *mf);
+MfError mf_cmd_opt_reset(MfClient *mf, uint32_t mask, bool reboot,
+                         MfOpId *op_out);
+
 /* Bluetooth A2DP source (bt.*). */
 MfError mf_cmd_bt_power(MfClient *mf, bool on, MfOpId *op_out);
 /* seconds > 0 starts a scan; seconds <= 0 stops it. */

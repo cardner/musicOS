@@ -117,7 +117,6 @@ typedef struct {
     struct LockScreen *lockscreen;
     int lockscreen_enabled;
     int battery_pct_visible;
-    int artist_list;             /* ArtistList (browser.h) */
 
     /* Lazy full-screen settings overlay (settings/).  It owns its own page
      * stack; ui.c only tracks page_depth and open/close. */

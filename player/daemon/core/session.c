@@ -30,7 +30,7 @@
 #include "daemon/storage/storage.h"
 
 #include <errno.h>
-#include <stdarg.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -190,24 +190,6 @@ static int path_ok(const char *p) {
     return !strchr(p, '\n') && !strchr(p, '\r');
 }
 
-static void buf_add(char **p, size_t *left, const char *fmt, ...)
-    __attribute__((format(printf, 3, 4)));
-
-/* Append to the growable snapshot buffer.  Truncation only happens if the
- * allocation was too small (it is sized from the row count), and then the file
- * simply stops early - the loader keeps the rows that made it. */
-static void buf_add(char **p, size_t *left, const char *fmt, ...) {
-    if (!*left) return;
-    va_list ap;
-    va_start(ap, fmt);
-    int n = vsnprintf(*p, *left, fmt, ap);
-    va_end(ap);
-    if (n < 0) { **p = 0; return; }
-    size_t used = (size_t)n < *left ? (size_t)n : *left - 1;
-    *p += used;
-    *left -= used;
-}
-
 /* Return codes: 0 written, 1 nothing worth saving (the whole library in
  * library order is rebuilt from scratch at boot), -1 failed. */
 #define QUEUE_WRITE_OK     0
@@ -249,53 +231,54 @@ static int session_queue_write(PlayerCore *core) {
         if (t && path_ok(t->path)) snprintf(anchor, sizeof(anchor), "%s", t->path);
     }
 
-    size_t cap = 1024 + (size_t)count * 600;
-    char *buf = malloc(cap);
-    if (!buf) return QUEUE_WRITE_FAIL;
-    char *p = buf;
-    size_t left = cap;
-    buf[0] = 0;
+    char path[320], tmp[340];
+    session_queue_path(path, sizeof(path));
+    (void)mkdir(music_config_dir(), 0755);
+    snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd < 0) {
+        LOG_I("session", "cannot write queue snapshot (%d)\n", errno);
+        return QUEUE_WRITE_FAIL;
+    }
+    FILE *f = fdopen(fd, "wb");
+    if (!f) {
+        close(fd);
+        unlink(tmp);
+        return QUEUE_WRITE_FAIL;
+    }
 
     unsigned gen = g_queue_gen;
     if (!gen) gen = (unsigned)time(NULL);
     gen++;
     if (!gen) gen = 1;
 
-    buf_add(&p, &left, "version=%d\n", SESSION_QUEUE_VERSION);
-    buf_add(&p, &left, "gen=%u\n", gen);
-    buf_add(&p, &left, "custom=%d\n", custom);
-    buf_add(&p, &left, "shuffled=%d\n", core->queue.shuffled ? 1 : 0);
-    buf_add(&p, &left, "count=%d\n", count);
-    buf_add(&p, &left, "total=%d\n", n);
-    buf_add(&p, &left, "seed=%u\n", (unsigned)core->queue.shuffle_seed);
-    buf_add(&p, &left, "swap=%d\n", core->queue.shuffle_swap);
-    char qanchor[1100];
+    char qanchor[1100], qlabel[640], qarg[640], qarg2[640];
     session_queue_path_write(qanchor, sizeof(qanchor), anchor);
-    buf_add(&p, &left, "anchor=%s\n", qanchor);
-    char qlabel[640], qarg[640], qarg2[640];
     session_queue_path_write(qlabel, sizeof(qlabel), core->queue.order_label);
     session_queue_path_write(qarg, sizeof(qarg), core->queue.origin.arg);
     session_queue_path_write(qarg2, sizeof(qarg2), core->queue.origin.arg2);
-    buf_add(&p, &left, "label=%s\n", qlabel);
-    buf_add(&p, &left, "okind=%d\n", core->queue.origin.kind);
-    buf_add(&p, &left, "oarg=%s\n", qarg);
-    buf_add(&p, &left, "oarg2=%s\n", qarg2);
+
+    fprintf(f, "version=%d\ngen=%u\ncustom=%d\nshuffled=%d\ncount=%d\ntotal=%d\n"
+               "seed=%u\nswap=%d\nanchor=%s\nlabel=%s\nokind=%d\noarg=%s\noarg2=%s\n",
+            SESSION_QUEUE_VERSION, gen, custom, core->queue.shuffled ? 1 : 0,
+            count, n, (unsigned)core->queue.shuffle_seed,
+            core->queue.shuffle_swap, qanchor, qlabel, core->queue.origin.kind,
+            qarg, qarg2);
     for (int i = 0, written = 0; i < base_n && written < count; i++) {
         const LibraryTrack *t = library_get(base[i]);
         if (!t || !path_ok(t->path)) continue;
         char qpath[1100];
         session_queue_path_write(qpath, sizeof(qpath), t->path);
-        buf_add(&p, &left, "base=%s\n", qpath);
+        fprintf(f, "base=%s\n", qpath);
         written++;
     }
 
-    char path[320];
-    session_queue_path(path, sizeof(path));
-    (void)mkdir(music_config_dir(), 0755);
-    int rc = fsutil_write_atomic(path, buf, (size_t)(p - buf));
-    free(buf);
-    if (rc != 0) {
-        LOG_I("session", "cannot write queue snapshot (%d)\n", errno);
+    int ok = !ferror(f) && fflush(f) == 0 && fsync(fileno(f)) == 0;
+    if (fclose(f) != 0) ok = 0;
+    if (!ok || rename(tmp, path) != 0) {
+        int err = errno;
+        unlink(tmp);
+        LOG_I("session", "cannot write queue snapshot (%d)\n", err);
         return QUEUE_WRITE_FAIL;
     }
     g_queue_gen = gen;

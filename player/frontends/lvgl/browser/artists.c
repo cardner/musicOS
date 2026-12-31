@@ -1,9 +1,8 @@
-/* artists.c - the artist lists (whole library and Hi-Res).
+/* artists.c - the Artists and Album Artists lists (whole library and Hi-Res).
  *
- * A list is grouped either by album artist or by the artists credited on each
- * track; the menu in the page header picks one (sort_menu.c).  Both use the
- * same code: every track yields one or more names, and sorting the
- * (name, track) pairs leaves each artist as one run.
+ * Artists has everybody credited on a track, Album Artists one entry per album
+ * artist.  Both use the same code: every track yields one or more names, and
+ * sorting the (name, track) pairs leaves each artist as one run.
  */
 #include "frontends/lvgl/browser/internal.h"
 #include "frontends/lvgl/ui/ui_sortname.h"
@@ -21,39 +20,36 @@ static int credit_cmp(const void *pa, const void *pb) {
     return r ? r : (a->pos > b->pos) - (a->pos < b->pos);
 }
 
-static int by_track_artist(const BrowserUI *b) {
-    return b->artist_list == ARTIST_LIST_TRACK_ARTIST;
-}
-
-static int name_count(const BrowserUI *b, const MfTrackInfo *t) {
+static int name_count(const MfTrackInfo *t, int album_artists) {
     if (!t) return 0;
-    if (!by_track_artist(b) || t->artist_count <= 0) return 1;
+    if (album_artists || t->artist_count <= 0) return 1;
     return t->artist_count < MF_MAX_TRACK_ARTISTS ? t->artist_count
                                                   : MF_MAX_TRACK_ARTISTS;
 }
 
-static const char *name_at(const BrowserUI *b, const MfTrackInfo *t, int i) {
-    if (!by_track_artist(b)) return album_artist_name(t);
+static const char *name_at(const MfTrackInfo *t, int album_artists, int i) {
+    if (album_artists) return album_artist_name(t);
     return t->artist_count > 0 && t->artists[i][0] ? t->artists[i]
                                                    : artist_name(t);
 }
 
 /* Sorted credits of the first `n` tracks in b->sort_buf; free() the result. */
-static Credit *collect_credits(const BrowserUI *b, int n, int *count) {
+static Credit *collect_credits(const BrowserUI *b, int n, int album_artists,
+                               int *count) {
     int total = 0, k = 0;
     *count = 0;
     for (int i = 0; i < n; i++)
-        total += name_count(b, ui_lib_borrow(b->sort_buf[i]));
+        total += name_count(ui_lib_borrow(b->sort_buf[i]), album_artists);
     Credit *c = total ? malloc((size_t)total * sizeof(*c)) : NULL;
     if (!c) return NULL;
     for (int i = 0; i < n; i++) {
         const MfTrackInfo *t = ui_lib_borrow(b->sort_buf[i]);
-        int names = name_count(b, t);
+        int names = name_count(t, album_artists);
         for (int j = 0; j < names; j++)
-            c[k++] = (Credit){ 0, name_at(b, t, j), i };
+            c[k++] = (Credit){ 0, name_at(t, album_artists, j), i };
     }
     /* Display order already keeps album artists together. */
-    if (by_track_artist(b)) {
+    if (!album_artists) {
         for (int i = 0; i < k; i++)
             c[i].prefix = strcmp(c[i].name, UI_LIB_UNKNOWN_ARTIST)
                               ? ui_name_prefix(c[i].name) : UINT64_MAX;
@@ -69,18 +65,18 @@ static int credit_run_end(const Credit *c, int n, int i) {
     return j;
 }
 
-int browser_count_artists(const BrowserUI *b, int n) {
+int browser_count_artists(const BrowserUI *b, int n, int album_artists) {
     int count, artists = 0;
-    Credit *c = collect_credits(b, n, &count);
+    Credit *c = collect_credits(b, n, album_artists, &count);
     for (int i = 0; i < count; artists++) i = credit_run_end(c, count, i);
     free(c);
     return artists;
 }
 
-static void build_artist_index(BrowserUI *b, int hires_only) {
+void build_lib_artists(BrowserUI *b, int hires_only) {
     int count, artists = 0;
     int n = browser_lib_order(b, hires_only);
-    Credit *c = collect_credits(b, n, &count);
+    Credit *c = collect_credits(b, n, b->page.album_artists, &count);
     char sub[64], val[32];
     for (int i = 0; i < count; artists++) {
         int end = credit_run_end(c, count, i), tracks = 0;
@@ -110,6 +106,3 @@ static void build_artist_index(BrowserUI *b, int hires_only) {
         set_empty(b, TR(hires_only ? STR_BR_EMPTY_NO_HIRES_ARTISTS
                                    : STR_BR_EMPTY_NOT_SCANNED));
 }
-
-void build_lib_artists(BrowserUI *b) { build_artist_index(b, 0); }
-void build_lib_hires_artists(BrowserUI *b) { build_artist_index(b, 1); }
