@@ -547,7 +547,8 @@ struct SettingsUI {
     int airplay_details;
     int airplay_modal_dismissed;
     int airplay_error_dismissed;
-    int bt_power_pending;   /* ticks left while "turning on" */
+    int bt_power_pending;   /* ticks left while switching on or off */
+    int bt_power_want;      /* state asked for while pending */
     int bt_details;
     int bt_modal_dismissed;
     char bt_pair_name[SETTINGS_BT_NAME];
@@ -660,6 +661,11 @@ void load_power(SettingsUI *s);
 void build_bluetooth(SettingsUI *s);
 void build_wifi(SettingsUI *s);
 void refresh_wifi(SettingsUI *s);
+/* Wi-Fi switch and network link for pages that need a connection (PAGE_WEB). */
+int  wifi_add_quick_rows(SettingsUI *s, int y);
+int  wifi_quick_changed(const SettingsUI *s);
+/* A finger is down: a rebuild now would drop the tap or the scroll. */
+int  settings_touch_down(void);
 void wifi_close_modals(SettingsUI *s);
 int  wifi_modal_active(const SettingsUI *s);
 int  wifi_handle_back(SettingsUI *s);
@@ -681,6 +687,7 @@ lv_obj_t *bt_live_button(SettingsUI *s, lv_obj_t *parent, int x, int y,
 void bt_live_sink_cb(lv_event_t *e);
 const char *bt_auto_off_label(int seconds);
 int bt_power_display_on(const SettingsUI *s);
+void bt_power_switch_cb(lv_event_t *e);
 const char *bt_power_display_text(const SettingsUI *s);
 void refresh_bt(SettingsUI *s);
 void build_bt_pair(SettingsUI *s);

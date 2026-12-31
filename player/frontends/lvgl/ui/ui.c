@@ -352,7 +352,7 @@ static void quick_tile_cb(void *ctx, int idx) {
         return;
     }
     if (idx == 11) {
-        sync_open_flow(ui);
+        player_ui_open_settings(ui, "web");
         return;
     }
     char buf[64];

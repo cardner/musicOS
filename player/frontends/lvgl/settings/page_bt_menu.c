@@ -21,15 +21,16 @@ const char *bt_auto_off_label(int seconds) {
 }
 
 int bt_power_display_on(const SettingsUI *s) {
-    return s->bt.powered || s->bt_power_pending > 0;
+    return s->bt_power_pending > 0 ? s->bt_power_want : s->bt.powered;
 }
 
 const char *bt_power_display_text(const SettingsUI *s) {
-    if (s->bt_power_pending > 0 && !s->bt.powered) return TR(STR_BT_TURNING_ON);
+    if (s->bt_power_pending > 0)
+        return TR(s->bt_power_want ? STR_BT_TURNING_ON : STR_BT_TURNING_OFF);
     return s->bt.powered ? TR(STR_ENABLED) : TR(STR_DISABLED);
 }
 
-static void bt_power_switch_cb(lv_event_t *e) {
+void bt_power_switch_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
     if (!s || !s->pg.bt.power_switch || s->pg.bt.power_updating) return;
     int on = lv_obj_has_state(s->pg.bt.power_switch, LV_STATE_CHECKED);
@@ -47,17 +48,17 @@ static void bt_power_switch_cb(lv_event_t *e) {
         lv_obj_set_state(s->pg.bt.power_switch, LV_STATE_CHECKED, !on);
         s->pg.bt.power_updating = 0;
     } else {
-        /* Read the state back instead of trusting the requested value.  An
-         * on request can take seconds in BlueZ/controller init; keep the
-         * switch and the label in a shared "turning on" state meanwhile. */
+        /* The command is asynchronous and the radio can take seconds, so keep
+         * the switch and the label at the requested state until the status
+         * reports it or the wait runs out. */
         if (s->hooks.get_bt) s->hooks.get_bt(s->hooks.ctx, &s->bt);
-        if (on && !s->bt.powered) {
-            s->bt_power_pending = 8;
-            show_toast(s, TR(STR_BT_TOAST_TURNING_ON));
-        } else {
-            s->bt_power_pending = 0;
-            show_toast(s, s->bt.powered ? TR(STR_BT_TURNED_ON) : TR(STR_BT_TURNED_OFF));
-        }
+        s->bt_power_want = on ? 1 : 0;
+        s->bt_power_pending = s->bt.powered != s->bt_power_want ? 8 : 0;
+        if (s->bt_power_pending)
+            show_toast(s, TR(on ? STR_BT_TOAST_TURNING_ON
+                                : STR_BT_TOAST_TURNING_OFF));
+        else
+            show_toast(s, TR(on ? STR_BT_TURNED_ON : STR_BT_TURNED_OFF));
         settings_build_page(s);
     }
 }

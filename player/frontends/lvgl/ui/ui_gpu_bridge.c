@@ -105,7 +105,7 @@ int home_gpu_wanted(PlayerUI *ui, double now_ms)
     /* The Bluetooth power prompt is a modal LVGL overlay above the home
      * content.  While the GPU home scene owns the surface it draws over the
      * prompt, so the screen looks frozen and the buttons cannot be hit. */
-    if (ui->bt_prompt || ui->wifi_prompt) return 0;
+    if (ui->bt_prompt) return 0;
     if (lockscreen_is_open(ui->lockscreen)) return 0;
     if (web_confirm_ui_is_open(ui->web_confirm)) return 0;
     if (bt_addon_ui_is_open(ui->bt_addon)) return 0;
