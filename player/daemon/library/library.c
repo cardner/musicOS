@@ -427,6 +427,7 @@ int library_init(const char *db_path) {
     g_lib.scan_finished = 0;
     g_lib.scan_total = 0;
     g_lib.needs_reprobe = 0;
+    g_lib.root_returned = 0;
     g_lib.artist_count = 0;
     g_lib.generation++;
     g_lib.index_generation = 0;
@@ -477,10 +478,10 @@ int library_drop_root(const char *root_path) {
     }
     if (id < 0) return -1;
     char sql[160];
-    snprintf(sql, sizeof(sql), "DELETE FROM tracks WHERE root_id=%d", id);
-    db_exec(g_lib.db, sql);
+    /* Keep the rows: every query hides an absent root, and the scan after the
+     * card returns then only reads files whose size or date changed. */
     snprintf(sql, sizeof(sql), "UPDATE roots SET present=0 WHERE id=%d", id);
-    db_exec(g_lib.db, sql);
+    if (db_exec(g_lib.db, sql) != 0) return -1;
     LOG_I("library", "dropped root %s\n", root_path);
     return load_snapshot(g_lib.db);
 }

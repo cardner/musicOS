@@ -251,6 +251,7 @@ int load_roots(sqlite3 *db) {
         sqlite3_bind_text(sel, 1, g_lib.roots[i].path, -1, SQLITE_TRANSIENT);
         if (sqlite3_step(sel) == SQLITE_ROW) {
             g_lib.roots[i].id = sqlite3_column_int(sel, 0);
+            if (g_lib.roots[i].present) library_note_returned(db, g_lib.roots[i].id);
             sqlite3_bind_int(upd, 1, g_lib.roots[i].present);
             sqlite3_bind_int(upd, 2, g_lib.roots[i].id);
             sqlite3_step(upd);
@@ -619,7 +620,8 @@ int library_playlist_get(int idx, LibraryPlaylist *out) {
     sqlite3_stmt *st = NULL;
     if (sqlite3_prepare_v2(g_lib.db,
         "SELECT p.id, p.path, p.name,"
-        " (SELECT COUNT(*) FROM playlist_tracks pt WHERE pt.playlist_id=p.id)"
+        " (SELECT COUNT(*) FROM playlist_tracks pt JOIN tracks t ON t.id=pt.track_id"
+        "  JOIN roots tr ON tr.id=t.root_id WHERE tr.present=1 AND pt.playlist_id=p.id)"
         " FROM playlists p JOIN roots r ON r.id=p.root_id"
         " WHERE r.present=1"
         " ORDER BY p.name COLLATE NOCASE, p.path LIMIT 1 OFFSET ?",
@@ -657,6 +659,7 @@ int library_playlist_track_ids(const char *path, int *out, int cap) {
         "SELECT pt.track_id FROM playlists p"
         " JOIN playlist_tracks pt ON pt.playlist_id=p.id"
         " JOIN tracks t ON t.id=pt.track_id"
+        " JOIN roots tr ON tr.id=t.root_id AND tr.present=1"
         " WHERE p.path=? AND t.metadata_state=1 AND t.present=1"
         " ORDER BY pt.pos", -1, &st, NULL) != SQLITE_OK)
         return -1;
