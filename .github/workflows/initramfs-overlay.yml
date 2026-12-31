@@ -1,0 +1,104 @@
+name: Initramfs Overlay Build (P8 Patcher Payload)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'initramfs/**'
+      - 'bootui/**'
+      - 'player/platform/device/present_fbdev*'
+      - 'scripts/gen-egl-stub.sh'
+      - '.github/workflows/initramfs-overlay.yml'
+  pull_request:
+    paths:
+      - 'initramfs/**'
+      - 'bootui/**'
+      - 'player/platform/device/present_fbdev*'
+      - 'scripts/gen-egl-stub.sh'
+      - '.github/workflows/initramfs-overlay.yml'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: initramfs-overlay-${{ github.event_name == 'release' && github.event.release.tag_name || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' }}
+
+permissions:
+  contents: write
+
+jobs:
+  build-overlay:
+    name: Open-Source p8 Initramfs Overlay (ZX300A + WM1A)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.14.1
+
+      - name: Build ZX300A & WM1A initramfs overlays
+        run: |
+          chmod +x ./initramfs/build-overlay.sh
+          ./initramfs/build-overlay.sh all
+
+      - name: Upload initramfs overlay artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: musicos-initramfs-overlay
+          path: |
+            initramfs/out/overlay/musicos-initramfs-overlay.tar.gz
+            initramfs/out/overlay/musicos-initramfs-overlay.tar.gz.sha256
+            initramfs/out/overlay/files/manifest.json
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publish rolling initramfs-overlay-latest release
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="initramfs-overlay-latest"
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          NOTES="Rolling open-source p8 initramfs overlay (init, boot.sh, bootui, bootshow for ZX300A & WM1A — zero proprietary blobs) built from commit \`${SHORT_SHA}\`."
+          ASSETS=(
+            initramfs/out/overlay/musicos-initramfs-overlay.tar.gz
+            initramfs/out/overlay/musicos-initramfs-overlay.tar.gz.sha256
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+            gh release edit "$TAG" --target "$GITHUB_SHA" --notes "$NOTES"
+          else
+            gh release create "$TAG" "${ASSETS[@]}" \
+              --prerelease \
+              --title "p8 Initramfs Overlay (Latest)" \
+              --target "$GITHUB_SHA" \
+              --notes "$NOTES"
+          fi
+
+      - name: Upload overlay to tagged GitHub Release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            initramfs/out/overlay/musicos-initramfs-overlay.tar.gz \
+            initramfs/out/overlay/musicos-initramfs-overlay.tar.gz.sha256 \
+            --clobber
+
+      - name: Trigger docs Cloudflare Pages rebuild (optional)
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        env:
+          HOOK_URL: ${{ secrets.CLOUDFLARE_DOCS_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$HOOK_URL" ]; then
+            curl -fsS -X POST "$HOOK_URL"
+          else
+            echo "CLOUDFLARE_DOCS_DEPLOY_HOOK not configured; skipping docs rebuild trigger."
+          fi
