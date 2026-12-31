@@ -50,6 +50,11 @@ static void read_origin(const JsonVal *params, QueueOrigin *org) {
     json_str_to(json_get(o, "arg"), org->arg, sizeof(org->arg));
     json_str_to(json_get(o, "arg2"), org->arg2, sizeof(org->arg2));
     org->scroll_y = (int)json_int_or(json_get(o, "scroll_y"), 0);
+    org->parent_scroll_y =
+        (int)json_int_or(json_get(o, "parent_scroll_y"), 0);
+    json_str_to(json_get(o, "trail"), org->trail, sizeof(org->trail));
+    /* session.queue is line based. */
+    if (strpbrk(org->trail, "\r\n")) org->trail[0] = 0;
     org->focus = (int)json_int_or(json_get(o, "focus"), 0);
 }
 

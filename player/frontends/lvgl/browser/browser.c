@@ -888,6 +888,7 @@ UiQueueOrigin current_origin(BrowserUI *b, int item) {
     memset(&o, 0, sizeof(o));
     o.scroll_y = (int)lv_obj_get_scroll_y(b->host);
     o.parent_scroll_y = b->depth > 0 ? b->stack[b->depth - 1].scroll_y : 0;
+    browser_trail_save(b, o.trail, sizeof(o.trail));
     o.focus = item;
     switch (b->page.type) {
     case BP_LIB_TRACKS:
@@ -1267,6 +1268,9 @@ int browser_ui_open_origin(BrowserUI *b, const UiQueueOrigin *origin) {
         if (root && b->depth < B_STACK_MAX) {
             char acc[512];
             snprintf(acc, sizeof(acc), "%s", root);
+            b->stack[b->depth++] = (BrowserPage){BP_FILES_DIR, "", 0};
+            snprintf(b->stack[b->depth - 1].arg,
+                     sizeof(b->stack[b->depth - 1].arg), "%s", root);
             const char *rel = origin->arg + strlen(root);
             while (*rel == '/') rel++;
             const char *p = rel;
@@ -1298,6 +1302,7 @@ int browser_ui_open_origin(BrowserUI *b, const UiQueueOrigin *origin) {
     default:
         return 0;
     }
+    browser_trail_apply(b, origin->trail);
 
     int first_open = !b->visible;
     if (first_open) {

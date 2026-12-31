@@ -18,6 +18,7 @@
  */
 #define _GNU_SOURCE
 #include "daemon/core/session.h"
+#include "daemon/core/session_path.h"
 #include "shared/fsutil.h"
 #include "shared/log.h"
 
@@ -82,51 +83,6 @@ static void session_queue_path(char *out, size_t cap) {
 static void trim_nl(char *s) {
     size_t n = strlen(s);
     while (n && (s[n - 1] == '\n' || s[n - 1] == '\r')) s[--n] = 0;
-}
-
-/* Paths in session.queue may start or end with a space (album/track names do
- * on real libraries).  fsutil_split_kv() trims whitespace around the value, so
- * a raw path lost its trailing spaces on reload and the row no longer matched
- * the library (2026-11-24 review MNT-03).  Values that need it are written
- * quoted with backslash escapes; unquoted values keep parsing as before, so an
- * existing snapshot still loads. */
-static int path_needs_quotes(const char *p) {
-    if (!p || !p[0]) return 0;
-    if (p[0] == ' ' || p[0] == '\t') return 1;
-    size_t n = strlen(p);
-    if (n && (p[n - 1] == ' ' || p[n - 1] == '\t')) return 1;
-    return strpbrk(p, "\"\\") != NULL;
-}
-
-static void queue_path_write(char *out, size_t cap, const char *path) {
-    if (!out || cap == 0) return;
-    if (!path_needs_quotes(path)) {
-        snprintf(out, cap, "%s", path ? path : "");
-        return;
-    }
-    size_t k = 0;
-    if (k + 1 < cap) out[k++] = '"';
-    for (const char *q = path; q && *q && k + 2 < cap; q++) {
-        if (*q == '"' || *q == '\\') out[k++] = '\\';
-        out[k++] = *q;
-    }
-    if (k + 1 < cap) out[k++] = '"';
-    out[k] = 0;
-}
-
-static void queue_path_read(char *out, size_t cap, const char *value) {
-    if (!out || cap == 0) return;
-    size_t n = value ? strlen(value) : 0;
-    if (n >= 2 && value[0] == '"' && value[n - 1] == '"') {
-        size_t k = 0;
-        for (size_t i = 1; i + 1 < n && k + 1 < cap; i++) {
-            if (value[i] == '\\' && i + 2 < n) i++;
-            out[k++] = value[i];
-        }
-        out[k] = 0;
-        return;
-    }
-    snprintf(out, cap, "%s", value ? value : "");
 }
 
 static void pending_clear(void) {
@@ -285,7 +241,7 @@ static int session_queue_write(PlayerCore *core) {
         if (t && path_ok(t->path)) snprintf(anchor, sizeof(anchor), "%s", t->path);
     }
 
-    size_t cap = 1024 + (size_t)count * 600;
+    size_t cap = 4096 + (size_t)count * 600;
     char *buf = malloc(cap);
     if (!buf) return QUEUE_WRITE_FAIL;
     char *p = buf;
@@ -306,21 +262,25 @@ static int session_queue_write(PlayerCore *core) {
     buf_add(&p, &left, "seed=%u\n", (unsigned)core->queue.shuffle_seed);
     buf_add(&p, &left, "swap=%d\n", core->queue.shuffle_swap);
     char qanchor[1100];
-    queue_path_write(qanchor, sizeof(qanchor), anchor);
+    session_queue_path_write(qanchor, sizeof(qanchor), anchor);
     buf_add(&p, &left, "anchor=%s\n", qanchor);
-    char qlabel[640], qarg[640], qarg2[640];
-    queue_path_write(qlabel, sizeof(qlabel), core->queue.order_label);
-    queue_path_write(qarg, sizeof(qarg), core->queue.origin.arg);
-    queue_path_write(qarg2, sizeof(qarg2), core->queue.origin.arg2);
+    char qlabel[640], qarg[640], qarg2[640], qtrail[800];
+    session_queue_path_write(qlabel, sizeof(qlabel), core->queue.order_label);
+    session_queue_path_write(qarg, sizeof(qarg), core->queue.origin.arg);
+    session_queue_path_write(qarg2, sizeof(qarg2), core->queue.origin.arg2);
     buf_add(&p, &left, "label=%s\n", qlabel);
     buf_add(&p, &left, "okind=%d\n", core->queue.origin.kind);
     buf_add(&p, &left, "oarg=%s\n", qarg);
     buf_add(&p, &left, "oarg2=%s\n", qarg2);
+    buf_add(&p, &left, "oscroll=%d\n", core->queue.origin.scroll_y);
+    buf_add(&p, &left, "opscroll=%d\n", core->queue.origin.parent_scroll_y);
+    session_queue_path_write(qtrail, sizeof(qtrail), core->queue.origin.trail);
+    buf_add(&p, &left, "otrail=%s\n", qtrail);
     for (int i = 0, written = 0; i < base_n && written < count; i++) {
         const LibraryTrack *t = library_get(base[i]);
         if (!t || !path_ok(t->path)) continue;
         char qpath[1100];
-        queue_path_write(qpath, sizeof(qpath), t->path);
+        session_queue_path_write(qpath, sizeof(qpath), t->path);
         buf_add(&p, &left, "base=%s\n", qpath);
         written++;
     }
@@ -377,18 +337,25 @@ static int session_queue_load(SessionQueue *q) {
         } else if (!strcmp(key, "swap")) {
             q->swap = atoi(value);
         } else if (!strcmp(key, "anchor")) {
-            queue_path_read(q->anchor, sizeof(q->anchor), value);
+            session_queue_path_read(q->anchor, sizeof(q->anchor), value);
         } else if (!strcmp(key, "label")) {
-            queue_path_read(q->label, sizeof(q->label), value);
+            session_queue_path_read(q->label, sizeof(q->label), value);
         } else if (!strcmp(key, "okind")) {
             q->origin.kind = atoi(value);
         } else if (!strcmp(key, "oarg")) {
-            queue_path_read(q->origin.arg, sizeof(q->origin.arg), value);
+            session_queue_path_read(q->origin.arg, sizeof(q->origin.arg), value);
         } else if (!strcmp(key, "oarg2")) {
-            queue_path_read(q->origin.arg2, sizeof(q->origin.arg2), value);
+            session_queue_path_read(q->origin.arg2, sizeof(q->origin.arg2), value);
+        } else if (!strcmp(key, "oscroll")) {
+            q->origin.scroll_y = atoi(value);
+        } else if (!strcmp(key, "opscroll")) {
+            q->origin.parent_scroll_y = atoi(value);
+        } else if (!strcmp(key, "otrail")) {
+            session_queue_path_read(q->origin.trail, sizeof(q->origin.trail),
+                                    value);
         } else if (!strcmp(key, "base")) {
             if (!q->base || rows >= q->count) continue;
-            queue_path_read(q->base[rows], sizeof(q->base[rows]), value);
+            session_queue_path_read(q->base[rows], sizeof(q->base[rows]), value);
             rows++;
         }
     }

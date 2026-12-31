@@ -95,27 +95,6 @@ static void parse_playback(const JsonVal *obj, MfPlaybackView *out) {
     out->duration_ms = json_i64(obj, "duration_ms", out->duration_ms);
 }
 
-static void parse_queue(const JsonVal *obj, MfQueueView *out, int *order,
-                        int *order_count, int order_cap) {
-    if (!obj || obj->type != JSON_OBJ) return;
-    out->count = json_i32(obj, "count", out->count);
-    out->pos = json_i32(obj, "pos", out->pos);
-    out->custom = json_i32(obj, "custom", out->custom);
-    out->generation = (uint32_t)json_i64(obj, "generation", out->generation);
-    out->epoch = (uint64_t)json_i64(obj, "epoch", (int64_t)out->epoch);
-    out->shuffled = json_boolv(obj, "shuffled", out->shuffled);
-    mf__json_str(json_get(obj, "label"), out->label, sizeof(out->label));
-    const JsonVal *rows = json_get(obj, "order");
-    if (rows && rows->type == JSON_ARR && order) {
-        int n = 0;
-        for (const JsonVal *v = rows->child; v && n < order_cap; v = v->next) {
-            if (v->type != JSON_NUM) continue;
-            order[n++] = (int)v->num;
-        }
-        *order_count = n;
-    }
-}
-
 static void parse_volume(const JsonVal *obj, MfVolumeView *out) {
     if (!obj || obj->type != JSON_OBJ) return;
     out->value = json_i32(obj, "value", out->value);
@@ -163,7 +142,7 @@ bool mf__parse_view(MfClient *mf, const JsonVal *root, MfView *out) {
     const JsonVal *queue = json_get(root, "queue");
     if (queue && queue->type == JSON_OBJ) {
         bool staging = mf && out == &mf->staging;
-        parse_queue(queue, &out->queue,
+        mf__parse_queue(queue, &out->queue,
                     staging ? mf->staging_order : NULL,
                     staging ? &mf->staging_order_count : NULL,
                     staging ? MF_MAX_TRACKS : 0);
@@ -358,7 +337,7 @@ void mf__apply_event(MfClient *mf, const JsonVal *root, const char *name,
         mf__emit(mf, &ev);
     } else if (!strcmp(name, "queue.changed")) {
         const JsonVal *q = json_get(data, "queue");
-        parse_queue(q ? q : data, &mf->view.queue, mf->queue_order,
+        mf__parse_queue(q ? q : data, &mf->view.queue, mf->queue_order,
                     &mf->queue_order_count, MF_MAX_TRACKS);
         mf->view.dirty |= MF_DIRTY_QUEUE;
         memset(&ev, 0, sizeof(ev));

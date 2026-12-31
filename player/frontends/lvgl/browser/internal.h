@@ -197,6 +197,10 @@ void build_page(BrowserUI *b);
  * before they draw, so these two cross the file boundary too. */
 void browser_gpu_stop(BrowserUI *b);
 UiQueueOrigin current_origin(BrowserUI *b, int item);
+/* The scroll offset of every page above the queue's page, root first (queue.c).
+ * apply() runs on the route that browser_ui_open_origin() has rebuilt. */
+void browser_trail_save(const BrowserUI *b, char *out, size_t n);
+void browser_trail_apply(BrowserUI *b, const char *trail);
 
 /* ---- modal sheets (browser_sheets.c) -------------------------------- */
 void m3u_menu_open(BrowserUI *b, const char *path, const char *name);

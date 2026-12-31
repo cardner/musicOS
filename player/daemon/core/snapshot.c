@@ -84,6 +84,10 @@ void core_write_queue(PlayerCore *core, JsonWriter *w) {
     json_obj_open(w, "origin");
     json_int(w, "kind", core->queue.origin.kind);
     json_str(w, "arg", core->queue.origin.arg);
+    json_str(w, "arg2", core->queue.origin.arg2);
+    json_int(w, "scroll_y", core->queue.origin.scroll_y);
+    json_int(w, "parent_scroll_y", core->queue.origin.parent_scroll_y);
+    json_str(w, "trail", core->queue.origin.trail);
     json_obj_close(w);
     json_obj_close(w);
 }

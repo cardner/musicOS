@@ -142,7 +142,7 @@ ALL_HEADERS := $(shell find . -name '*.h' -not -path './build*' -not -path './th
 # and power backends); the name changed with it.
 # ---------------------------------------------------------------------------
 CORESRCS := \
-	daemon/core/player.c daemon/core/queue.c daemon/core/playback.c daemon/core/session.c \
+	daemon/core/player.c daemon/core/queue.c daemon/core/playback.c daemon/core/session.c daemon/core/session_path.c \
 	daemon/core/route.c daemon/core/settings.c daemon/core/settings_defaults.c \
 	daemon/core/frontend_prefs.c \
 	daemon/core/artwork.c daemon/core/png_decode.c daemon/core/snapshot.c \
