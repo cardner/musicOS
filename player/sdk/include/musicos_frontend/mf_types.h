@@ -187,6 +187,18 @@ typedef struct MfTrackRef {
     int32_t queue_row;
 } MfTrackRef;
 
+/* Optional "back to album/artist/folder" identity for a temporary queue
+ * (same fields the daemon's QueueOrigin persists). */
+typedef struct MfQueueOrigin {
+    int32_t kind;
+    char arg[512];
+    char arg2[128];
+    int32_t scroll_y;
+    int32_t parent_scroll_y;
+    char trail[256];   /* route to the page, written and read by the frontend */
+    int32_t focus;
+} MfQueueOrigin;
+
 /* Error detail for the last synchronous failure. */
 typedef struct MfErrorInfo {
     MfError code;

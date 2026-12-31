@@ -36,6 +36,40 @@ static MfView *active_view(MfClient *mf) {
     return &mf->view;
 }
 
+void mf__parse_queue(const JsonVal *obj, MfQueueView *out, int *order,
+                     int *order_count, int order_cap) {
+    if (!obj || obj->type != JSON_OBJ) return;
+    out->count = json_i32(obj, "count", out->count);
+    out->pos = json_i32(obj, "pos", out->pos);
+    out->custom = json_i32(obj, "custom", out->custom);
+    out->generation = (uint32_t)json_i64(obj, "generation", out->generation);
+    out->epoch = (uint64_t)json_i64(obj, "epoch", (int64_t)out->epoch);
+    out->shuffled = json_boolv(obj, "shuffled", out->shuffled);
+    mf__json_str(json_get(obj, "label"), out->label, sizeof(out->label));
+    const JsonVal *org = json_get(obj, "origin");
+    if (org && org->type == JSON_OBJ) {
+        memset(&out->origin, 0, sizeof(out->origin));
+        out->origin.kind = json_i32(org, "kind", 0);
+        mf__json_str(json_get(org, "arg"), out->origin.arg,
+                     sizeof(out->origin.arg));
+        mf__json_str(json_get(org, "arg2"), out->origin.arg2,
+                     sizeof(out->origin.arg2));
+        out->origin.scroll_y = json_i32(org, "scroll_y", 0);
+        out->origin.parent_scroll_y = json_i32(org, "parent_scroll_y", 0);
+        mf__json_str(json_get(org, "trail"), out->origin.trail,
+                     sizeof(out->origin.trail));
+    }
+    const JsonVal *rows = json_get(obj, "order");
+    if (rows && rows->type == JSON_ARR && order) {
+        int n = 0;
+        for (const JsonVal *v = rows->child; v && n < order_cap; v = v->next) {
+            if (v->type != JSON_NUM) continue;
+            order[n++] = (int)v->num;
+        }
+        *order_count = n;
+    }
+}
+
 void mf__parse_route(const JsonVal *obj, MfRouteView *out) {
     if (!obj || obj->type != JSON_OBJ) return;
     out->present = true;

@@ -78,6 +78,7 @@ typedef struct MfQueueView {
     uint64_t epoch;
     bool shuffled;
     char label[MF_MAX_LABEL];
+    MfQueueOrigin origin;          /* page it was started from; kind 0 = none */
 } MfQueueView;
 
 typedef struct MfVolumeView {

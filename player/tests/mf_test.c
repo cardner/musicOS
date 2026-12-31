@@ -296,7 +296,11 @@ static int run_dual_suite(const char *name, MfClient *mf,
         CHECK(mf_lib_make_queue_item(mf, 0, &items[0]));
         CHECK(mf_lib_make_queue_item(mf, 1, &items[1]));
         MfCommitPoint qcp = mf_commit_point(mf);
-        rc = mf_cmd_queue_set(mf, &qcp, items, 2, 1, "phase1b", &op);
+        MfQueueOrigin org = { .kind = 2, .arg = "An \"Album\" | 1",
+                              .arg2 = "Artist", .scroll_y = 120,
+                              .parent_scroll_y = 340, .trail = "0,340" };
+        rc = mf_cmd_queue_set_origin(mf, &qcp, items, 2, 1, "phase1b", &org,
+                                     &op);
         CHECK(rc == MF_OK && op != 0);
         st = wait_op(mf, op, 4000, pump, pump_ctx);
         CHECK(st == MF_OP_APPLIED);
@@ -306,6 +310,12 @@ static int run_dual_suite(const char *name, MfClient *mf,
             sleep_ms(5);
         }
         CHECK(mf_view(mf)->queue.count == 2);
+        /* The page the queue came from is readable by any client. */
+        const MfQueueOrigin *got = &mf_view(mf)->queue.origin;
+        CHECK(got->kind == org.kind);
+        CHECK(!strcmp(got->arg, org.arg) && !strcmp(got->arg2, org.arg2));
+        CHECK(got->scroll_y == 120 && got->parent_scroll_y == 340);
+        CHECK(!strcmp(got->trail, org.trail));
         MfTrackRef qref;
         CHECK(mf_queue_make_ref(mf, 0, &qref));
         CHECK(qref.queue_row == 0);

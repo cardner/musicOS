@@ -283,6 +283,7 @@ static MfError queue_set_common(MfClient *mf, const MfCommitPoint *commit,
         if (origin->arg2[0]) json_str(&w, "arg2", origin->arg2);
         json_int(&w, "scroll_y", origin->scroll_y);
         json_int(&w, "parent_scroll_y", origin->parent_scroll_y);
+        if (origin->trail[0]) json_str(&w, "trail", origin->trail);
         json_int(&w, "focus", origin->focus);
         json_obj_close(&w);
     }

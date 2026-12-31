@@ -252,18 +252,21 @@ static int session_queue_write(PlayerCore *core) {
     gen++;
     if (!gen) gen = 1;
 
-    char qanchor[1100], qlabel[640], qarg[640], qarg2[640];
+    char qanchor[1100], qlabel[640], qarg[640], qarg2[640], qtrail[800];
     session_queue_path_write(qanchor, sizeof(qanchor), anchor);
     session_queue_path_write(qlabel, sizeof(qlabel), core->queue.order_label);
     session_queue_path_write(qarg, sizeof(qarg), core->queue.origin.arg);
     session_queue_path_write(qarg2, sizeof(qarg2), core->queue.origin.arg2);
+    session_queue_path_write(qtrail, sizeof(qtrail), core->queue.origin.trail);
 
     fprintf(f, "version=%d\ngen=%u\ncustom=%d\nshuffled=%d\ncount=%d\ntotal=%d\n"
-               "seed=%u\nswap=%d\nanchor=%s\nlabel=%s\nokind=%d\noarg=%s\noarg2=%s\n",
+               "seed=%u\nswap=%d\nanchor=%s\nlabel=%s\nokind=%d\noarg=%s\noarg2=%s\n"
+               "oscroll=%d\nopscroll=%d\notrail=%s\n",
             SESSION_QUEUE_VERSION, gen, custom, core->queue.shuffled ? 1 : 0,
             count, n, (unsigned)core->queue.shuffle_seed,
             core->queue.shuffle_swap, qanchor, qlabel, core->queue.origin.kind,
-            qarg, qarg2);
+            qarg, qarg2, core->queue.origin.scroll_y,
+            core->queue.origin.parent_scroll_y, qtrail);
     for (int i = 0, written = 0; i < base_n && written < count; i++) {
         const LibraryTrack *t = library_get(base[i]);
         if (!t || !path_ok(t->path)) continue;
@@ -333,6 +336,13 @@ static int session_queue_load(SessionQueue *q) {
             session_queue_path_read(q->origin.arg, sizeof(q->origin.arg), value);
         } else if (!strcmp(key, "oarg2")) {
             session_queue_path_read(q->origin.arg2, sizeof(q->origin.arg2), value);
+        } else if (!strcmp(key, "oscroll")) {
+            q->origin.scroll_y = atoi(value);
+        } else if (!strcmp(key, "opscroll")) {
+            q->origin.parent_scroll_y = atoi(value);
+        } else if (!strcmp(key, "otrail")) {
+            session_queue_path_read(q->origin.trail, sizeof(q->origin.trail),
+                                    value);
         } else if (!strcmp(key, "base")) {
             if (!q->base || rows >= q->count) continue;
             char p[512];

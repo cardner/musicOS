@@ -67,17 +67,6 @@ typedef struct MfQueueItem {
 /* Fill `out` from replica row `index`; false when the row is not materialised. */
 bool mf_lib_make_queue_item(const MfClient *mf, int index, MfQueueItem *out);
 
-/* Optional "back to album/artist/folder" identity for a temporary queue
- * (same fields the daemon's QueueOrigin persists). */
-typedef struct MfQueueOrigin {
-    int32_t kind;
-    char arg[512];
-    char arg2[128];
-    int32_t scroll_y;
-    int32_t parent_scroll_y;
-    int32_t focus;
-} MfQueueOrigin;
-
 MfError mf_cmd_queue_set(MfClient *mf, const MfCommitPoint *commit,
                          const MfQueueItem *items, int count, int start,
                          const char *label, MfOpId *op_out);

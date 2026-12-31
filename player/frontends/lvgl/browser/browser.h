@@ -4,6 +4,7 @@
 #include "lvgl/lvgl.h"
 #include "frontends/lvgl/ui/ui_fonts.h"
 #include "frontends/lvgl/ui/ui_queue_origin.h"
+#include "musicos_frontend/mf_library.h"
 
 /* Full-content m3u / library / file browsers.
  *
@@ -67,6 +68,8 @@ int  browser_ui_open_origin(BrowserUI *b, const UiQueueOrigin *origin);
 /* Open the file browser at the parent directory of `file_path`. */
 void browser_ui_open_file_dir(BrowserUI *b, const char *file_path);
 void browser_ui_close(BrowserUI *b);
+/* The artist an album is listed under: album artist, else track artist. */
+const char *album_artist_name(const MfTrackInfo *t);
 int  browser_ui_is_open(const BrowserUI *b);
 /* From the 100 ms UI tick: rebind visible rows when a cover thumbnail lands. */
 void browser_ui_tick(BrowserUI *b);
