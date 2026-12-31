@@ -15,6 +15,7 @@
  * and page/pull.c uses the same macros. */
 
 #define TILE_COUNT QUICK_TILE_SLOTS
+#define QUICK_SUB_LEN 128
 
 struct QuickMenu {
     lv_obj_t *layer;
@@ -26,6 +27,10 @@ struct QuickMenu {
     lv_obj_t *tile_icon[TILE_COUNT];
     lv_obj_t *tile_label[TILE_COUNT];
     lv_obj_t *tile_sub[TILE_COUNT];
+    /* Last status line requested per tile.  LV_LABEL_LONG_DOT rewrites the
+     * label's own text in place ("On · Not conne..."), so comparing against
+     * lv_label_get_text() never matches a shortened line. */
+    char tile_sub_text[TILE_COUNT][QUICK_SUB_LEN];
 
     HomeTiles layout;
     int more;               /* the hidden tiles are on screen */
@@ -257,9 +262,13 @@ void quick_menu_set_tile_sub(QuickMenu *m, int index, const char *text) {
     if (!m || index < 0 || index >= TILE_COUNT || !m->tile_sub[index]) return;
     const char *val = text ? text : "";
     int has_sub = val[0] != 0;
-    const char *cur = lv_label_get_text(m->tile_sub[index]);
-    if (!cur || strcmp(cur, val) != 0)
+    char *last = m->tile_sub_text[index];
+    /* The status tick runs every second and lv_label_set_text() invalidates
+     * even for identical text, which would wake the settled GPU home page. */
+    if (strncmp(last, val, QUICK_SUB_LEN - 1) != 0) {
+        snprintf(last, QUICK_SUB_LEN, "%s", val);
         lv_label_set_text(m->tile_sub[index], val);
+    }
     if (m->tile_label[index])
         lv_obj_set_y(m->tile_label[index], has_sub ? 22 : 36);
     ui_set_hidden(m->tile_sub[index], !has_sub);

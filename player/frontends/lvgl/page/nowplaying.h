@@ -48,11 +48,14 @@ void nowplaying_set_track(NowPlaying *v, const char *album, const char *title,
                           const char *artist, const char *format_recolor,
                           int duration_s);
 
-/* Play/pause glyph and the marquee fade masks (they only show while playing). */
 /* Back to an empty player: blank metadata, "--:--" times. */
 void nowplaying_clear(NowPlaying *v);
 
+/* Play/pause glyph.  A long title only scrolls while playing. */
 void nowplaying_set_playing(NowPlaying *v, int playing);
+
+/* Screen dimmed or off: a long title stops scrolling until it is lit again. */
+void nowplaying_set_dimmed(NowPlaying *v, int dimmed);
 
 /* Progress bar, thumb, elapsed and total labels. */
 void nowplaying_set_progress(NowPlaying *v, int elapsed_s, int duration_s);
