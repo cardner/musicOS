@@ -27,7 +27,7 @@ static void fail(const char **code, const char **msg, const char *c,
 
 /* Read "indices":[...] plus the optional label/origin fields.  The array is
  * capped so a malformed client cannot make the daemon allocate wildly. */
-#define QUEUE_MAX_ROWS 20000
+#define QUEUE_MAX_ROWS LIBRARY_MAX_TRACKS
 
 static int collect_indices(const JsonVal *params, int *idx, int cap) {
     const JsonVal *arr = params ? json_get(params, "indices") : NULL;
@@ -83,7 +83,11 @@ static int queue_replace(RpcServer *srv, const JsonVal *params, int shuffled,
             fail(code, msg, "BAD_PARAMS", "uids must parallel indices");
             return -1;
         }
-        int found = library_find_uid(uid);
+        /* The index is almost always right; searching for every row would make
+         * a whole-library queue O(N^2). */
+        const LibraryTrack *hint = library_get(idx[i]);
+        int found = hint && uid[0] && !strcmp(hint->uid, uid)
+                        ? idx[i] : library_find_uid(uid);
         if (found < 0) {
             fail(code, msg, "STALE", "a queued track is no longer in the library");
             return -1;

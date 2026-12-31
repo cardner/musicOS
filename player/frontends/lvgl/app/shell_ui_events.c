@@ -249,6 +249,10 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
             sync_web_confirm_modal(&mf_view(g_mf)->web);
         } else if (ev->u.ext.domain == MF_EXT_REGION) {
             shell_region_apply();
+        } else if (ev->u.ext.domain == MF_EXT_OPT_USAGE && g_ui.settings) {
+            settings_ui_refresh_opt(g_ui.settings);
+        } else if (ev->u.ext.domain == MF_EXT_DSP && g_ui.settings) {
+            settings_ui_refresh_dsp(g_ui.settings);
         }
         break;
     case MF_EV_WEB_CONFIRM:
@@ -429,6 +433,15 @@ int on_activity(void *ctx) {
 void on_key(int keycode, void *ctx) {
     (void)on_activity(ctx);
     if (ctx) player_ui_key((PlayerUI *)ctx, keycode);
+}
+
+/* HOLD switch: say so when it moves, and again when it refuses a touch, or the
+ * screen just looks frozen.  A refused touch is not activity, so the panel
+ * still dims and turns off in a pocket. */
+void on_hold(void *ctx, int on, int moved) {
+    if (moved) LOG_I("key", "hold %s\n", on ? "on" : "off");
+    if (ctx && !g_screen_off)
+        ui_show_toast((PlayerUI *)ctx, TR(on ? STR_HOLD_ON : STR_HOLD_OFF));
 }
 
 void sync_key_capture(void) {

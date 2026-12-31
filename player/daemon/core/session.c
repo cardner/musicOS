@@ -30,7 +30,7 @@
 #include "daemon/storage/storage.h"
 
 #include <errno.h>
-#include <stdarg.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -171,8 +171,16 @@ typedef struct {
     char anchor[512];
     char label[128];
     QueueOrigin origin;
-    char (*base)[512];  /* count entries, malloc'd; NULL when count == 0 */
+    char **base;        /* count paths, malloc'd; NULL when count == 0 */
+    int alloc;          /* entries in base; count drops to the rows read */
 } SessionQueue;
+
+static void base_free(SessionQueue *q) {
+    for (int i = 0; q->base && i < q->alloc; i++) free(q->base[i]);
+    free(q->base);
+    q->base = NULL;
+    q->alloc = 0;
+}
 
 /* A newline in a path would break the line-based format (the state file has
  * the same limitation for `current=`).  Refuse the snapshot instead of writing
@@ -180,24 +188,6 @@ typedef struct {
 static int path_ok(const char *p) {
     if (!p || !p[0]) return 0;
     return !strchr(p, '\n') && !strchr(p, '\r');
-}
-
-static void buf_add(char **p, size_t *left, const char *fmt, ...)
-    __attribute__((format(printf, 3, 4)));
-
-/* Append to the growable snapshot buffer.  Truncation only happens if the
- * allocation was too small (it is sized from the row count), and then the file
- * simply stops early - the loader keeps the rows that made it. */
-static void buf_add(char **p, size_t *left, const char *fmt, ...) {
-    if (!*left) return;
-    va_list ap;
-    va_start(ap, fmt);
-    int n = vsnprintf(*p, *left, fmt, ap);
-    va_end(ap);
-    if (n < 0) { **p = 0; return; }
-    size_t used = (size_t)n < *left ? (size_t)n : *left - 1;
-    *p += used;
-    *left -= used;
 }
 
 /* Return codes: 0 written, 1 nothing worth saving (the whole library in
@@ -241,57 +231,57 @@ static int session_queue_write(PlayerCore *core) {
         if (t && path_ok(t->path)) snprintf(anchor, sizeof(anchor), "%s", t->path);
     }
 
-    size_t cap = 4096 + (size_t)count * 600;
-    char *buf = malloc(cap);
-    if (!buf) return QUEUE_WRITE_FAIL;
-    char *p = buf;
-    size_t left = cap;
-    buf[0] = 0;
+    char path[320], tmp[340];
+    session_queue_path(path, sizeof(path));
+    (void)mkdir(music_config_dir(), 0755);
+    snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd < 0) {
+        LOG_I("session", "cannot write queue snapshot (%d)\n", errno);
+        return QUEUE_WRITE_FAIL;
+    }
+    FILE *f = fdopen(fd, "wb");
+    if (!f) {
+        close(fd);
+        unlink(tmp);
+        return QUEUE_WRITE_FAIL;
+    }
 
     unsigned gen = g_queue_gen;
     if (!gen) gen = (unsigned)time(NULL);
     gen++;
     if (!gen) gen = 1;
 
-    buf_add(&p, &left, "version=%d\n", SESSION_QUEUE_VERSION);
-    buf_add(&p, &left, "gen=%u\n", gen);
-    buf_add(&p, &left, "custom=%d\n", custom);
-    buf_add(&p, &left, "shuffled=%d\n", core->queue.shuffled ? 1 : 0);
-    buf_add(&p, &left, "count=%d\n", count);
-    buf_add(&p, &left, "total=%d\n", n);
-    buf_add(&p, &left, "seed=%u\n", (unsigned)core->queue.shuffle_seed);
-    buf_add(&p, &left, "swap=%d\n", core->queue.shuffle_swap);
-    char qanchor[1100];
+    char qanchor[1100], qlabel[640], qarg[640], qarg2[640], qtrail[800];
     session_queue_path_write(qanchor, sizeof(qanchor), anchor);
-    buf_add(&p, &left, "anchor=%s\n", qanchor);
-    char qlabel[640], qarg[640], qarg2[640], qtrail[800];
     session_queue_path_write(qlabel, sizeof(qlabel), core->queue.order_label);
     session_queue_path_write(qarg, sizeof(qarg), core->queue.origin.arg);
     session_queue_path_write(qarg2, sizeof(qarg2), core->queue.origin.arg2);
-    buf_add(&p, &left, "label=%s\n", qlabel);
-    buf_add(&p, &left, "okind=%d\n", core->queue.origin.kind);
-    buf_add(&p, &left, "oarg=%s\n", qarg);
-    buf_add(&p, &left, "oarg2=%s\n", qarg2);
-    buf_add(&p, &left, "oscroll=%d\n", core->queue.origin.scroll_y);
-    buf_add(&p, &left, "opscroll=%d\n", core->queue.origin.parent_scroll_y);
     session_queue_path_write(qtrail, sizeof(qtrail), core->queue.origin.trail);
-    buf_add(&p, &left, "otrail=%s\n", qtrail);
+
+    fprintf(f, "version=%d\ngen=%u\ncustom=%d\nshuffled=%d\ncount=%d\ntotal=%d\n"
+               "seed=%u\nswap=%d\nanchor=%s\nlabel=%s\nokind=%d\noarg=%s\noarg2=%s\n"
+               "oscroll=%d\nopscroll=%d\notrail=%s\n",
+            SESSION_QUEUE_VERSION, gen, custom, core->queue.shuffled ? 1 : 0,
+            count, n, (unsigned)core->queue.shuffle_seed,
+            core->queue.shuffle_swap, qanchor, qlabel, core->queue.origin.kind,
+            qarg, qarg2, core->queue.origin.scroll_y,
+            core->queue.origin.parent_scroll_y, qtrail);
     for (int i = 0, written = 0; i < base_n && written < count; i++) {
         const LibraryTrack *t = library_get(base[i]);
         if (!t || !path_ok(t->path)) continue;
         char qpath[1100];
         session_queue_path_write(qpath, sizeof(qpath), t->path);
-        buf_add(&p, &left, "base=%s\n", qpath);
+        fprintf(f, "base=%s\n", qpath);
         written++;
     }
 
-    char path[320];
-    session_queue_path(path, sizeof(path));
-    (void)mkdir(music_config_dir(), 0755);
-    int rc = fsutil_write_atomic(path, buf, (size_t)(p - buf));
-    free(buf);
-    if (rc != 0) {
-        LOG_I("session", "cannot write queue snapshot (%d)\n", errno);
+    int ok = !ferror(f) && fflush(f) == 0 && fsync(fileno(f)) == 0;
+    if (fclose(f) != 0) ok = 0;
+    if (!ok || rename(tmp, path) != 0) {
+        int err = errno;
+        unlink(tmp);
+        LOG_I("session", "cannot write queue snapshot (%d)\n", err);
         return QUEUE_WRITE_FAIL;
     }
     g_queue_gen = gen;
@@ -325,10 +315,10 @@ static int session_queue_load(SessionQueue *q) {
             int n = atoi(value);
             if (n < 0) n = 0;
             if (n > LIBRARY_MAX_TRACKS) n = LIBRARY_MAX_TRACKS;
-            free(q->base);
+            base_free(q);
             q->base = n ? calloc((size_t)n, sizeof(*q->base)) : NULL;
             if (n && !q->base) goto bad;
-            q->count = n;
+            q->count = q->alloc = n;
             rows = 0;
         } else if (!strcmp(key, "total")) {
             q->total = atoi(value);
@@ -355,7 +345,10 @@ static int session_queue_load(SessionQueue *q) {
                                     value);
         } else if (!strcmp(key, "base")) {
             if (!q->base || rows >= q->count) continue;
-            session_queue_path_read(q->base[rows], sizeof(q->base[rows]), value);
+            char p[512];
+            session_queue_path_read(p, sizeof(p), value);
+            q->base[rows] = strdup(p);
+            if (!q->base[rows]) goto bad;
             rows++;
         }
     }
@@ -366,8 +359,7 @@ static int session_queue_load(SessionQueue *q) {
     return 0;
 bad:
     fclose(f);
-    free(q->base);
-    q->base = NULL;
+    base_free(q);
     q->count = 0;
     return -1;
 }
@@ -505,7 +497,7 @@ static void session_fallback(PlayerCore *core, int mode, unsigned gen) {
         core->playback.song = -1;   /* no current row: order_pos stays 0 */
         applied = session_queue_apply(core, &q);
     }
-    free(q.base);
+    base_free(&q);
 
     int idx = core->playback.song;
     if (applied && core->queue.order_count > 0) idx = core->queue.order[0];
@@ -574,7 +566,7 @@ static int session_try_apply(PlayerCore *core) {
     if (!queue_wait && g_pending_gen != 0 &&
         session_queue_load(&q) == 0 && q.gen == g_pending_gen)
         applied = session_queue_apply(core, &q);
-    free(q.base);
+    base_free(&q);
     if (!applied) core_queue_reset(core);
 
     core_select_index(core, idx, 0);
@@ -623,7 +615,7 @@ static int session_apply_queue(PlayerCore *core) {
     if (g_pending_gen != 0 &&
         session_queue_load(&q) == 0 && q.gen == g_pending_gen)
         applied = session_queue_apply(core, &q);
-    free(q.base);
+    base_free(&q);
 
     pending_clear();
     if (applied) {

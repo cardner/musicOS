@@ -195,13 +195,13 @@ void browser_build_row(UiList *l, int slot, lv_obj_t *row) {
     /* The folder glyph's ink sits ~1 px above its font box centre. */
     lv_obj_align(r->icon, LV_ALIGN_CENTER, 0, 1);
     r->title = ui_label_new(row, "", b->fonts->text_lg, C_STRONG, 108, 16);
-    ui_label_dot(r->title, 216, 34, LV_TEXT_ALIGN_LEFT);
+    ui_label_dot(r->title, 208, 34, LV_TEXT_ALIGN_LEFT);
     r->sub = ui_label_new(row, "", b->fonts->text_base, C_DIM, 108, 52);
     /* Stop before the right-aligned count so a long album artist cannot run
      * under "N 首" now that the count is vertically centred. */
-    ui_label_dot(r->sub, 222, 28, LV_TEXT_ALIGN_LEFT);
-    r->value = ui_label_new(row, "", b->fonts->text_base, C_MUTED, 340, 32);
-    ui_label_dot(r->value, 96, 28, LV_TEXT_ALIGN_RIGHT);
+    ui_label_dot(r->sub, 208, 28, LV_TEXT_ALIGN_LEFT);
+    r->value = ui_label_new(row, "", b->fonts->text_base, C_MUTED, 320, 32);
+    ui_label_dot(r->value, 116, 28, LV_TEXT_ALIGN_RIGHT);
     r->chevron = ui_label_new(row, LV_SYMBOL_RIGHT, ui_icon(24),
                               C_CHEVRON, 440, 34);
 
@@ -944,7 +944,9 @@ int browser_lib_stale(BrowserUI *b) {
 static int play_page_queue(BrowserUI *b, int clicked, int from_paths) {
     if (!b->hooks.set_queue || browser_lib_stale(b)) return 0;
     int start = 0;
-    int n = browser_queue_from_items(b->items, b->item_count, clicked,
+    int n = browser_full_track_queue(b, clicked, &start);
+    if (n <= 0)
+        n = browser_queue_from_items(b->items, b->item_count, clicked,
                                      from_paths, b->queue_buf,
                                      UI_LIB_MAX_TRACKS, &start);
     if (n <= 0) return 0;
@@ -958,7 +960,9 @@ static int play_page_queue(BrowserUI *b, int clicked, int from_paths) {
 static int shuffle_page_queue(BrowserUI *b) {
     if (!b || !b->hooks.set_queue_shuffled || browser_lib_stale(b)) return 0;
     int from_paths = b->page.type == BP_FILES_DIR;
-    int n = browser_queue_all_from_items(b->items, b->item_count, from_paths,
+    int n = browser_full_track_queue(b, -1, NULL);
+    if (n <= 0)
+        n = browser_queue_all_from_items(b->items, b->item_count, from_paths,
                                          b->queue_buf, UI_LIB_MAX_TRACKS);
     if (n <= 0) return 0;
     UiQueueOrigin origin = current_origin(b, 0);

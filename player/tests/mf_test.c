@@ -710,7 +710,7 @@ static int inproc_force_change(void *ctx) {
     /* Mirror what core_queue_set() does on the daemon side: a real
      * queue.changed event carrying the new epoch, so both channels exercise
      * the same "event changes the commit point" path. */
-    char buf[64 + 4096 * 8];
+    static char buf[2048 + 50000 * 8];
     JsonWriter w;
     json_init(&w, buf, sizeof(buf));
     json_obj_open(&w, NULL);
@@ -1627,15 +1627,15 @@ static void fault_suite(void) {
     mf_close(mf);
 }
 
-/* ADR-0100 Phase 1b leak/scale gate: 4096 tracks, 30 shadow resyncs.  Run
+/* ADR-0100 Phase 1b leak/scale gate: 50000 tracks, 30 shadow resyncs.  Run
  * alone under ASan/LSan (`make mf-leak-test`) so the SDK's allocator is the
  * only thing the leak checker sees. */
 static void replica_stress_test(void) {
-    printf("mf_test: replica stress 4096 tracks x 30 resyncs\n");
+    printf("mf_test: replica stress 50000 tracks x 30 resyncs\n");
     int sv[2];
     static Peer peer;
     CHECK(open_peer_pair(sv, &peer, "0123456789abcdef", 1, 1, 1) == 0);
-    peer.lib_total = 4096;
+    peer.lib_total = 50000;
     peer.lib_gen = 1;
     peer.snapshot_seq = 1;
     peer.event_seq = 1;
@@ -1655,12 +1655,12 @@ static void replica_stress_test(void) {
         peer_stop(&peer);
         return;
     }
-    CHECK(mf_lib_page_count(mf) == 4096);
-    CHECK(mf_lib_track_count(mf) == 4096);
+    CHECK(mf_lib_page_count(mf) == 50000);
+    CHECK(mf_lib_track_count(mf) == 50000);
     MfTrackInfo ti;
     CHECK(mf_lib_track_at(mf, 0, &ti));
-    CHECK(mf_lib_track_at(mf, 4095, &ti));
-    CHECK(!strcmp(ti.uid, "0000000000001000"));
+    CHECK(mf_lib_track_at(mf, 49999, &ti));
+    CHECK(!strcmp(ti.uid, "000000000000c350"));
     CHECK(mf_lib_ignored_dir_count(mf) == 1);
     CHECK(mf_lib_artist_count(mf) == 1);
 
@@ -1681,9 +1681,9 @@ static void replica_stress_test(void) {
             sleep_ms(1);
         }
         CHECK(online);
-        CHECK(mf_lib_page_count(mf) == 4096);
+        CHECK(mf_lib_page_count(mf) == 50000);
         CHECK(mf_lib_generation(mf) == (uint32_t)peer.lib_gen);
-        CHECK(mf_lib_track_at(mf, 4095, &ti));
+        CHECK(mf_lib_track_at(mf, 49999, &ti));
         CHECK(mf_lib_artist_count(mf) == 1);
         peer.event_seq = peer.snapshot_seq;
     }
@@ -2348,7 +2348,7 @@ int main(int argc, char **argv) {
     fault_suite();
     explicit_reconnect_test();
     review_regression_suite();
-    /* Phase 1b requires the 4096-track/30-resync stress in the default gate,
+    /* Phase 1b requires the 50000-track/30-resync stress in the default gate,
      * not only behind an opt-in flag. */
     replica_stress_test();
 

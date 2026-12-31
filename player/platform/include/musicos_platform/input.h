@@ -24,7 +24,8 @@ typedef enum MpInputKind {
     MP_IN_MOVE,       /* pointer move: x, y, pressed, timestamp_us */
     MP_IN_RELEASE,    /* pointer up:   x, y, pressed=false, timestamp_us */
     MP_IN_KEY,        /* evdev keycode (164/163/165/115/114/116...), repeat */
-    MP_IN_QUIT        /* window close / Esc quit on desktop or web */
+    MP_IN_QUIT,       /* window close / Esc quit on desktop or web */
+    MP_IN_HOLD        /* HOLD switch moved: pressed=true while engaged */
 } MpInputKind;
 
 typedef struct MpInputEvent {
@@ -59,7 +60,8 @@ int  mp_input_poll(MpInputEvent *out);
 
 /* Device-only: grab non-power hardware keys while the panel is on so the
  * frontend owns side-button focus; releasing returns blind operation to
- * musicosd.  No-op on host and wasm. */
+ * musicosd.  No-op on host and wasm.  Grabbing also re-reads the HOLD switch
+ * and queues MP_IN_HOLD when it moved while the keys were not ours. */
 void mp_input_set_key_grab(bool on);
 
 /* Pollable file descriptors for event-driven loops (-1 when unavailable). */
