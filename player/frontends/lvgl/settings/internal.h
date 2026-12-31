@@ -524,6 +524,8 @@ struct SettingsUI {
     int ignored_count;
     uint32_t ums_modal_ms;
     int ums_preview;
+    int ums_starting;       /* asked for, not reported by the daemon yet */
+    int ums_from_home;      /* opened by the main-menu tile */
     /* In-device volume-step calibration state (rows + running tone). */
     SettingsCal cal;
     PowerConfig power;

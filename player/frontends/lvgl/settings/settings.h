@@ -381,6 +381,9 @@ void settings_ui_back(SettingsUI *s);
 /* Full-screen UMS modal owns the surface: the settings GPU panel must stop so
  * the modal is not hidden behind its row-texture scene. */
 int settings_ui_ums_modal_active(const SettingsUI *s);
+/* Main-menu USB Storage tile, right after opening the "usb" page: start a
+ * session or show the running one.  Stopping it closes Settings again. */
+void settings_ui_ums_from_home(SettingsUI *s);
 /* The Bluetooth pairing modal / connection-details sheet are children of
  * s->overlay, not s->host; the GPU panel only draws host children, so it must
  * stop while either is open or the sheet is invisible. */

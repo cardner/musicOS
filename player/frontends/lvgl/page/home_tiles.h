@@ -12,12 +12,13 @@
 
 #include <stddef.h>
 
-/* Tile identities.  0..12 are the numbers ui.c routes by. */
+/* Tile identities.  0..13 are the numbers ui.c routes by. */
 #define QUICK_TILE_BACK 12   /* "Back to ...": where the queue was picked */
-#define HOME_TILE_COUNT 13   /* tiles the user can arrange */
-#define QUICK_TILE_MORE 13   /* opens the hidden tiles */
-#define QUICK_TILE_MAIN 14   /* first tile there: back to the main menu */
-#define QUICK_TILE_SLOTS 15
+#define QUICK_TILE_UMS 13    /* USB storage mode */
+#define HOME_TILE_COUNT 14   /* tiles the user can arrange */
+#define QUICK_TILE_MORE 14   /* opens the hidden tiles */
+#define QUICK_TILE_MAIN 15   /* first tile there: back to the main menu */
+#define QUICK_TILE_SLOTS 16
 
 /* Longest text home_tiles_format() writes, with the terminator. */
 #define HOME_TILES_TEXT 128
