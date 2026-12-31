@@ -83,6 +83,8 @@ Request parameters: `protocol_version: 2` (integer, must equal `2`), `client` (s
 | `system.shutdown` | W | Initiate clean power-off (acceptance ≠ completion) |
 | `system.enter_ums` | W | Request entering USB Mass Storage export |
 | `system.switch_frontend` | W | Request launcher hot-swap by manifest `id` (or registered canonical path) in `/etc/musicos/frontends.json` |
+| `system.opt_usage` | R | On-demand `/opt3` (or host state dir) partition usage and per-category breakdown (firmware, cache, library, add-ons, settings, system) |
+| `system.opt_reset` | W | Selective reset of user-chosen `/opt3` categories (`cache`, `library`, `addons`, `settings`; optional `reboot`, default `1`; `primary` / `controller` only) |
 | `playback.play` | W | Start playback |
 | `playback.pause` | W | Pause playback |
 | `playback.toggle` | W | Toggle play/pause |

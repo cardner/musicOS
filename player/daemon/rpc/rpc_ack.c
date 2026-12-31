@@ -84,7 +84,7 @@ int rpc_method_is_mutating(const char *method) {
         "power.get", "power.battery", "volume.get", "settings.get",
         "settings.schema", "eq.get", "display.get", "region.get", "bt.get", "wifi.get",
         "airplay.get", "web.get",
-        "state.snapshot", "system.info", "queue.get", "storage.get",
+        "state.snapshot", "system.info", "system.opt_usage", "queue.get", "storage.get",
         "usbdac.get", "usbdac.scope", "btsink.get", "btsink.scope",
         "route.get", "artwork.resolve",
         "loudness.get", "library.stats", "library.scan_status",
@@ -129,6 +129,7 @@ int rpc_method_is_mutating(const char *method) {
            !strcmp(method, "library.set_dir_ignored") ||
            !strcmp(method, "loudness.request") ||
            !strcmp(method, "system.switch_frontend") ||
+           !strcmp(method, "system.opt_reset") ||
            !strncmp(method, "system.shutdown", 15) ||
            !strncmp(method, "system.enter_ums", 16);
 }

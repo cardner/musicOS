@@ -71,6 +71,7 @@ typedef enum {
     PAGE_REBUILD,
     PAGE_ADVANCED,
     PAGE_LOGS,
+    PAGE_OPT_STORAGE,
     PAGE_TOUCH_TEST,
     PAGE_LOG_VIEW,
     PAGE_OPTION
@@ -382,6 +383,24 @@ typedef struct {              /* PAGE_REGION / LANG / TZ / TIME */
     lv_obj_t *time_vals[5];
 } SettingsRegionRefs;
 
+typedef struct {              /* PAGE_OPT_STORAGE */
+    lv_obj_t *summary_title;
+    lv_obj_t *summary_pct;
+    lv_obj_t *summary_sub;
+    lv_obj_t *usage_bar;
+    SettingsRow row_firmware;
+    SettingsRow row_system;
+    SettingsRow row_cache;
+    SettingsRow row_library;
+    SettingsRow row_addons;
+    SettingsRow row_settings;
+    lv_obj_t *sw_cache;
+    lv_obj_t *sw_library;
+    lv_obj_t *sw_addons;
+    lv_obj_t *sw_settings;
+    lv_obj_t *reset_btn;
+} SettingsOptRefs;
+
 typedef struct {              /* PAGE_ADVANCED / PAGE_TOUCH_TEST */
     lv_obj_t *touch60_switch;
     lv_obj_t *touch60_modal;
@@ -436,6 +455,7 @@ struct SettingsUI {
         SettingsWebRefs web;
         SettingsRegionRefs region;
         SettingsAdvancedRefs advanced;
+        SettingsOptRefs opt;
     } pg;
 
     /* Overlay modals live under s->overlay, not s->host.  They are not in the
@@ -449,6 +469,7 @@ struct SettingsUI {
     lv_obj_t *airplay_modal;
     lv_obj_t *web_modal;
     lv_obj_t *touch60_modal;
+    lv_obj_t *opt_reset_modal;
     UiNumPad *volume_step_numpad;
     UiTextPad *wifi_pwd_pad;
     UiTextPad *airplay_pin_pad;
@@ -473,6 +494,7 @@ struct SettingsUI {
     SettingsWebStatus web;
     SettingsWebStatus web_rendered;
     SettingsRegionStatus region;
+    SettingsOptUsage opt_usage;
     int region_edit_tm[5];  /* year, month (1..12), day (1..31), hour, min */
     char wifi_target_ssid[SETTINGS_WIFI_SSID];
     char airplay_last_id[SETTINGS_AIRPLAY_ID];
@@ -625,6 +647,11 @@ void build_advanced(SettingsUI *s);
 void build_touch_test(SettingsUI *s);
 void build_logs(SettingsUI *s);
 void build_log_view(SettingsUI *s);
+void build_opt_storage(SettingsUI *s);
+void refresh_opt_storage(SettingsUI *s);
+void opt_reset_close_modal(SettingsUI *s);
+int  opt_reset_modal_active(const SettingsUI *s);
+int  opt_reset_handle_back(SettingsUI *s);
 
 void build_storage(SettingsUI *s);
 void build_ignored(SettingsUI *s);

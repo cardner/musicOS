@@ -551,3 +551,40 @@ int periph_btsink_set_power(PlayerUI *ui, int on) {
     MfOpId op = 0;
     return mf_cmd_btsink_set(ui->mf, on ? true : false, &op) == MF_OK ? 1 : -1;
 }
+
+void periph_opt_usage(PlayerUI *ui, SettingsOptUsage *out) {
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+    const MfView *v = view_of(ui);
+    if (!v || !v->opt_usage.present) return;
+    const MfOptUsageView *o = &v->opt_usage;
+    out->present = 1;
+    out->available = o->available ? 1 : 0;
+    snprintf(out->root, sizeof(out->root), "%s", o->root);
+    out->total_bytes = o->total_bytes > 0 ? (unsigned long long)o->total_bytes : 0ULL;
+    out->used_bytes = o->used_bytes > 0 ? (unsigned long long)o->used_bytes : 0ULL;
+    out->free_bytes = o->free_bytes > 0 ? (unsigned long long)o->free_bytes : 0ULL;
+    out->firmware_bytes = o->firmware_bytes > 0 ? (unsigned long long)o->firmware_bytes : 0ULL;
+    out->cache_bytes = o->cache_bytes > 0 ? (unsigned long long)o->cache_bytes : 0ULL;
+    out->library_bytes = o->library_bytes > 0 ? (unsigned long long)o->library_bytes : 0ULL;
+    out->addons_bytes = o->addons_bytes > 0 ? (unsigned long long)o->addons_bytes : 0ULL;
+    out->settings_bytes = o->settings_bytes > 0 ? (unsigned long long)o->settings_bytes : 0ULL;
+    out->system_bytes = o->system_bytes > 0 ? (unsigned long long)o->system_bytes : 0ULL;
+}
+
+int periph_opt_usage_refresh(PlayerUI *ui) {
+    if (!ui || !ui->mf) return -1;
+    return mf_opt_usage_refresh(ui->mf) == MF_OK ? 1 : -1;
+}
+
+int periph_opt_reset(PlayerUI *ui, unsigned mask) {
+    if (!ui || !ui->mf) return -1;
+    uint32_t mf_mask = 0;
+    if (mask & SETTINGS_OPT_RESET_CACHE) mf_mask |= MF_OPT_RESET_CACHE;
+    if (mask & SETTINGS_OPT_RESET_LIBRARY) mf_mask |= MF_OPT_RESET_LIBRARY;
+    if (mask & SETTINGS_OPT_RESET_ADDONS) mf_mask |= MF_OPT_RESET_ADDONS;
+    if (mask & SETTINGS_OPT_RESET_SETTINGS) mf_mask |= MF_OPT_RESET_SETTINGS;
+    if (!mf_mask) return -1;
+    MfOpId op = 0;
+    return mf_cmd_opt_reset(ui->mf, mf_mask, true, &op) == MF_OK ? 1 : -1;
+}

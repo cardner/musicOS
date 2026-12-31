@@ -544,6 +544,10 @@ void mf__handle_response(MfClient *mf, MfRequest *req, const JsonVal *root) {
     case MF_REQ_FRONTEND_PREFS:
         mf__handle_prefs_response(mf, op, root, errv);
         break;
+    case MF_REQ_OPT_USAGE:
+        if (mf->sync == MF_SYNC_ONLINE)
+            mf__apply_domain(mf, kind, res ? res : root, errv);
+        break;
     case MF_REQ_CALL:
     default:
         handle_call(mf, op, root, errv);

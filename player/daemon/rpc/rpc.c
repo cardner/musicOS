@@ -168,6 +168,7 @@ static int rpc_method_counts_as_activity(const char *method) {
         "usbdac.set",        "storage.mount",     "storage.unmount",
         "storage.ums",       "storage.set_auto_mount",
         "system.enter_ums",  "system.shutdown",   "system.switch_frontend",
+        "system.opt_reset",
         /* library */
         "library.scan",      "library.set_dir_ignored",
         NULL,

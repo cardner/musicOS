@@ -170,6 +170,7 @@ int rpc_m_library_list(RpcServer *srv, RpcClient *c, const JsonVal *params,
 int rpc_m_artwork_resolve(RpcServer *srv, RpcClient *c, const JsonVal *params,
                           JsonWriter *out, const char **err_code,
                           const char **err_msg);
+void artwork_shutdown(void);
 int rpc_m_audio_set_mix(RpcServer *srv, RpcClient *c,
                              const JsonVal *params, JsonWriter *out,
                              const char **code, const char **msg);
