@@ -1,6 +1,5 @@
 /* app_peripherals.c - see app_peripherals.h. */
 #include "frontends/lvgl/app/app_peripherals.h"
-#include "frontends/lvgl/browser/browser.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -341,24 +340,9 @@ int periph_region_ntp_sync(PlayerUI *ui) {
 
 #define SHELL_PREFS_NS "shell"
 
-/* Stored names and settings-page labels, in ArtistList order. */
-static const char *const k_artist_list_vals[ARTIST_LIST_COUNT] = {
-    "album_artist", "artist",
-};
-static const char *const k_artist_list_labels[ARTIST_LIST_COUNT] = {
-    "Album Artist", "Artist",
-};
-
-static int artist_list_of(const MfPrefSnapshot *snap) {
-    const char *val = mf_pref_get_str(snap, "artist_list", "");
-    for (int i = 0; i < ARTIST_LIST_COUNT; i++)
-        if (!strcmp(val, k_artist_list_vals[i])) return i;
-    return ARTIST_LIST_ALBUM_ARTIST;
-}
-
 void periph_shell_prefs_register(PlayerUI *ui) {
     if (!ui || !ui->mf) return;
-    MfPrefItemDesc items[3];
+    MfPrefItemDesc items[2];
     memset(items, 0, sizeof(items));
     items[0].key = "lockscreen";
     items[0].title = "Lock Screen on Wake";
@@ -370,17 +354,9 @@ void periph_shell_prefs_register(PlayerUI *ui) {
     items[1].group = "Power";
     items[1].type = MF_PREF_BOOL;
     items[1].def_bool = true;
-    items[2].key = "artist_list";
-    items[2].title = "List Artists by";
-    items[2].group = "Library";
-    items[2].type = MF_PREF_ENUM;
-    items[2].def_str = k_artist_list_vals[ARTIST_LIST_ALBUM_ARTIST];
-    items[2].enum_values = k_artist_list_vals;
-    items[2].enum_labels = k_artist_list_labels;
-    items[2].enum_count = ARTIST_LIST_COUNT;
     MfOpId op = 0;
     (void)mf_cmd_frontend_settings_register(ui->mf, SHELL_PREFS_NS,
-                                            "musicOS Shell", items, 3, &op);
+                                            "musicOS Shell", items, 2, &op);
 }
 
 void periph_shell_prefs_sync(PlayerUI *ui) {
@@ -389,11 +365,6 @@ void periph_shell_prefs_sync(PlayerUI *ui) {
     if (!snap || strcmp(snap->ns, SHELL_PREFS_NS) != 0) return;
     ui->lockscreen_enabled = mf_pref_get_bool(snap, "lockscreen", true) ? 1 : 0;
     ui->battery_pct_visible = mf_pref_get_bool(snap, "battery_pct", true) ? 1 : 0;
-    int list = artist_list_of(snap);
-    if (list != ui->artist_list) {
-        ui->artist_list = list;
-        browser_ui_artist_list_changed(ui->browser);
-    }
     statusbar_set_battery_pct_visible(ui->statusbar, ui->battery_pct_visible);
     gpu_home_mark_dirty(GPU_HOME_DIRTY_STATUS);
     player_ui_statusbar_dirty();
@@ -434,24 +405,6 @@ int periph_battery_pct_set(PlayerUI *ui, int on) {
     gpu_home_mark_dirty(GPU_HOME_DIRTY_STATUS);
     player_ui_statusbar_dirty();
     return 1;
-}
-
-int periph_artist_list_get(PlayerUI *ui) {
-    return ui ? ui->artist_list : ARTIST_LIST_ALBUM_ARTIST;
-}
-
-/* The list on screen changes even if the choice cannot be saved right now. */
-void periph_artist_list_set(PlayerUI *ui, int list) {
-    if (!ui || list < 0 || list >= ARTIST_LIST_COUNT) return;
-    ui->artist_list = list;
-    if (!ui->mf) return;
-    MfPrefEntry e;
-    memset(&e, 0, sizeof(e));
-    snprintf(e.key, sizeof(e.key), "artist_list");
-    e.val.type = MF_PREF_ENUM;
-    snprintf(e.val.sval, sizeof(e.val.sval), "%s", k_artist_list_vals[list]);
-    MfOpId op = 0;
-    (void)mf_cmd_frontend_prefs_set(ui->mf, SHELL_PREFS_NS, &e, 1, &op);
 }
 
 static UsbDacState usbdac_state_of(const char *s) {
@@ -597,4 +550,41 @@ int periph_btsink_set_power(PlayerUI *ui, int on) {
     if (!ui || !ui->mf) return -1;
     MfOpId op = 0;
     return mf_cmd_btsink_set(ui->mf, on ? true : false, &op) == MF_OK ? 1 : -1;
+}
+
+void periph_opt_usage(PlayerUI *ui, SettingsOptUsage *out) {
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+    const MfView *v = view_of(ui);
+    if (!v || !v->opt_usage.present) return;
+    const MfOptUsageView *o = &v->opt_usage;
+    out->present = 1;
+    out->available = o->available ? 1 : 0;
+    snprintf(out->root, sizeof(out->root), "%s", o->root);
+    out->total_bytes = o->total_bytes > 0 ? (unsigned long long)o->total_bytes : 0ULL;
+    out->used_bytes = o->used_bytes > 0 ? (unsigned long long)o->used_bytes : 0ULL;
+    out->free_bytes = o->free_bytes > 0 ? (unsigned long long)o->free_bytes : 0ULL;
+    out->firmware_bytes = o->firmware_bytes > 0 ? (unsigned long long)o->firmware_bytes : 0ULL;
+    out->cache_bytes = o->cache_bytes > 0 ? (unsigned long long)o->cache_bytes : 0ULL;
+    out->library_bytes = o->library_bytes > 0 ? (unsigned long long)o->library_bytes : 0ULL;
+    out->addons_bytes = o->addons_bytes > 0 ? (unsigned long long)o->addons_bytes : 0ULL;
+    out->settings_bytes = o->settings_bytes > 0 ? (unsigned long long)o->settings_bytes : 0ULL;
+    out->system_bytes = o->system_bytes > 0 ? (unsigned long long)o->system_bytes : 0ULL;
+}
+
+int periph_opt_usage_refresh(PlayerUI *ui) {
+    if (!ui || !ui->mf) return -1;
+    return mf_opt_usage_refresh(ui->mf) == MF_OK ? 1 : -1;
+}
+
+int periph_opt_reset(PlayerUI *ui, unsigned mask) {
+    if (!ui || !ui->mf) return -1;
+    uint32_t mf_mask = 0;
+    if (mask & SETTINGS_OPT_RESET_CACHE) mf_mask |= MF_OPT_RESET_CACHE;
+    if (mask & SETTINGS_OPT_RESET_LIBRARY) mf_mask |= MF_OPT_RESET_LIBRARY;
+    if (mask & SETTINGS_OPT_RESET_ADDONS) mf_mask |= MF_OPT_RESET_ADDONS;
+    if (mask & SETTINGS_OPT_RESET_SETTINGS) mf_mask |= MF_OPT_RESET_SETTINGS;
+    if (!mf_mask) return -1;
+    MfOpId op = 0;
+    return mf_cmd_opt_reset(ui->mf, mf_mask, true, &op) == MF_OK ? 1 : -1;
 }

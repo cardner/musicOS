@@ -60,7 +60,8 @@ static int scan_db_prepare(sqlite3 *db, ScanDb *sd) {
         " FROM tracks WHERE path=?",
         -1, &sd->lookup, NULL) != SQLITE_OK) goto fail;
     if (sqlite3_prepare_v2(db,
-        "UPDATE tracks SET last_seen_scan=?, present=1, ignored=? WHERE id=?",
+        "UPDATE tracks SET last_seen_scan=?, present=1, ignored=?, cover_path=?"
+        " WHERE id=?",
         -1, &sd->seen, NULL) != SQLITE_OK) goto fail;
     if (sqlite3_prepare_v2(db,
         "INSERT INTO tracks("
@@ -496,6 +497,7 @@ void *scanner_thread(void *arg) {
         db_ok = 0;
     }
 
+    FolderCover cover = { 0 };
     int added = 0, updated = 0, failed = 0, skipped = 0;
     for (int i = 0; i < list.n; i++) {
         if (__atomic_load_n(&g_lib.stop, __ATOMIC_ACQUIRE)) break;
@@ -536,7 +538,8 @@ void *scanner_thread(void *arg) {
                     scan_db_begin(&sd);
                     sqlite3_bind_int(sd.seen, 1, scan_id);
                     sqlite3_bind_int(sd.seen, 2, it->ignored ? 1 : 0);
-                    sqlite3_bind_int(sd.seen, 3, old_id);
+                    folder_cover_bind(sd.seen, 3, it->path, &cover);
+                    sqlite3_bind_int(sd.seen, 4, old_id);
                     sqlite3_step(sd.seen);
                     sqlite3_reset(sd.seen);
                     sqlite3_clear_bindings(sd.seen);

@@ -114,8 +114,39 @@ void       ui_theme_set_mode(UiThemeMode mode);
  * unknown (the active palette stays unchanged). */
 int        ui_theme_set_name(const char *name);
 
-/* theme.conf ("theme=light").  load returns 0 when a value was applied, -1
- * when the file is missing or unreadable; save writes atomically. */
+/* Accent presets.  An accent replaces the UI_C_ACCENT* roles of whichever
+ * table is active, plus the right scope trace when the two would look alike;
+ * UI_ACCENT_AMBER is the tables' own colour.  The order is display order only:
+ * theme.conf stores the name. */
+typedef enum {
+    UI_ACCENT_AMBER = 0,
+    UI_ACCENT_ORANGE,
+    UI_ACCENT_YELLOW,
+    UI_ACCENT_GREEN,
+    UI_ACCENT_TEAL,
+    UI_ACCENT_BLUE,
+    UI_ACCENT_VIOLET,
+    UI_ACCENT_ROSE,
+    UI_ACCENT_CUSTOM,     /* the user's own colour, see below */
+    UI_ACCENT_COUNT
+} UiAccent;
+
+UiAccent   ui_theme_accent(void);
+void       ui_theme_set_accent(UiAccent accent);
+/* The colour `accent` would have in the active mode, for the picker. */
+uint32_t   ui_theme_accent_rgb(UiAccent accent);
+
+/* UI_ACCENT_CUSTOM: the 0xRRGGBB the user picked, exactly as picked.  It is
+ * kept while a preset is active, so switching back finds it again. */
+uint32_t   ui_theme_custom(void);
+void       ui_theme_set_custom(uint32_t rgb);
+/* `rgb` as it would be shown in the active mode: moved towards white (dark) or
+ * black (light) just far enough to stay readable on C_BG. */
+uint32_t   ui_theme_readable(uint32_t rgb);
+
+/* theme.conf ("theme=light", "accent=blue", "custom=ff8800").  load returns 0
+ * when a value was applied, -1 when the file is missing, unreadable or has
+ * nothing usable; save writes all keys atomically. */
 int        ui_theme_load(const char *path);
 int        ui_theme_save(const char *path);
 

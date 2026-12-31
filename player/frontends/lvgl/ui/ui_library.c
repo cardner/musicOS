@@ -131,7 +131,10 @@ static int title_order_cmp(const void *pa, const void *pb) {
 typedef struct {
     int rows[UI_LIB_MAX_TRACKS];
     int n;
-    MfCommitPoint at;
+    /* what the rows were sorted from */
+    const MfClient *mf;
+    uint32_t gen;
+    char inst[MF_MAX_DAEMON_INSTANCE];
 } Order;
 
 /* Pages used to sort their matches on every open, which takes seconds on the
@@ -139,11 +142,12 @@ typedef struct {
 static const int *cached_order(Order *o, int by_title, int *count) {
     int total = g_mf ? mf_lib_page_count(g_mf) : 0;
     if (total > UI_LIB_MAX_TRACKS) total = UI_LIB_MAX_TRACKS;
+    uint32_t gen = g_mf ? mf_lib_generation(g_mf) : 0;
     MfCommitPoint now;
     memset(&now, 0, sizeof(now));
     if (g_mf) now = mf_commit_point(g_mf);
-    if (o->n != total || o->at.library_generation != now.library_generation ||
-        strcmp(o->at.daemon_instance, now.daemon_instance) != 0) {
+    if (o->mf != g_mf || o->n != total || o->gen != gen ||
+        strcmp(o->inst, now.daemon_instance) != 0) {
         SortRow *rows = total > 0 ? malloc((size_t)total * sizeof(*rows)) : NULL;
         if (total > 0 && !rows) {
             *count = 0;
@@ -164,7 +168,9 @@ static const int *cached_order(Order *o, int by_title, int *count) {
         for (int i = 0; i < total; i++) o->rows[i] = rows[i].index;
         free(rows);
         o->n = total;
-        o->at = now;
+        o->mf = g_mf;
+        o->gen = gen;
+        snprintf(o->inst, sizeof(o->inst), "%s", now.daemon_instance);
         LOG_I("library", "sorted %d tracks by %s\n", total,
               by_title ? "title" : "album artist");
     }

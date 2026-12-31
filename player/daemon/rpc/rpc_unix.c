@@ -71,7 +71,6 @@ static int unix_write(RpcClient *c, const char *buf, size_t len, int nonblock) {
             return -1;
         }
         off += (size_t)n;
-        waits = 0;
     }
     return 0;
 }
