@@ -72,7 +72,8 @@ typedef enum MfReqKind {
     MF_REQ_PLAYLIST_TRACKS,
     MF_REQ_POWER_CONFIG,
     MF_REQ_LOUDNESS,
-    MF_REQ_FRONTEND_PREFS
+    MF_REQ_FRONTEND_PREFS,
+    MF_REQ_OPT_USAGE
 } MfReqKind;
 
 /* One outstanding request.  Kept until its response arrives (or the

@@ -54,6 +54,7 @@ void artwork_shutdown(void);
 #include "shared/log.h"
 #include "shared/fsutil.h"
 #include "shared/pathcfg.h"
+#include "daemon/storage/opt_state.h"
 #include "daemon/storage/storage.h"
 #include "daemon/audio/volume_state.h"
 
@@ -474,9 +475,11 @@ void daemon_stop(MusicosDaemon *d) {
      * core_stop() resets elapsed and saves again, so the old order wrote the
      * progress to zero on every clean shutdown (2026-12-03 review P1-12). */
     audio_stop();
-    session_save(&d->core);
-    volume_state_flush();
-    audio_settings_flush();
+    if (!opt_state_is_resetting()) {
+        session_save(&d->core);
+        volume_state_flush();
+        audio_settings_flush();
+    }
     core_eq_service_shutdown();
     loudness_shutdown();
     artwork_shutdown();

@@ -157,7 +157,14 @@ typedef uint32_t MfDirtyFlags;
 #define MF_DIRTY_REGION (1u << 14)
 #define MF_DIRTY_AIRPLAY (1u << 15)
 #define MF_DIRTY_WEB (1u << 16)
+#define MF_DIRTY_OPT_USAGE (1u << 17)
 #define MF_DIRTY_ALL 0xffffffffu
+
+/* Selective /opt3 reset category bitmask for mf_cmd_opt_reset(). */
+#define MF_OPT_RESET_CACHE (1u << 0)
+#define MF_OPT_RESET_LIBRARY (1u << 1)
+#define MF_OPT_RESET_ADDONS (1u << 2)
+#define MF_OPT_RESET_SETTINGS (1u << 3)
 
 /* Complete commit point (spec V01): two snapshots are the same generation if
  * and only if all three fields match.  local_seq is the connection watermark

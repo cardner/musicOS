@@ -162,6 +162,9 @@ int library_rebuild(void);
  * append-only snapshot into its final order. */
 void library_finalize_scan(void);
 
+/* Stop any active background scan and close the SQLite handle cleanly. */
+void library_shutdown(void);
+
 void library_shutdown(void);
 
 #endif
