@@ -314,4 +314,9 @@ void rpc_client_send_result(RpcServer *srv, RpcClient *c, const char *id,
 unsigned rpc_server_request_seq(RpcServer *srv);
 unsigned rpc_server_touch_pokes(RpcServer *srv);
 
+/* Daemon-side decoded RGBA artwork cache (rpc_art_cache.c). */
+void rpc_art_cache_path(const char *path, int side, char *out, size_t cap);
+int  rpc_art_cache_ready(const char *file, size_t want);
+int  rpc_art_cache_build(const char *path, int side);
+
 #endif /* PLAYER_CORE_RPC_INTERNAL_H */

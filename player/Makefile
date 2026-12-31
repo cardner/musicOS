@@ -151,7 +151,7 @@ CORESRCS := \
 	daemon/core/daemon.c daemon/core/daemon_poll.c daemon/core/daemon_scope.c \
 	daemon/core/daemon_stop.c daemon/core/daemon_power.c \
 	daemon/rpc/rpc.c daemon/rpc/rpc_unix.c daemon/rpc/rpc_inproc.c \
-	daemon/rpc/rpc_methods.c daemon/rpc/rpc_media.c daemon/rpc/rpc_power.c \
+	daemon/rpc/rpc_methods.c daemon/rpc/rpc_media.c daemon/rpc/rpc_art_cache.c daemon/rpc/rpc_power.c \
 	daemon/rpc/rpc_route.c daemon/rpc/rpc_bt.c daemon/rpc/rpc_wifi.c daemon/rpc/rpc_airplay.c daemon/rpc/rpc_web.c daemon/rpc/rpc_usbdac.c \
 	daemon/rpc/rpc_eq.c daemon/rpc/rpc_btsink.c daemon/rpc/rpc_storage.c \
 	daemon/rpc/rpc_dirs.c daemon/rpc/rpc_queue.c daemon/rpc/rpc_display.c daemon/rpc/rpc_region.c \

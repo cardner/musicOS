@@ -111,18 +111,23 @@ static int order_cmp(const void *pa, const void *pb) {
 const int *ui_lib_order(int *count) {
     static int order[UI_LIB_MAX_TRACKS];
     static int n;
-    static MfCommitPoint at;
+    static const MfClient *at_mf;
+    static uint32_t at_gen;
+    static char at_inst[MF_MAX_DAEMON_INSTANCE];
     int total = g_mf ? mf_lib_page_count(g_mf) : 0;
     if (total > UI_LIB_MAX_TRACKS) total = UI_LIB_MAX_TRACKS;
+    uint32_t gen = g_mf ? mf_lib_generation(g_mf) : 0;
     MfCommitPoint now;
     memset(&now, 0, sizeof(now));
     if (g_mf) now = mf_commit_point(g_mf);
-    if (n != total || at.library_generation != now.library_generation ||
-        strcmp(at.daemon_instance, now.daemon_instance) != 0) {
+    if (at_mf != g_mf || n != total || at_gen != gen ||
+        strcmp(at_inst, now.daemon_instance) != 0) {
         for (int i = 0; i < total; i++) order[i] = i;
         if (total > 1) qsort(order, (size_t)total, sizeof(order[0]), order_cmp);
+        at_mf = g_mf;
         n = total;
-        at = now;
+        at_gen = gen;
+        snprintf(at_inst, sizeof(at_inst), "%s", now.daemon_instance);
     }
     *count = n;
     return order;
