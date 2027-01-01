@@ -29,6 +29,7 @@ int volume_fader_get_cb(void *ctx, int source);
 void volume_fader_set_cb(void *ctx, int source, int gain_q20);
 int volume_mix_active_cb(void *ctx);
 int volume_trim_cb(void *ctx);
+int volume_loudness_on_cb(void *ctx);
 void volume_toggle_loudness_cb(void *ctx);
 int volume_level_cb(void *ctx);
 int volume_ext_trim_cb(void *ctx);

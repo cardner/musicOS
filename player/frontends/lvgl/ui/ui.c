@@ -846,6 +846,7 @@ int player_ui_init(PlayerUI *ui, const char *font_path) {
         .mix_active = volume_mix_active_cb,
         .trim_db_x100 = volume_trim_cb,
         .ext_trim_db_x100 = volume_ext_trim_cb,
+        .loudness_on = volume_loudness_on_cb,
         .toggle_loudness = volume_toggle_loudness_cb,
         .get_level = volume_level_cb,
         .clip_take = volume_clip_cb,

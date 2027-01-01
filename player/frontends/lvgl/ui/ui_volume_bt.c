@@ -51,7 +51,7 @@ void volume_set_cb(void *ctx, int value) {
 }
 
 /* ADR-0091 D7: the rest of the popup's hooks - key step for the focused
- * master fader, source faders, the loudness trim chip, the meter points and
+ * master fader, source faders, the loudness switch, the meter points and
  * the external source name. */
 void volume_adjust_cb(void *ctx, int dir) {
     PlayerUI *ui = (PlayerUI *)ctx;
@@ -87,14 +87,26 @@ int volume_trim_cb(void *ctx) {
     return ui_audio_track_trim_db_x100();
 }
 
+/* Through the settings, like the Sound page: a change is read back there,
+ * while volume.loudness only follows with the next volume step. */
+#define LOUDNESS_KEY "sound.loudness"
+
+int volume_loudness_on_cb(void *ctx) {
+    PlayerUI *ui = (PlayerUI *)ctx;
+    const MfSettingsSchema *set = ui && ui->mf ? mf_settings_schema(ui->mf) : NULL;
+    for (int i = 0; set && i < set->count; i++)
+        if (!strcmp(set->items[i].key, LOUDNESS_KEY)) return set->items[i].value;
+    const MfView *v = ui_view(ui);
+    return v && v->volume.loudness;
+}
+
 void volume_toggle_loudness_cb(void *ctx) {
     PlayerUI *ui = (PlayerUI *)ctx;
     if (!ui) return;
-    const MfView *v = ui_view(ui);
-    int on = v ? !v->volume.loudness : 1;
+    int on = !volume_loudness_on_cb(ui);
     if (ui->mf) {
         MfOpId op = 0;
-        (void)mf_cmd_set_loudness(ui->mf, on != 0, &op);
+        (void)mf_cmd_settings_set(ui->mf, LOUDNESS_KEY, on, &op);
         return;
     }
     /* Review P2: go through the runtime policy (recomputes source gains),
