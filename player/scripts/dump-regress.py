@@ -64,7 +64,9 @@ ANIMATED = {
 
 STATES = [
     "default", "compact", "expanded", "mini", "playlist", "scanning",
-    "power-dialog", "volume",
+    "power-dialog", "volume", "trackinfo", "lockscreen",
+    "sync-copy", "sync-plain", "sync-quiet", "sync-scan", "sync-done",
+    "sync-stopped",
     "settings", "settings-about", "settings-device-info", "settings-storage",
     "settings-stats",
     "settings-region", "settings-display", "settings-power", "settings-dim",
@@ -508,6 +510,8 @@ def main():
     ap.add_argument("--bin", default=None,
                     help="frontend binary to render (default: musicos-player-host, "
                          "or musicos-shell-host with --shell)")
+    ap.add_argument("--theme", choices=["dark", "light"], default="dark",
+                    help="palette to render with --shell (default dark)")
     ap.add_argument("--width", type=int, default=480,
                     help="dump width in pixels (default 480)")
     ap.add_argument("--height", type=int, default=800,
@@ -549,6 +553,9 @@ def main():
             shutil.rmtree(run_dir)
         os.makedirs(run_dir)
         SHELL_CTX = shell_setup(fixtures, run_dir)
+        # The shell reads theme.conf next to the database.
+        with open(os.path.join(run_dir, "theme.conf"), "w") as f:
+            f.write("theme=%s\n" % args.theme)
         env = SHELL_CTX["env"]
         env["SDL_VIDEODRIVER"] = "offscreen"
         env["MUSICOS_SOCK"] = SHELL_CTX["sock"]
