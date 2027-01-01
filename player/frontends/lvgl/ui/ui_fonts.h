@@ -64,6 +64,7 @@ typedef struct {
     const lv_font_t *icon_xl;   /* 28 px */
     const lv_font_t *icon_2xl;  /* 32 px */
     const lv_font_t *icon_3xl;  /* 40 px */
+    const lv_font_t *icon_hero; /* 60 px, play and pause only */
 
     /* 1 when the text faces are FreeType objects that must be deleted. */
     int freetype;
@@ -76,9 +77,12 @@ typedef struct {
     int chain_len;
 } UiFonts;
 
+/* Icons LVGL has no LV_SYMBOL_* for (see ui/fonts/gen-icons.py). */
+#define UI_ICON_CASSETTE "\xEE\x80\x80"
+
 /* Icon face for a design-size in px (14/16/20/24/28/32/40): the 2x UI needs
  * bigger symbol glyphs, so pages must ask here instead of hardcoding a
- * lv_font_montserrat_XX. */
+ * ui_icons_XX face. */
 const lv_font_t *ui_icon(int design_px);
 
 /* 112 px (xl = 0) or 176 px digits, for the percentage in the sync ring and

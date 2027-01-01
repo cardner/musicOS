@@ -137,11 +137,11 @@ static void chooser_build(Visualizer *v) {
     lv_obj_set_style_bg_color(line, C_LINE_SOFT, 0);
     lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
 
-    chooser_row(v, card, 78, VIS_MODE_SCOPE, LV_SYMBOL_AUDIO,
+    chooser_row(v, card, 78, VIS_MODE_SCOPE, LV_SYMBOL_VIDEO,
                 TR(STR_VIS_MODE_SCOPE), TR(STR_VIS_SCOPE_SUB));
     chooser_row(v, card, 172, VIS_MODE_FFT, LV_SYMBOL_BARS,
                 TR(STR_VIS_MODE_FFT), TR(STR_VIS_FFT_SUB));
-    chooser_row(v, card, 266, VIS_MODE_TAPE, LV_SYMBOL_VIDEO,
+    chooser_row(v, card, 266, VIS_MODE_TAPE, UI_ICON_CASSETTE,
                 TR(STR_VIS_MODE_TAPE), TR(STR_VIS_TAPE_SUB));
 
     ui_button(card, 24, 386, 384, 48, TR(STR_CANCEL), v->fonts->text_base,

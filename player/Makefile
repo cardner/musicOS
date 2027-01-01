@@ -351,8 +351,7 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/ui/ui_transition.c frontends/lvgl/ui/ui_gpu_bridge.c \
                  frontends/lvgl/ui/power_ui.c frontends/lvgl/ui/web_confirm_ui.c \
                  frontends/lvgl/ui/bt_addon_ui.c frontends/lvgl/ui/dsp_addon_ui.c \
-                 frontends/lvgl/ui/fonts/symbols_56.c frontends/lvgl/ui/fonts/symbols_64.c \
-                 frontends/lvgl/ui/fonts/symbols_80.c \
+                 frontends/lvgl/ui/fonts/icons.c frontends/lvgl/ui/fonts/icons_2x.c \
                  frontends/lvgl/ui/assets/note_icon.c frontends/lvgl/ui/assets/airplay_icon.c \
                  frontends/lvgl/ui/assets/wifi_icon.c \
                  frontends/lvgl/ui/cover_thumbs.c \
@@ -641,9 +640,7 @@ WASM_CORE_SRCS := $(filter-out $(WASM_CORE_EXCLUDE),$(HOST_CORE_SRCS))
 WASM_CORE_CFLAGS := $(filter-out -I$(LVGL_DIR) -I$(LVGL_DIR)/include -I$(LVGL_DIR)/src -DLV_CONF_INCLUDE_SIMPLE,$(WASM_FLAGS))
 # The wasm frontend is the same full-UI shell as desktop, with wasm presenter
 # and input drivers (always 1x / 480x800, so drop 2x-only symbol font faces).
-WASM_2X_FONT_SRCS := frontends/lvgl/ui/fonts/symbols_56.c \
-                     frontends/lvgl/ui/fonts/symbols_64.c \
-                     frontends/lvgl/ui/fonts/symbols_80.c
+WASM_2X_FONT_SRCS := frontends/lvgl/ui/fonts/icons_2x.c
 WASM_SHELL_UI_SRCS := $(filter-out $(HOST_GPU_SRCS) $(WIRESRCS) $(HOST_CORE_SRCS) $(WASM_2X_FONT_SRCS),$(SHELL_UI_SRCS))
 WASM_APP_SRCS  := $(WASM_SHELL_UI_SRCS) platform/inproc/shell_inproc.c \
                   platform/sim/bt_sim.c platform/sim/wifi_sim.c platform/sim/airplay_sim.c platform/sim/btsink_sim.c platform/sim/usbdac_sim.c \
