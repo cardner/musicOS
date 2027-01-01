@@ -17,6 +17,7 @@
 #include "frontends/lvgl/ui/gpu_home.h"
 #include "frontends/lvgl/ui/ui_art.h"
 #include "frontends/lvgl/ui/ui_internal.h"
+#include "frontends/lvgl/ui/ui_sortname.h"
 #include "frontends/lvgl/ui/web_confirm_ui.h"
 #include "frontends/lvgl/ui/bt_addon_ui.h"
 #include "frontends/lvgl/ui/dsp_addon_ui.h"
@@ -474,6 +475,7 @@ void shell_region_apply(void) {
         gpu_home_mark_dirty(GPU_HOME_DIRTY_STATUS);
     }
     if (!i18n_has_override()) {
+        ui_name_set_locale(cfg.locale);
         I18nLang want = I18N_LANG_ZH_CN;
         if (i18n_parse_lang(cfg.locale, &want) == 0 && want != i18n_lang()) {
             i18n_set_lang(want);
