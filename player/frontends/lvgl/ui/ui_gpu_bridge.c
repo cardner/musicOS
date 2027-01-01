@@ -184,11 +184,11 @@ void home_gpu_stop(PlayerUI *ui)
 }
 
 /* 1 when the active GPU scene has nothing to redraw, so the app loop can poll
- * slowly instead of at 3 ms.  Only the home scene can idle: the others always
- * have a moving cursor/highlight. */
+ * slowly instead of at 3 ms.  Only home and the settings panel can idle: the
+ * others always have a moving cursor/highlight. */
 int player_ui_gpu_idle(const PlayerUI *ui) {
     (void)ui;
-    return gpu_home_active() && gpu_home_idle();
+    return (gpu_home_active() && gpu_home_idle()) || gpu_panel_idle();
 }
 
 int player_ui_gpu_active(const PlayerUI *ui) {
@@ -292,8 +292,9 @@ int player_ui_gpu_frame(PlayerUI *ui, double now_ms) {
             bar_pressed_seen = bar_pressed;
             last_hdr = 0;
         }
-        double iv = (player_ui_status_animating() || bar_pressed) ? 33.0 : 1000.0;
-        if (last_hdr == 0 || now_ms - last_hdr >= iv) {
+        int moving = player_ui_status_animating() || bar_pressed;
+        if (last_hdr == 0 || (moving && now_ms - last_hdr >= 33.0) ||
+            (gpu_panel_strip_stale() && now_ms - last_hdr >= 1000.0)) {
             last_hdr = now_ms;
             if (display_lv()) {
                 overlay_tex_hide(1);

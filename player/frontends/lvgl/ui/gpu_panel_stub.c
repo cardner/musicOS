@@ -14,6 +14,8 @@ int gpu_panel_open_sheet(lv_obj_t *bg, lv_obj_t *host, const UiFonts *fonts,
 int gpu_panel_is_sheet(void) { return 0; }
 void gpu_panel_close(void) {}
 int gpu_panel_active(void) { return 0; }
+int gpu_panel_idle(void) { return 0; }
+int gpu_panel_strip_stale(void) { return 0; }
 int gpu_panel_context_stale(void) { return 0; }
 int gpu_panel_frame(double now_ms) { (void)now_ms; return 0; }
 void gpu_panel_mark(const lv_obj_t *obj) { (void)obj; }
