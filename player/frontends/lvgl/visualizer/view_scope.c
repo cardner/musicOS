@@ -148,7 +148,7 @@ static void line(VisScene *s, float x0, float y0, float x1, float y1, uint32_t r
 /* From the wave to the middle line, fading out on the way. */
 static void fill(VisScene *s, float x0, float y0, float x1, float y1, float mid,
                  float half, uint32_t rgb) {
-    if ((y0 < mid) != (y1 < mid)) {
+    if ((y0 - mid) * (y1 - mid) < 0) {
         float x = x0 + (x1 - x0) * (mid - y0) / (y1 - y0);
         if (x - x0 > 0.01f) fill(s, x0, y0, x, mid, mid, half, rgb);
         if (x1 - x > 0.01f) fill(s, x, mid, x1, y1, mid, half, rgb);
