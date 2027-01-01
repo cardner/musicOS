@@ -67,9 +67,41 @@ static void delete_faces(UiFonts *fonts) {
         fonts->text_lg = fonts->text_xl = NULL;
 }
 
+/* FreeType callback saved on first face creation so curly quotes in CJK-only
+ * fonts (e.g. Source Han Sans / Noto Sans CJK, where U+2018/2019/201C/201D
+ * carry fullwidth em-boxes without OpenType `palt`) can be trimmed to
+ * proportional widths without touching Latin-first fonts. */
+static bool (*g_ft_get_glyph_dsc)(const lv_font_t *font,
+                                  lv_font_glyph_dsc_t *dsc_out,
+                                  uint32_t letter, uint32_t letter_next);
+
+static bool ft_get_glyph_dsc_palt(const lv_font_t *font,
+                                  lv_font_glyph_dsc_t *dsc_out,
+                                  uint32_t letter, uint32_t letter_next) {
+    if (!g_ft_get_glyph_dsc ||
+        !g_ft_get_glyph_dsc(font, dsc_out, letter, letter_next))
+        return false;
+    if ((letter == 0x2018u || letter == 0x2019u ||
+         letter == 0x201Cu || letter == 0x201Du) &&
+        dsc_out->box_w > 0 &&
+        (uint32_t)dsc_out->adv_w * 3u >= (uint32_t)font->line_height * 2u &&
+        (uint32_t)dsc_out->box_w * 2u <= (uint32_t)dsc_out->adv_w) {
+        int pad = font->line_height >= 36 ? 2 : 1;
+        dsc_out->ofs_x = (int16_t)pad;
+        dsc_out->adv_w = (uint16_t)(dsc_out->box_w + 2 * pad);
+    }
+    return true;
+}
+
 static lv_font_t *make_face(const char *path, int px) {
-    return lv_freetype_font_create(path, LV_FREETYPE_FONT_RENDER_MODE_BITMAP, px,
-                                   LV_FREETYPE_FONT_STYLE_NORMAL);
+    lv_font_t *f = lv_freetype_font_create(path,
+                                           LV_FREETYPE_FONT_RENDER_MODE_BITMAP,
+                                           px, LV_FREETYPE_FONT_STYLE_NORMAL);
+    if (f && f->get_glyph_dsc && f->get_glyph_dsc != ft_get_glyph_dsc_palt) {
+        g_ft_get_glyph_dsc = f->get_glyph_dsc;
+        f->get_glyph_dsc = ft_get_glyph_dsc_palt;
+    }
+    return f;
 }
 
 static UiFonts *g_live;
