@@ -249,7 +249,7 @@ $(BUILD)/present_selftest.o: frontends/lvgl/app/present_selftest.c platform/incl
 
 # Every translation unit that calls a Mali/EGL symbol must be listed here, or
 # a new call site links against a stub that does not exist yet (P1-07).
-EGL_STUB_SRCS := $(PRESENT) frontends/lvgl/visualizer/gpu_fft.c frontends/lvgl/ui/gpu_browser.c \
+EGL_STUB_SRCS := $(PRESENT) frontends/lvgl/visualizer/gpu_draw.c frontends/lvgl/ui/gpu_browser.c \
                  frontends/lvgl/ui/overlay_tex.c frontends/lvgl/ui/gpu_panel.c \
                  frontends/lvgl/ui/gpu_home.c frontends/lvgl/ui/gl_common.c \
                  frontends/lvgl/ui/ui_theme.c frontends/classic/classic_gpu.c \
@@ -344,6 +344,7 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/app/app_btsink_wiring.c frontends/lvgl/app/display_lvgl.c \
                  frontends/lvgl/ui/ui_library.c frontends/lvgl/ui/ui_sortname.c frontends/lvgl/ui/ui_art.c frontends/lvgl/ui/ui_audio.c \
                  frontends/lvgl/ui/ui.c frontends/lvgl/ui/ui_playback.c frontends/lvgl/ui/ui_volume_bt.c \
+                 frontends/lvgl/ui/ui_visualizer.c frontends/lvgl/ui/ui_transport.c \
                  frontends/lvgl/ui/ui_module_dummy.c \
                  frontends/lvgl/ui/ui_fonts.c frontends/lvgl/ui/ui_scale.c frontends/lvgl/ui/ui_input.c \
                  frontends/lvgl/ui/ui_list.c frontends/lvgl/ui/ui_rowmap.c frontends/lvgl/ui/ui_list_row.c frontends/lvgl/ui/gpu_row.c \
@@ -390,7 +391,9 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/visualizer/ui.c frontends/lvgl/visualizer/canvas.c \
                  frontends/lvgl/visualizer/spectrum.c frontends/lvgl/visualizer/view_scope.c \
                  frontends/lvgl/visualizer/view_fft.c frontends/lvgl/visualizer/view_tape.c \
-                 frontends/lvgl/visualizer/gpu_fft.c \
+                 frontends/lvgl/visualizer/gpu_draw.c frontends/lvgl/visualizer/scene.c \
+                 frontends/lvgl/visualizer/paint.c frontends/lvgl/visualizer/cassette.c \
+                 frontends/lvgl/visualizer/controls.c frontends/lvgl/visualizer/chooser.c \
                  shared/wire/eq_math.c shared/eq_profile.c \
                  shared/display_config.c shared/region_config.c shared/power_config.c \
                  shared/i18n.c \
@@ -631,10 +634,10 @@ WASM_LVGL_OBJS := $(patsubst $(LVGL_DIR)/src/%.c,$(WASM_BUILD)/lvgl/%.o,$(LVGL_S
 # and platform/wasm/present_sdl2.c provides no present_gpu_* implementation.
 HOST_GPU_SRCS := frontends/lvgl/ui/gpu_home.c frontends/lvgl/ui/gpu_browser.c \
                  frontends/lvgl/ui/gpu_panel.c frontends/lvgl/ui/gl_common.c \
-                 frontends/lvgl/ui/overlay_tex.c frontends/lvgl/visualizer/gpu_fft.c
+                 frontends/lvgl/ui/overlay_tex.c frontends/lvgl/visualizer/gpu_draw.c
 WASM_GPU_SRCS := frontends/lvgl/ui/gpu_home_stub.c frontends/lvgl/ui/gpu_browser_stub.c \
                  frontends/lvgl/ui/gpu_panel_stub.c frontends/lvgl/ui/gl_common_stub.c \
-                 frontends/lvgl/ui/overlay_tex_stub.c frontends/lvgl/visualizer/gpu_fft_stub.c
+                 frontends/lvgl/ui/overlay_tex_stub.c frontends/lvgl/visualizer/gpu_draw_stub.c
 
 # The browser has no AF_UNIX transport.  The daemon itself runs in-process on
 # the same core, hooked to the shell through RpcInproc (daemon/core/daemon.c inproc

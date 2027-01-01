@@ -3,18 +3,13 @@
 #include "frontends/lvgl/ui/gpu_home.h"
 #include "frontends/lvgl/ui/ui_scale.h"
 #include "frontends/lvgl/ui/ui_theme.h"
+#include "frontends/lvgl/ui/ui_transport.h"
 #include "frontends/lvgl/ui/ui_widgets.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-/* Play modes, mirrored from ui.c: the repeat glyph depends on them. */
-#define MODE_PAUSE   0
-#define MODE_SEQ     1
-#define MODE_SHUFFLE 2
-#define MODE_ONE     3
 
 /* Widths of the text beside the cover: in the middle, and with the two
  * buttons of the mini row at the right edge. */
@@ -28,7 +23,6 @@
 #define BAR_H        5
 #define TIMES_Y      (BAR_Y + 16)
 #define THUMB        18
-#define CONTROLS_H   96
 
 struct NowPlaying {
     lv_obj_t *layer;   /* the player layer this view lives in */
@@ -55,22 +49,14 @@ struct NowPlaying {
 
     /* transport */
     lv_obj_t *transport;
-    lv_obj_t *controls;
     lv_obj_t *elapsed_label;
     lv_obj_t *total_label;
     lv_obj_t *format_expanded;
     lv_obj_t *progress_bar;
     lv_obj_t *progress_thumb;
     lv_obj_t *seek_area;
-    lv_obj_t *btn_shuffle;
-    lv_obj_t *shuffle_icon;
-    lv_obj_t *btn_prev;
-    lv_obj_t *btn_play;
-    lv_obj_t *play_icon;
-    lv_obj_t *btn_next;
-    lv_obj_t *btn_repeat;
-    lv_obj_t *repeat_icon;
-    lv_obj_t *repeat_badge;
+    UiTransport buttons;
+    UiTransportHooks keys;
 
     /* A long title only scrolls while playing on a lit screen. */
     int playing_cache;
@@ -218,31 +204,6 @@ static void place_thumb(NowPlaying *v, int per_mille) {
                    BAR_Y + (BAR_H - THUMB) / 2);
 }
 
-static void cb_toggle(lv_event_t *e) {
-    NowPlaying *v = (NowPlaying *)lv_event_get_user_data(e);
-    if (v && v->hooks.on_toggle) v->hooks.on_toggle(v->hooks.ctx);
-}
-
-static void cb_prev(lv_event_t *e) {
-    NowPlaying *v = (NowPlaying *)lv_event_get_user_data(e);
-    if (v && v->hooks.on_prev) v->hooks.on_prev(v->hooks.ctx);
-}
-
-static void cb_next(lv_event_t *e) {
-    NowPlaying *v = (NowPlaying *)lv_event_get_user_data(e);
-    if (v && v->hooks.on_next) v->hooks.on_next(v->hooks.ctx);
-}
-
-static void cb_list(lv_event_t *e) {
-    NowPlaying *v = (NowPlaying *)lv_event_get_user_data(e);
-    if (v && v->hooks.on_list) v->hooks.on_list(v->hooks.ctx);
-}
-
-static void cb_mode(lv_event_t *e) {
-    NowPlaying *v = (NowPlaying *)lv_event_get_user_data(e);
-    if (v && v->hooks.on_mode) v->hooks.on_mode(v->hooks.ctx);
-}
-
 static void cb_seek(lv_event_t *e) {
     NowPlaying *v = (NowPlaying *)lv_event_get_user_data(e);
     if (!v) return;
@@ -325,29 +286,12 @@ static void make_transport(NowPlaying *v) {
     lv_obj_add_event_cb(v->seek_area, cb_seek, LV_EVENT_PRESSING, v);
     lv_obj_add_event_cb(v->seek_area, cb_seek, LV_EVENT_RELEASED, v);
 
-    lv_obj_t *controls = ui_obj_new(tr, 14, 0, UI_SCREEN_W - 28, CONTROLS_H);
-    v->controls = controls;
-    lv_obj_set_flex_flow(controls, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(controls, LV_FLEX_ALIGN_SPACE_BETWEEN,
-                          LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(controls, 0, 0);
-
-    v->btn_shuffle = ui_icon_button(controls, 0, 0, 76, 84, LV_SYMBOL_LIST, 32,
-                                    C_MUTED, cb_list, v);
-    v->shuffle_icon = lv_obj_get_child(v->btn_shuffle, 0);
-    v->btn_prev = ui_icon_button(controls, 0, 0, 84, 84, LV_SYMBOL_PREV, 40,
-                                 C_TEXT, cb_prev, v);
-    v->btn_play = ui_icon_button(controls, 0, 0, 100, CONTROLS_H,
-                                 LV_SYMBOL_PAUSE, 60, C_ACCENT, cb_toggle, v);
-    v->play_icon = lv_obj_get_child(v->btn_play, 0);
-    v->btn_next = ui_icon_button(controls, 0, 0, 84, 84, LV_SYMBOL_NEXT, 40,
-                                 C_TEXT, cb_next, v);
-    v->btn_repeat = ui_icon_button(controls, 0, 0, 76, 84, LV_SYMBOL_LOOP, 32,
-                                   C_MUTED, cb_mode, v);
-    v->repeat_icon = lv_obj_get_child(v->btn_repeat, 0);
-    v->repeat_badge = ui_label_new_overflow(v->btn_repeat, "×", ui_icon(14),
-                                            C_MUTED, 0, 0);
-    lv_obj_align(v->repeat_badge, LV_ALIGN_CENTER, 20, 14);
+    v->keys = (UiTransportHooks){
+        .on_list = v->hooks.on_list, .on_prev = v->hooks.on_prev,
+        .on_toggle = v->hooks.on_toggle, .on_next = v->hooks.on_next,
+        .on_mode = v->hooks.on_mode, .ctx = v->hooks.ctx,
+    };
+    ui_transport(&v->buttons, tr, 14, 0, UI_TRANSPORT_W, &v->keys);
 }
 
 /* ------------------------------------------------------------------ */
@@ -406,7 +350,7 @@ void nowplaying_clear(NowPlaying *v) {
 void nowplaying_set_playing(NowPlaying *v, int playing) {
     if (!v) return;
     v->playing_cache = playing;
-    lv_label_set_text(v->play_icon, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+    ui_transport_set_playing(&v->buttons, playing);
     marquee_apply(v, 0);
     marquee_apply(v, 1);
 }
@@ -432,38 +376,7 @@ void nowplaying_set_progress(NowPlaying *v, int elapsed_s, int duration_s) {
 }
 
 void nowplaying_set_mode(NowPlaying *v, int play_mode) {
-    if (!v) return;
-    const char *icon = LV_SYMBOL_LOOP;
-    const char *badge = NULL;
-    lv_color_t color = C_MUTED;
-    switch (play_mode) {
-    case MODE_PAUSE:
-        icon = LV_SYMBOL_LOOP;
-        badge = "×";
-        break;
-    case MODE_SEQ:
-        icon = LV_SYMBOL_RIGHT;
-        color = C_TEXT;
-        break;
-    case MODE_SHUFFLE:
-        icon = LV_SYMBOL_SHUFFLE;
-        color = C_ACCENT;
-        break;
-    case MODE_ONE:
-        icon = LV_SYMBOL_LOOP;
-        badge = "1";
-        color = C_ACCENT;
-        break;
-    }
-    lv_label_set_text(v->repeat_icon, icon);
-    lv_obj_set_style_text_color(v->repeat_icon, color, 0);
-    if (badge) {
-        lv_label_set_text(v->repeat_badge, badge);
-        lv_obj_set_style_text_color(v->repeat_badge, color, 0);
-        ui_set_hidden(v->repeat_badge, 0);
-    } else {
-        ui_set_hidden(v->repeat_badge, 1);
-    }
+    if (v) ui_transport_set_mode(&v->buttons, play_mode);
 }
 
 /* `opa` 0..1 on one object of the home scene. */
@@ -521,8 +434,8 @@ void nowplaying_set_pull(NowPlaying *v, double pull, int cover_size,
     /* Bar, times and buttons. */
     lv_obj_set_y(v->transport,
                  172 - BAR_Y + (int)(379.0 * down - 86.0 * m + 0.5) + extra);
-    lv_obj_set_y(v->controls, BAR_Y + 42 + (int)(11.0 * down - 34.0 * m + 0.5));
-    fade(v->controls, 1.0 - 2.0 * m);
+    lv_obj_set_y(v->buttons.row, BAR_Y + 42 + (int)(11.0 * down - 34.0 * m + 0.5));
+    fade(v->buttons.row, 1.0 - 2.0 * m);
     fade(v->progress_thumb, 1.0 - 2.0 * m);
     fade(v->elapsed_label, 1.0 - 4.0 * m);
     fade(v->total_label, 1.0 - 4.0 * m);
@@ -540,7 +453,7 @@ void nowplaying_gpu_parts(const NowPlaying *v, NowPlayingGpuParts *out)
     if (!out) return;
     memset(out, 0, sizeof *out);
     if (!v) return;
-    out->controls = v->controls;
+    out->controls = v->buttons.row;
     out->elapsed = v->elapsed_label;
     out->total = v->total_label;
     out->format = v->format_expanded;

@@ -103,4 +103,9 @@ void ui_volume_refresh(PlayerUI *ui);
 void home_gpu_stop(PlayerUI *ui);
 void library_sync_order(PlayerUI *ui);
 
+/* ui_visualizer.c */
+void ui_visualizer_create(PlayerUI *ui);
+/* In order, shuffle, repeat one, stop after this song. */
+void ui_cycle_mode(PlayerUI *ui);
+
 #endif /* PLAYER_UI_UI_MODULE_H */

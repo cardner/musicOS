@@ -383,54 +383,6 @@ static void quick_tile_cb(void *ctx, int idx) {
 }
 
 /* Visualizer hooks: the page is a pure view of the current player state. */
-static void visualizer_get_playback_cb(void *ctx, VisPlayback *out) {
-    PlayerUI *ui = (PlayerUI *)ctx;
-    if (!out) return;
-    memset(out, 0, sizeof(*out));
-    const MfView *v = ui ? ui_view(ui) : NULL;
-    if (!v) return;
-    const MfTrackInfo *t =
-        v->playback.song >= 0 ? ui_lib_borrow(v->playback.song) : NULL;
-    if (t) {
-        snprintf(out->title, sizeof(out->title), "%s", t->title);
-        i18n_localize(t->artist, out->artist, sizeof(out->artist));
-        out->sample_rate = t->sample_rate;
-    }
-    out->elapsed = (int)(v->playback.position_ms / 1000);
-    out->duration = (int)(v->playback.duration_ms / 1000);
-    if (out->duration <= 0 && t) out->duration = (int)(t->duration_ms / 1000);
-    out->playing = v->playback.playing ? 1 : 0;
-}
-
-static int visualizer_display_paused_cb(void *ctx) {
-    (void)ctx;
-    return display_is_paused();
-}
-
-static void visualizer_get_options_cb(void *ctx, VisOptions *out) {
-    PlayerUI *ui = (PlayerUI *)ctx;
-    if (!out) return;
-    memset(out, 0, sizeof(*out));
-    out->keep_screen_on = 1;
-    if (ui && ui->power_get_config) {
-        PowerConfig cfg;
-        memset(&cfg, 0, sizeof(cfg));
-        ui->power_get_config(ui->power_config_ctx, &cfg);
-        out->high_fps = cfg.vis_high_fps ? 1 : 0;
-        out->keep_screen_on = cfg.vis_keep_awake ? 1 : 0;
-    }
-}
-
-static void visualizer_enter_cb(void *ctx, int mode) {
-    (void)ctx;
-    (void)mode;
-}
-
-static void visualizer_exit_cb(void *ctx, int mode) {
-    (void)ctx;
-    (void)mode;
-}
-
 /* Now-playing view hooks: the view renders, these keep the player state. */
 static void nowplaying_toggle_cb(void *ctx) {
     player_ui_toggle_play((PlayerUI *)ctx);
@@ -450,8 +402,7 @@ static void nowplaying_list_cb(void *ctx) {
     else playlist_view_close(ui->playlist);
 }
 
-static void nowplaying_mode_cb(void *ctx) {
-    PlayerUI *ui = (PlayerUI *)ctx;
+void ui_cycle_mode(PlayerUI *ui) {
     if (!ui) return;
     /* The order/repeat state machine lives in the daemon core; this shell only
      * renders the result through the mode event. */
@@ -465,6 +416,8 @@ static void nowplaying_mode_cb(void *ctx) {
         return;
     }
 }
+
+static void nowplaying_mode_cb(void *ctx) { ui_cycle_mode(ctx); }
 
 static void nowplaying_seek_preview_cb(void *ctx, int x, int w) {
     PlayerUI *ui = (PlayerUI *)ctx;
@@ -899,15 +852,7 @@ int player_ui_init(PlayerUI *ui, const char *font_path) {
     ui->toast = toast_create(ui->root, &ui->fonts);
     if (ui->toast) overlay_tex_register(toast_obj(ui->toast));
 
-    VisualizerHooks vishooks = {
-        .get_playback = visualizer_get_playback_cb,
-        .on_enter = visualizer_enter_cb,
-        .on_exit = visualizer_exit_cb,
-        .display_paused = visualizer_display_paused_cb,
-        .get_options = visualizer_get_options_cb,
-        .ctx = ui,
-    };
-    ui->visualizer = visualizer_ui_create(ui->root, &ui->fonts, &vishooks);
+    ui_visualizer_create(ui);
 
     update_mode_ui(ui);
     ui_volume_refresh(ui);
@@ -1036,31 +981,6 @@ void player_ui_debug_scan_indicator(PlayerUI *ui, int x) {
 
 int player_ui_visualizer_keep_screen_on(const PlayerUI *ui) {
     return ui && visualizer_ui_keep_screen_on(ui->visualizer);
-}
-
-void player_ui_open_visualizer(PlayerUI *ui) {
-    if (!ui || !ui->visualizer) return;
-    /* Exclusive USB DAC / BT sink owns the output, so the local tap carries
-     * silence.  In a mix session the local stream is still mixed in and its
-     * tap is live, so the fullscreen visualizer stays available
-     * (2026-11-24 review AUD-06). */
-    if (ui_audio_external_output_active() && !ui_mix_is_open()) {
-        ui_show_toast(ui, TR(STR_UI_VIS_EXT_BUSY));
-        return;
-    }
-    if (ui->eq && eq_ui_is_open(ui->eq)) eq_ui_close(ui->eq);
-    visualizer_ui_open_chooser(ui->visualizer);
-}
-
-void player_ui_debug_visualizer(PlayerUI *ui, const char *state) {
-    if (!ui || !ui->visualizer) return;
-    visualizer_ui_set_demo(ui->visualizer, state);
-}
-
-void player_ui_debug_visualizer_fps(PlayerUI *ui, const char *state, int high_fps) {
-    if (!ui || !ui->visualizer) return;
-    visualizer_ui_set_demo(ui->visualizer, state);
-    visualizer_ui_set_bench_fps(ui->visualizer, high_fps);
 }
 
 /* The song-info sheet clears its open flag as soon as the close animation

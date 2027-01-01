@@ -89,6 +89,8 @@ STATES = [
     # visualizer demo frames are fixed (no wall-clock animation)
     "visualizer", "visualizer-chooser", "visualizer-scope",
     "visualizer-fft", "visualizer-tape",
+    "visualizer-scope-keys", "visualizer-fft-keys", "visualizer-tape-keys",
+    "visualizer-scope-paused", "visualizer-fft-paused",
     # EQ page: deterministic demo state for both views, the open band,
     # exact-value keypad and named per-headphone profile sheet.
     "eq", "eq-pro", "eq-pro-detail", "eq-pro-preamp",
@@ -103,7 +105,8 @@ STATES = [
 # STATES because only the hardware-accelerated pages are composited on the GPU;
 # the modal/sheet states are deliberately left on the software path (UI-95).
 GPU_STATES = ["compact", "expanded", "mini", "playlist", "library-tracks",
-              "settings", "visualizer-fft"]
+              "settings", "visualizer-fft", "visualizer-fft-keys",
+              "visualizer-scope", "visualizer-tape", "visualizer-tape-keys"]
 
 PLAYER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOST_BIN = os.path.join(PLAYER_DIR, "musicos-player-host")
