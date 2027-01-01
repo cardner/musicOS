@@ -376,6 +376,13 @@ static int fit_text(const char *s, const lv_font_t *font, int max_w,
     /* Keep room for a trailing ellipsis so truncated rows read as truncated
      * instead of looking like they simply end. */
     int ell_w = lv_font_get_glyph_width(font, 0x2026, 0);
+    int whole = 0;
+    for (const char *q = s; *q && whole <= max_w; ) {
+        uint32_t cp = 0;
+        q += utf8_decode(q, &cp);
+        whole += lv_font_get_glyph_width(font, cp, 0);
+    }
+    int fits = whole <= max_w;
     int w = 0;
     size_t o = 0;
     const char *p = s;
@@ -384,7 +391,7 @@ static int fit_text(const char *s, const lv_font_t *font, int max_w,
         uint32_t cp = 0;
         int n = utf8_decode(p, &cp);
         int cw = lv_font_get_glyph_width(font, cp, 0);
-        int reserve = p[n] ? ell_w : 0;
+        int reserve = p[n] && !fits ? ell_w : 0;
         if (w + cw + reserve > max_w) { truncated = 1; break; }
         if (o + (size_t)n + 1 >= cap) { truncated = 1; break; }
         memcpy(out + o, p, (size_t)n);
