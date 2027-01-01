@@ -1,6 +1,7 @@
 /* debug_state.c - see debug_state.h. */
 #include "frontends/lvgl/app/debug_state.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "frontends/lvgl/app/debug_elements.h"
@@ -19,6 +20,8 @@ void debug_state_parse(const char *name, DebugState *st) {
      * family reads in one place (it used to be a nested branch in cli.c). */
     if (!strcmp(name, "expanded")) st->pull = 1;
     else if (!strcmp(name, "mini")) st->pull = -1;
+    /* Anywhere in between, e.g. "pull--0.5": what a drag looks like. */
+    else if (!strncmp(name, "pull-", 5)) st->pull = atof(name + 5);
     else if (!strcmp(name, "settings")) { st->settings = 1; st->settings_page = "root"; }
     else if (!strncmp(name, "settings-", 9)) { st->settings = 1; st->settings_page = name + 9; }
     else if (!strcmp(name, "playlist")) st->playlist = 1;

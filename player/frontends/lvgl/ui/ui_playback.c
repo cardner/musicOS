@@ -74,12 +74,19 @@ void player_ui_refresh_track(PlayerUI *ui) {
     load_album_cover(ui);
 }
 
+/* Two other places borrow the picture from page/cover.c: they let go of it
+ * before it is freed and take the new one. */
+static void show_cover(PlayerUI *ui, int on) {
+    lockscreen_set_cover_dsc(ui->lockscreen, on ? cover_art_dsc(ui->cover) : NULL);
+    quick_menu_set_cover(ui->quick, on ? cover_art_small_dsc(ui->cover) : NULL);
+}
+
 void apply_track(PlayerUI *ui) {
     const MfView *v = ui ? ui_view(ui) : NULL;
     if (!v) return;
     if (v->playback.song < 0) {
         /* The queue/library went empty: drop the old cover and title rows. */
-        lockscreen_set_cover_dsc(ui->lockscreen, NULL);
+        show_cover(ui, 0);
         cover_art_clear(ui->cover);
         nowplaying_clear(ui->nowplaying);
         ui->home_seen_pct = -1;
@@ -89,17 +96,11 @@ void apply_track(PlayerUI *ui) {
     }
     const MfTrackInfo *t = ui_lib_borrow(v->playback.song);
     if (!t) return;
-    lockscreen_set_cover_dsc(ui->lockscreen, NULL);
+    show_cover(ui, 0);
     cover_art_clear(ui->cover);
 
-    /* Recolor markup with hard-coded hex was invisible on the light theme:
-     * 0xd9ac78 / 0xaca79f are the dark table's values (2026-11-24 review
-     * MNT-03 ⑤).  Derive both from the active palette instead. */
-    char fmt[128];
-    snprintf(fmt, sizeof(fmt), "#%06x %s# #%06x · %s#", C_ACCENT_RGB, t->codec,
-             C_DIM_RGB, t->format);
-    nowplaying_set_track(ui->nowplaying, t->album, t->title, t->artist, fmt,
-                         (int)(t->duration_ms / 1000));
+    nowplaying_set_track(ui->nowplaying, t->album, t->title, t->artist, t->codec,
+                         t->format, (int)(t->duration_ms / 1000));
     /* The compact/expanded layers are folded away right now, so LVGL emits no
      * invalidation for them; the scene has to be told to pre-warm their
      * textures before the next pull gesture (2026-11-26 GPU-home report). */
@@ -122,7 +123,7 @@ void load_album_cover(PlayerUI *ui) {
     lv_image_dsc_t dsc;
     if (t->cover[0] && ui_art_load(t->cover, 448, &data, &dsc) == 0) {
         cover_art_set_image(ui->cover, data, &dsc);
-        lockscreen_set_cover_dsc(ui->lockscreen, cover_art_dsc(ui->cover));
+        show_cover(ui, 1);
         return;
     }
     /* Split stack: the daemon extracts embedded art for the *track* path, so
@@ -131,7 +132,7 @@ void load_album_cover(PlayerUI *ui) {
      * next branch runs, so the legacy behaviour is unchanged. */
     if (ui_art_load(t->path, 448, &data, &dsc) == 0) {
         cover_art_set_image(ui->cover, data, &dsc);
-        lockscreen_set_cover_dsc(ui->lockscreen, cover_art_dsc(ui->cover));
+        show_cover(ui, 1);
         return;
     }
 }

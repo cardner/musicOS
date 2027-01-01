@@ -53,6 +53,7 @@ PATHS = {
     "back": [("M15 5 L8 12 L15 19", 0, 1)],
     "forward": [("M9 5 L16 12 L9 19", 0, 1)],
     "down": [("M5 9 L12 16 L19 9", 0, 1)],
+    "up": [("M5 15 L12 8 L19 15", 0, 1)],
     "bluetooth": [("M7 7.5 L17 16.5 L12 21 V3 L17 7.5 L7 16.5", 0, 1)],
     "volume": [("M4 9.5 V14.5 H7.5 L12 18.5 V5.5 L7.5 9.5 Z", 1, 1),
         ("M15.5 9 A4.5 4.5 0 0 1 15.5 15 M18 6 A8.5 8.5 0 0 1 18 18", 0, 1)],
@@ -134,6 +135,7 @@ GLYPHS = {
     0xF070: "hidden",     # EYE_CLOSE
     0xF071: "warning",    # WARNING
     0xF074: "shuffle",    # SHUFFLE
+    0xF077: "up",         # UP
     0xF078: "down",       # DOWN
     0xF079: "repeat",     # LOOP
     0xF07B: "folder",     # DIRECTORY

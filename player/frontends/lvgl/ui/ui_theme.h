@@ -41,18 +41,23 @@
  * defined in ui/ui_geometry.h.  The defaults are the 480x800 NW-ZX300A; the
  * 480x854 NW-WM1A build sets MUSICOS_PANEL_H=854 (make DEVICE=wm1a). */
 
-/* Home pull breakpoints.  compact is anchored under the player block; the
- * expanded sheet is 40 px above the bottom of the content area; mini puts the
- * menu directly under the 48 px mini row.  The compact layer owns everything
- * down to a 16 px bottom margin, so the taller WM1A panel gets the extra
- * space instead of a black band. */
-#define UI_QUICK_TOP_COMPACT  366
-#define UI_QUICK_TOP_MINI     64
-#define UI_QUICK_TOP_EXPANDED UI_FROM_BOTTOM(40)
-#define UI_QUICK_H_COMPACT    (UI_CONTENT_H - UI_QUICK_TOP_COMPACT - 16)
+/* Home pull breakpoints: where the top of the menu sheet stands.  compact is
+ * under the transport; expanded leaves only the 52 px handle at the bottom of
+ * the panel; mini is under the cover row.  The sheet always reaches the bottom
+ * edge, so the taller WM1A panel shows more of the menu. */
+#define UI_QUICK_TOP_COMPACT  326
+#define UI_QUICK_TOP_MINI     94
+#define UI_QUICK_TOP_EXPANDED UI_FROM_BOTTOM(UI_SHEET_HANDLE_H)
+#define UI_SHEET_HANDLE_H     52
+#define UI_QUICK_H_COMPACT    (UI_CONTENT_H - UI_QUICK_TOP_COMPACT)
 #define UI_QUICK_H_MINI       (UI_CONTENT_H - UI_QUICK_TOP_MINI)
 #define UI_QUICK_SPAN_EXPANDED (UI_QUICK_TOP_EXPANDED - UI_QUICK_TOP_COMPACT)
 #define UI_QUICK_SPAN_MINI     (UI_QUICK_TOP_COMPACT - UI_QUICK_TOP_MINI)
+
+/* The cover of the player at the same three places. */
+#define UI_COVER_MINI     76
+#define UI_COVER_COMPACT  148
+#define UI_COVER_EXPANDED (UI_SCREEN_W - 2 * UI_MARGIN)
 
 /* Spacing and sizes of the refreshed pages.  The panel is about 300 px per
  * inch, so 72 px is 6 mm: the smallest main touch target. */

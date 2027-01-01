@@ -74,9 +74,10 @@ void ui_refresh_status(PlayerUI *ui) {
         v->playback.song >= 0 ? ui_lib_borrow(v->playback.song) : NULL;
     const char *track_title = v->playback.title[0] ? v->playback.title
                                                    : (t ? t->title : "");
-    /* Mini, secondary pages, and lock screen (when a track is loaded) show the
-     * current track title; the main player shows the transport state. */
-    int secondary = pull_value(ui->pull) <= -0.5 || ui->page_depth > 0 ||
+    /* Secondary pages and the lock screen (when a track is loaded) show the
+     * current track title; the player, which has it in all three states of the
+     * menu, shows the transport state. */
+    int secondary = ui->page_depth > 0 ||
                     (lockscreen_is_open(ui->lockscreen) && track_title[0]);
     const char *title = secondary ? track_title : NULL;
     if (statusbar_set_transport(ui->statusbar, v->playback.playing != 0,
@@ -127,12 +128,10 @@ void ui_refresh_progress(PlayerUI *ui) {
     int pct = (int)((int64_t)elapsed * 1000 / duration);
     if (pct < 0) pct = 0;
     if (pct > 1000) pct = 1000;
-    mini_player_set_progress(ui->mini, pct);
     nowplaying_set_progress(ui->nowplaying, elapsed, duration);
     /* Throttled to 1 Hz by the caller, so this costs one small re-raster per
-     * second; without it the mini bar and the amber fill lag a whole track
-     * behind the progress thumb (2026-11-26 GPU-home report).  Skip repeats:
-     * a paused page would otherwise re-raster the folded mini bar every tick. */
+     * second; without it the fill lags behind the thumb.  Skip repeats: a
+     * paused page would otherwise re-raster it every tick. */
     if (ui->home_seen_pct != pct || ui->home_seen_elapsed != elapsed) {
         ui->home_seen_pct = pct;
         ui->home_seen_elapsed = elapsed;
@@ -261,10 +260,6 @@ static void mini_toggle_cb(void *ctx) {
     player_ui_toggle_play((PlayerUI *)ctx);
 }
 
-static void mini_prev_cb(void *ctx) {
-    player_ui_next((PlayerUI *)ctx, -1);
-}
-
 static void mini_next_cb(void *ctx) {
     player_ui_next((PlayerUI *)ctx, 1);
 }
@@ -306,6 +301,11 @@ static void open_usb_storage(PlayerUI *ui) {
     }
     player_ui_open_settings(ui, "usb");
     settings_ui_ums_from_home(ui->settings);
+}
+
+static void quick_handle_cb(void *ctx) {
+    PlayerUI *ui = (PlayerUI *)ctx;
+    if (ui && !pull_take_suppress_click(ui->pull)) pull_step(ui->pull);
 }
 
 static void quick_tile_cb(void *ctx, int idx) {
@@ -605,14 +605,15 @@ static void quick_tiles_refresh(PlayerUI *ui) {
                 break;
             }
         if (name) snprintf(sub, sizeof(sub), "%s", name);
-        else if (b->codec[0]) snprintf(sub, sizeof(sub), TR(STR_HOME_STATUS_CONN_FMT), b->codec);
         else snprintf(sub, sizeof(sub), "%s", TR(STR_CONNECTED));
     } else if (!strcmp(b->state, "error")) {
-        snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_CONN_ERR));
+        snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_ERR));
     } else {
-        snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_ON_DISCONN));
+        snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_ON));
     }
     quick_menu_set_tile_sub(ui->quick, 3, sub);
+    quick_menu_set_tile_on(ui->quick, 3, b->powered && b->state[0] &&
+                                             strcmp(b->state, "off") != 0);
 
     /* Tile 6: USB DAC mode owner. */
     const MfUsbDacView *u = &v->usbdac;
@@ -624,7 +625,7 @@ static void quick_tiles_refresh(PlayerUI *ui) {
         snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_READY));
     } else if (!strcmp(u->state, "streaming")) {
         if (u->rate > 0)
-            snprintf(sub, sizeof(sub), TR(STR_HOME_STATUS_PLAY_KHZ_FMT), (u->rate + 500) / 1000);
+            snprintf(sub, sizeof(sub), "%d kHz", (u->rate + 500) / 1000);
         else
             snprintf(sub, sizeof(sub), "%s", TR(STR_PAGE_PLAYING));
     } else if (!strcmp(u->state, "disconnected")) {
@@ -635,18 +636,21 @@ static void quick_tiles_refresh(PlayerUI *ui) {
         snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_NOT_ENABLED));
     }
     quick_menu_set_tile_sub(ui->quick, 6, sub);
+    quick_menu_set_tile_on(ui->quick, 6, !strcmp(u->state, "ready") ||
+                                             !strcmp(u->state, "streaming"));
 
     /* Tile 7: A2DP sink receiver. */
     const MfBtSinkView *k = &v->btsink;
     if (!strcmp(k->state, "waiting")) snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_WAITING));
     else if (!strcmp(k->state, "connecting")) snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_CONNECTING));
-    else if (!strcmp(k->state, "streaming")) {
-        if (k->codec[0]) snprintf(sub, sizeof(sub), TR(STR_HOME_STATUS_RX_FMT), k->codec);
-        else snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_RX));
-    } else if (!strcmp(k->state, "disconnected")) snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_DISC));
+    else if (!strcmp(k->state, "streaming")) snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_RX));
+    else if (!strcmp(k->state, "disconnected")) snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_DISC));
     else if (!strcmp(k->state, "error")) snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_ERR));
     else snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_OFF));
     quick_menu_set_tile_sub(ui->quick, 7, sub);
+    quick_menu_set_tile_on(ui->quick, 7, !strcmp(k->state, "waiting") ||
+                                             !strcmp(k->state, "connecting") ||
+                                             !strcmp(k->state, "streaming"));
 
     /* Tile 10: AirPlay 2 Sender. */
     const MfAirplayView *a = &v->airplay;
@@ -659,13 +663,13 @@ static void quick_tiles_refresh(PlayerUI *ui) {
         snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_STARTING));
     else if (a->connected) {
         if (a->current_name[0]) snprintf(sub, sizeof(sub), "%s", a->current_name);
-        else if (a->codec[0]) snprintf(sub, sizeof(sub), TR(STR_HOME_STATUS_CONN_FMT), a->codec);
         else snprintf(sub, sizeof(sub), "%s", TR(STR_CONNECTED));
-    } else if (!strcmp(a->state, "error")) snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_CONN_ERR));
-    else if (a->enabled) snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_ON_DISCONN));
+    } else if (!strcmp(a->state, "error")) snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_ERR));
+    else if (a->enabled) snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_ON));
     else if (!v->wifi.connected) snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_NO_WIFI));
     else snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_OFF));
     quick_menu_set_tile_sub(ui->quick, 10, sub);
+    quick_menu_set_tile_on(ui->quick, 10, a->available && (a->enabled || a->connected));
 
     /* Tile 11: Sync (Web / REST / MCP service). */
     const MfWebView *w = &v->web;
@@ -684,10 +688,12 @@ static void quick_tiles_refresh(PlayerUI *ui) {
     else
         snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_OFF));
     quick_menu_set_tile_sub(ui->quick, 11, sub);
+    quick_menu_set_tile_on(ui->quick, 11, w->available && v->wifi.connected && w->running);
 
     quick_menu_set_tile_sub(ui->quick, QUICK_TILE_UMS,
                             TR(v->storage.ums_active ? STR_HOME_STATUS_ON
                                                      : STR_HOME_STATUS_OFF));
+    quick_menu_set_tile_on(ui->quick, QUICK_TILE_UMS, v->storage.ums_active);
 }
 
 static void tick_cb(lv_timer_t *t) {
@@ -784,7 +790,7 @@ int player_ui_init(PlayerUI *ui, const char *font_path) {
     lv_obj_add_flag(ui->content, LV_OBJ_FLAG_CLICKABLE);
 
     ui->player_layer = ui_obj_new(ui->content, 0, 0, UI_SCREEN_W, UI_CONTENT_H);
-    ui->cover = cover_art_create(ui->player_layer, 16, 16, 168);
+    ui->cover = cover_art_create(ui->player_layer, UI_MARGIN, 8, UI_COVER_COMPACT);
 
     NowPlayingHooks nphooks = {
         .on_toggle = nowplaying_toggle_cb,
@@ -804,6 +810,7 @@ int player_ui_init(PlayerUI *ui, const char *font_path) {
          * highlight must not hand the surface back to LVGL (ADR-0058). */
         .on_tile_press = NULL,
         .tile_press_ctx = NULL,
+        .on_handle = quick_handle_cb,
         .ctx = ui,
     };
     ui->quick = quick_menu_create(ui->content, &ui->fonts, &qhooks);
@@ -811,7 +818,6 @@ int player_ui_init(PlayerUI *ui, const char *font_path) {
     if (ui_lib_count() > 0)
         quick_menu_set_track_count(ui->quick, ui_lib_visible_count());
     MiniPlayerHooks mhooks = {
-        .on_prev = mini_prev_cb,
         .on_toggle = mini_toggle_cb,
         .on_next = mini_next_cb,
         .ctx = ui,

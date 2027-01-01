@@ -7,19 +7,12 @@
 
 struct MiniPlayer {
     lv_obj_t *layer;
-    lv_obj_t *progress;
-    lv_obj_t *btn_prev;
     lv_obj_t *btn_play;
     lv_obj_t *play_icon;
     lv_obj_t *btn_next;
     const UiFonts *fonts;
     MiniPlayerHooks hooks;
 };
-
-static void cb_prev(lv_event_t *e) {
-    MiniPlayer *m = (MiniPlayer *)lv_event_get_user_data(e);
-    if (m && m->hooks.on_prev) m->hooks.on_prev(m->hooks.ctx);
-}
 
 static void cb_toggle(lv_event_t *e) {
     MiniPlayer *m = (MiniPlayer *)lv_event_get_user_data(e);
@@ -39,36 +32,22 @@ MiniPlayer *mini_player_create(lv_obj_t *parent, const UiFonts *fonts,
     m->fonts = fonts;
     if (hooks) m->hooks = *hooks;
 
-    lv_obj_t *layer = ui_obj_new(parent, 0, 0, UI_SCREEN_W, 48);
-    lv_obj_set_style_bg_color(layer, C_BG, 0);
-    lv_obj_set_style_bg_opa(layer, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_side(layer, LV_BORDER_SIDE_BOTTOM, 0);
-    lv_obj_set_style_border_width(layer, 1, 0);
-    lv_obj_set_style_border_color(layer, C_LINE_SOFT, 0);
+    /* Beside the cover row that page/nowplaying.c draws. */
+    lv_obj_t *layer = ui_obj_new(parent, UI_SCREEN_W - 12 - 2 * UI_TOUCH, 4,
+                                 2 * UI_TOUCH, UI_COVER_MINI);
     ui_set_hidden(layer, 1);
     m->layer = layer;
-
-    m->progress = ui_progress(layer, UI_MARGIN, 23, 294, 0);
-    lv_obj_set_height(m->progress, 2);
-
-    m->btn_prev = ui_icon_button(layer, 332, 0, 42, 48, LV_SYMBOL_PREV, 20,
-                                 C_TEXT, cb_prev, m);
-    m->btn_play = ui_icon_button(layer, 374, 0, 46, 48, LV_SYMBOL_PAUSE, 24,
-                                 C_ACCENT, cb_toggle, m);
+    m->btn_play = ui_icon_button(layer, 0, 0, UI_TOUCH, UI_COVER_MINI,
+                                 LV_SYMBOL_PAUSE, 40, C_ACCENT, cb_toggle, m);
     m->play_icon = lv_obj_get_child(m->btn_play, 0);
-    m->btn_next = ui_icon_button(layer, 420, 0, 42, 48, LV_SYMBOL_NEXT, 20,
-                                 C_TEXT, cb_next, m);
+    m->btn_next = ui_icon_button(layer, UI_TOUCH, 0, UI_TOUCH, UI_COVER_MINI,
+                                 LV_SYMBOL_NEXT, 32, C_TEXT, cb_next, m);
     return m;
 }
 
 void mini_player_set_playing(MiniPlayer *m, int playing) {
     if (!m) return;
     lv_label_set_text(m->play_icon, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-}
-
-void mini_player_set_progress(MiniPlayer *m, int per_mille) {
-    if (!m) return;
-    lv_bar_set_value(m->progress, per_mille, LV_ANIM_OFF);
 }
 
 void mini_player_set_pull(MiniPlayer *m, double pull) {

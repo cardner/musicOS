@@ -139,8 +139,7 @@ int home_gpu_start(PlayerUI *ui)
     src.compact_album = parts.compact_album;
     src.compact_artist = parts.compact_artist;
     src.compact_format = parts.compact_format;
-    src.expanded_album = parts.expanded_album;
-    src.expanded_artist = parts.expanded_artist;
+    src.expanded_sub = parts.expanded_sub;
     for (int i = 0; i < 2; i++) {
         NowPlayingTitle t;
         nowplaying_gpu_title(ui->nowplaying, i, &t);
@@ -152,7 +151,8 @@ int home_gpu_start(PlayerUI *ui)
         src.title[i].mask_right = t.mask_right;
     }
     src.quick_layer = quick_menu_layer(ui->quick);
-    src.quick_header = quick_menu_header(ui->quick);
+    src.quick_grip = quick_menu_grip(ui->quick);
+    src.quick_word = quick_menu_word(ui->quick);
     src.quick_tiles = quick_menu_tiles(ui->quick);
     src.tile_count = quick_menu_tile_count(ui->quick);
     if (src.tile_count > QUICK_TILE_SLOTS) src.tile_count = QUICK_TILE_SLOTS;
