@@ -2,7 +2,7 @@
  *
  * The pages keep their LVGL scroll container and row pool for input (rows are
  * invisible hit boxes in GPU mode); this scene paints the rows from the page's
- * data instead: a texture atlas with one slot per visible row, painted on
+ * data instead: one texture per visible row, painted on
  * demand (gpu_row.c), and one quad per row.  One more slot holds the heading
  * that stays at the top.  The top strip (global status bar + shell header) is
  * captured from the LVGL frame before the scene takes the surface, so it stays
@@ -38,23 +38,22 @@
 /* More than the rows of one view, so that none is painted twice in a frame. */
 #define ROWS  14
 #define SLOTS (ROWS + 1)        /* and the heading at the top */
-#define ROW_PX (ui_sz(UI_LROW_MAX_H) + 2)  /* an edge line above and below */
 #define REST_MS  150.0          /* after the last scroll */
 #define STALE_MS 100.0          /* between two copies of an extra */
 
 static const UiFonts *g_fonts;
 static GpuBrowserSrc g_src;
 static int g_ready;
-static unsigned g_prog, g_atlas, g_hdr_tex, g_vbo;
+static unsigned g_prog, g_hdr_tex, g_vbo;
 /* EGL context generation these GL names were created in (see
  * gpu_browser_context_stale()). */
 static unsigned g_ctx_gen;
 static int g_a_pos = -1, g_a_uv = -1, g_u_mvp = -1, g_u_tex = -1, g_u_uvr = -1;
 static unsigned g_dim_tex;
-static int g_atlas_h;
 static int g_hdr_h;
 static VisCanvas g_row;
 static struct {
+    unsigned tex;
     int owner;          /* row in the texture, -1 = none */
     int pressed;
     int h;
@@ -86,23 +85,20 @@ typedef struct {
 static Extra g_x[EXTRA_MAX];
 static unsigned g_frames;
 
-/* The place in the texture is worked out per corner: the pixel stage of small
- * GPUs is too coarse for it, and a row's edge then shows the line next to it. */
 static const char *VS =
     "attribute vec2 a_pos;\n"
     "attribute vec2 a_uv;\n"
     "uniform mat4 u_mvp;\n"
-    "uniform vec4 u_uvr;\n"
     "varying vec2 v_uv;\n"
-    "void main() { v_uv = u_uvr.xy + a_uv * u_uvr.zw;\n"
-    "    gl_Position = u_mvp * vec4(a_pos, 0.0, 1.0); }\n";
+    "void main() { v_uv = a_uv; gl_Position = u_mvp * vec4(a_pos, 0.0, 1.0); }\n";
 
 static const char *FS =
     "precision mediump float;\n"
     "varying vec2 v_uv;\n"
     "uniform sampler2D u_tex;\n"
+    "uniform vec4 u_uvr;\n"
     "void main() {\n"
-    "    vec4 t = texture2D(u_tex, v_uv);\n"
+    "    vec4 t = texture2D(u_tex, u_uvr.xy + v_uv * u_uvr.zw);\n"
     "    gl_FragColor = vec4(t.bgr, t.a);\n"
     "}\n";
 
@@ -163,23 +159,19 @@ static void render_row(int index, int slot)
     g_slot[slot].owner = index;
     g_slot[slot].pressed = pressed;
     g_slot[slot].h = ui_sz(ui_list_row_h(r.kind));
-    glBindTexture(GL_TEXTURE_2D, g_atlas);
-    int y = slot * ROW_PX + 1, h = g_slot[slot].h;
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, y, SCR_W, h, GL_RGBA,
-                    GL_UNSIGNED_BYTE, g_row.data);
-    /* The first and last line once more: what filtering may reach. */
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, y - 1, SCR_W, 1, GL_RGBA,
-                    GL_UNSIGNED_BYTE, g_row.data);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, y + h, SCR_W, 1, GL_RGBA,
-                    GL_UNSIGNED_BYTE, g_row.data + (size_t)(h - 1) * SCR_W * 4);
+    /* A texture of its own and a new image each time: changing a part of one
+     * that is still being shown makes the driver copy all of it first, which
+     * cost the player about 40 ms per row. */
+    glBindTexture(GL_TEXTURE_2D, g_slot[slot].tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, SCR_W, g_slot[slot].h, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, g_row.data);
 }
 
 static void draw_row(int index, int slot, int y)
 {
     render_row(index, slot);
-    float v0 = (float)(slot * ROW_PX + 1) / (float)g_atlas_h;
-    float v1 = (float)(slot * ROW_PX + 1 + g_slot[slot].h) / (float)g_atlas_h;
-    draw_tex(g_atlas, 0, (float)y, SCR_W, (float)g_slot[slot].h, 0, v0, 1, v1, 0);
+    draw_tex(g_slot[slot].tex, 0, (float)y, SCR_W, (float)g_slot[slot].h,
+             0, 0, 1, 1, 0);
 }
 
 int gpu_browser_open(const GpuBrowserSrc *src, const UiFonts *fonts,
@@ -189,7 +181,6 @@ int gpu_browser_open(const GpuBrowserSrc *src, const UiFonts *fonts,
     if (g_ready) return 0;
     g_fonts = fonts;
     g_src = *src;
-    g_atlas_h = SLOTS * ROW_PX;
     g_hdr_h = hdr_h > 0 ? hdr_h : 0;
     if (present_gpu_begin() != 0) return -1;
     while (glGetError() != 0) { }
@@ -210,15 +201,6 @@ int gpu_browser_open(const GpuBrowserSrc *src, const UiFonts *fonts,
     }
     overlay_tex_bind_gl(g_prog, g_vbo, g_a_pos, g_a_uv, g_u_mvp, g_u_tex,
                         g_u_uvr);
-
-    glGenTextures(1, &g_atlas);
-    glBindTexture(GL_TEXTURE_2D, g_atlas);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, SCR_W, g_atlas_h, 0, GL_RGBA,
-                 GL_UNSIGNED_BYTE, NULL);
 
     glGenTextures(1, &g_hdr_tex);
     glBindTexture(GL_TEXTURE_2D, g_hdr_tex);
@@ -243,6 +225,12 @@ int gpu_browser_open(const GpuBrowserSrc *src, const UiFonts *fonts,
 
     for (int i = 0; i < SLOTS; i++) {
         memset(&g_slot[i], 0, sizeof g_slot[i]);
+        glGenTextures(1, &g_slot[i].tex);
+        glBindTexture(GL_TEXTURE_2D, g_slot[i].tex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         g_slot[i].owner = -1;
         g_slot[i].cover.pin = -1;
     }
@@ -277,12 +265,12 @@ void gpu_browser_close(void)
         glFinish();
         overlay_tex_release_gl();
         glBindTexture(GL_TEXTURE_2D, 0);
-        if (g_atlas) glDeleteTextures(1, &g_atlas);
+        for (int i = 0; i < SLOTS; i++) glDeleteTextures(1, &g_slot[i].tex);
         if (g_hdr_tex) glDeleteTextures(1, &g_hdr_tex);
         if (g_dim_tex) glDeleteTextures(1, &g_dim_tex);
         if (g_prog) glDeleteProgram(g_prog);
         if (g_vbo) glDeleteBuffers(1, &g_vbo);
-        g_atlas = g_hdr_tex = g_dim_tex = g_prog = g_vbo = 0;
+        g_hdr_tex = g_dim_tex = g_prog = g_vbo = 0;
         for (int i = 0; i < EXTRA_MAX; i++) {
             if (g_x[i].tex) glDeleteTextures(1, &g_x[i].tex);
             free(g_x[i].buf);
@@ -309,7 +297,7 @@ void gpu_browser_close(void)
     if (!ctx_ok) {
         /* Names belong to the dead context; drop them and make the floating
          * layer compositor forget its textures too (P1-03). */
-        g_atlas = g_hdr_tex = g_dim_tex = g_prog = g_vbo = 0;
+        g_hdr_tex = g_dim_tex = g_prog = g_vbo = 0;
         overlay_tex_forget_gl();
     }
     /* CPU buffers are not GL objects: they leak when the context was lost and
