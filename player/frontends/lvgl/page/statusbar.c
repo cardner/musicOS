@@ -28,6 +28,7 @@ struct StatusBar {
      * status part dirty on every pull relayout. */
     char state_icon_text[8];
     char state_label_text[128];
+    int secondary;      /* the label shows a title, not "Playing" */
 
     lv_obj_t *volume_btn;
     lv_obj_t *volume_icon;
@@ -81,6 +82,21 @@ struct StatusBar {
 /* left cluster                                                        */
 /* ------------------------------------------------------------------ */
 
+/* "Playing" / "Paused" only repeats the icon beside it, so it goes when there
+ * is no room for the whole word; a title or a mode's status shortens. */
+static void fit_state_label(StatusBar *b) {
+    int word = !b->aux_active && !b->secondary;
+    int cut = word && ui_text_width(b->state_label, b->state_label_text) >
+                          ui_un((int)lv_obj_get_width(b->state_label));
+    lv_opa_t opa = cut ? LV_OPA_TRANSP : LV_OPA_COVER;
+    if (lv_obj_get_style_text_opa(b->state_label, LV_PART_MAIN) != opa)
+        lv_obj_set_style_text_opa(b->state_label, opa, 0);
+}
+
+static void state_size_cb(lv_event_t *e) {
+    fit_state_label((StatusBar *)lv_event_get_user_data(e));
+}
+
 void statusbar_set_aux(StatusBar *b, const char *text) {
     if (!b) return;
     if (!text) {
@@ -101,6 +117,7 @@ void statusbar_set_aux(StatusBar *b, const char *text) {
     lv_label_set_text(b->state_icon, LV_SYMBOL_USB);
     lv_obj_set_style_text_color(b->state_icon, C_ACCENT, 0);
     lv_label_set_text(b->state_label, b->aux_text);
+    fit_state_label(b);
     lv_obj_set_style_text_color(b->state_label, C_TEXT_STRONG, 0);
 }
 
@@ -131,6 +148,8 @@ int statusbar_set_transport(StatusBar *b, int playing, int secondary,
         lv_label_set_text(b->state_label, label);
         changed = 1;
     }
+    b->secondary = secondary;
+    fit_state_label(b);
     lv_color_t color = secondary ? C_TEXT_STRONG : C_MUTED;
     if (!lv_color_eq(lv_obj_get_style_text_color(b->state_label, 0), color)) {
         lv_obj_set_style_text_color(b->state_label, color, 0);
@@ -406,6 +425,7 @@ StatusBar *statusbar_create(lv_obj_t *root, const UiFonts *fonts,
     lv_obj_set_style_text_align(b->state_label, LV_TEXT_ALIGN_LEFT, 0);
     lv_obj_clear_flag(b->state_label, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
     lv_obj_set_style_translate_y(b->state_label, 1, 0);
+    lv_obj_add_event_cb(b->state_label, state_size_cb, LV_EVENT_SIZE_CHANGED, b);
 
     lv_obj_t *right = ui_obj_new(bar, 0, 0, LV_SIZE_CONTENT, UI_STATUS_H);
     lv_obj_set_flex_flow(right, LV_FLEX_FLOW_ROW);

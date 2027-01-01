@@ -117,6 +117,10 @@ static void make_tile(QuickMenu *m, int idx) {
     m->tile_label[idx] = ui_label_new_overflow(tile, TR(TILE_NAME_IDS[idx]),
                                                m->fonts->text_md, C_TEXT_STRONG,
                                                TILE_TEXT_X, has_sub ? 22 : 36);
+    /* A name a little too long ("USB Storage" in the player's own font) is set
+     * one size smaller before it is shortened. */
+    if (ui_text_width(m->tile_label[idx], TR(TILE_NAME_IDS[idx])) > TILE_TEXT_W)
+        lv_obj_set_style_text_font(m->tile_label[idx], m->fonts->text_base, 0);
     ui_label_dot_overflow(m->tile_label[idx], TILE_TEXT_W, 32, LV_TEXT_ALIGN_LEFT);
     m->tile_sub[idx] = ui_label_new_overflow(tile, has_sub ? sub : "",
                                              m->fonts->text_xs, C_DIM, TILE_TEXT_X, 55);
