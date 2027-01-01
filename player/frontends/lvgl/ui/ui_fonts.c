@@ -30,7 +30,7 @@ LV_FONT_DECLARE(ui_icons_120)
  * the layout's values, not FreeType's (see tune_metrics). */
 static const int FONT_PX[UI_FONT_SIZE_COUNT] = {20, 22, 26, 24, 30, 38};
 static const int FONT_LINE[UI_FONT_SIZE_COUNT] = {25, 27, 31, 29, 37, 44};
-static const int FONT_BASE[UI_FONT_SIZE_COUNT] = {4, 4, 5, 4, 7, 6};
+static const int FONT_BASE[UI_FONT_SIZE_COUNT] = {5, 6, 6, 6, 8, 8};
 
 /* FreeType reports very generous line boxes (42 px -> 61 px).  The layout was
  * designed against tighter line heights, so override the vertical metrics
