@@ -33,6 +33,7 @@
 #include "frontends/lvgl/page/pull.h"
 #include "frontends/lvgl/page/toast.h"
 #include "frontends/lvgl/ui/overlay_tex.h"
+#include "frontends/lvgl/ui/gpu_browser.h"
 #include "frontends/lvgl/ui/gpu_panel.h"
 #include "frontends/lvgl/ui/gpu_home.h"
 #include "frontends/lvgl/ui/gpu_scene.h"
@@ -184,11 +185,12 @@ void home_gpu_stop(PlayerUI *ui)
 }
 
 /* 1 when the active GPU scene has nothing to redraw, so the app loop can poll
- * slowly instead of at 3 ms.  Only home and the settings panel can idle: the
- * others always have a moving cursor/highlight. */
+ * slowly instead of at 3 ms.  The
+ * visualizers never idle. */
 int player_ui_gpu_idle(const PlayerUI *ui) {
     (void)ui;
-    return (gpu_home_active() && gpu_home_idle()) || gpu_panel_idle();
+    return (gpu_home_active() && gpu_home_idle()) || gpu_panel_idle() ||
+           gpu_browser_idle();
 }
 
 int player_ui_gpu_active(const PlayerUI *ui) {

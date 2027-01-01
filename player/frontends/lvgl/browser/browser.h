@@ -39,6 +39,11 @@ typedef struct {
      * index.  The browser stays open underneath. */
     void (*on_track_info)(void *ctx, int library_index);
 
+    /* Library index of the track that plays, or -1. */
+    int (*playing)(void *ctx);
+    /* The user chose how All Tracks is sorted: by title, or 0 = by album. */
+    void (*on_tracks_view)(void *ctx, int by_title);
+
     /* Status-bar / shell actions the GPU header strip and its debug env hooks
      * need.  They are injected here instead of calling player_ui_*() from
      * browser.c: that reverse symbol edge let the browser link straight into
@@ -71,6 +76,8 @@ void browser_ui_close(BrowserUI *b);
 /* The artist an album is listed under: album artist, else track artist. */
 const char *album_artist_name(const MfTrackInfo *t);
 int  browser_ui_is_open(const BrowserUI *b);
+/* The saved choice; takes effect when a page is opened. */
+void browser_ui_set_tracks_view(BrowserUI *b, int by_title);
 /* From the 100 ms UI tick: rebind visible rows when a cover thumbnail lands. */
 void browser_ui_tick(BrowserUI *b);
 /* Scan/DB refresh: rebuild the m3u root and open playlist pages in place. */

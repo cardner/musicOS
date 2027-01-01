@@ -99,6 +99,7 @@ typedef struct {
     /* Pull-up main menu (page_quick.c). */
     struct QuickMenu *quick;
     HomeTiles home_tiles;        /* saved tile order and visibility */
+    int tracks_by_title;         /* saved order of All Tracks */
 
     /* Full-screen queue list (page_playlist.c).  The queue itself
      * (order[]/order_pos/order_custom) lives in core/ (PlayerCore.queue). */
