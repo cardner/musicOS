@@ -213,6 +213,14 @@ void statusbar_volume_cb(void *ctx) {
     volume_pop_toggle(ui->volume_pop);
 }
 
+int player_ui_volume_key_held(PlayerUI *ui) {
+    if (!ui || volume_pop_is_open(ui->volume_pop) ||
+        !statusbar_volume_reachable(ui->statusbar))
+        return 0;
+    statusbar_volume_cb(ui);
+    return volume_pop_is_open(ui->volume_pop);
+}
+
 /* ------------------------------------------------------------------ */
 /* Bluetooth enable prompt (pure widgets)                              */
 /* ------------------------------------------------------------------ */

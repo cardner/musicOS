@@ -357,6 +357,9 @@ void player_ui_set_power_config_hooks(PlayerUI *ui,
                                       void *ctx);
 void player_ui_next(PlayerUI *ui, int delta);
 void player_ui_key(PlayerUI *ui, int keycode);
+/* A volume key is being held: opens the volume page where a tap on the volume
+ * in the status bar would.  Returns 1 when it did. */
+int player_ui_volume_key_held(PlayerUI *ui);
 void player_ui_destroy(PlayerUI *ui);
 
 #endif

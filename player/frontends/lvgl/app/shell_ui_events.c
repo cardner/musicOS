@@ -518,6 +518,11 @@ void on_key(int keycode, void *ctx) {
     if (ctx) player_ui_key((PlayerUI *)ctx, keycode);
 }
 
+int on_long_key(int keycode, void *ctx) {
+    (void)keycode;
+    return !g_screen_off && ctx && player_ui_volume_key_held((PlayerUI *)ctx);
+}
+
 /* HOLD switch: say so when it moves, and again when it refuses a touch, or the
  * screen just looks frozen.  A refused touch is not activity, so the panel
  * still dims and turns off in a pocket. */

@@ -382,6 +382,20 @@ void statusbar_scan_debug(StatusBar *b, int x) {
 /* construction                                                        */
 /* ------------------------------------------------------------------ */
 
+int statusbar_volume_reachable(const StatusBar *b) {
+    if (!b || !b->volume_btn) return 0;
+    lv_obj_update_layout(b->volume_btn);
+    lv_area_t a;
+    lv_obj_get_coords(b->volume_btn, &a);
+    lv_point_t p = { (a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2 };
+    lv_obj_t *layers[] = { lv_layer_sys(), lv_layer_top(), lv_screen_active() };
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *hit = lv_indev_search_obj(layers[i], &p);
+        if (hit) return hit == b->volume_btn;
+    }
+    return 0;
+}
+
 static void volume_cb(lv_event_t *e) {
     StatusBar *b = (StatusBar *)lv_event_get_user_data(e);
     if (b && b->hooks.on_volume) b->hooks.on_volume(b->hooks.ctx);

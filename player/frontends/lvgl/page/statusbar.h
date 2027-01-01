@@ -52,6 +52,10 @@ void statusbar_set_aux(StatusBar *bar, const char *text);
 int statusbar_set_transport(StatusBar *bar, int playing, int secondary,
                             const char *title);
 
+/* 1 when a tap on the volume would reach it: the bar is on screen and no lock
+ * screen, dialog or sheet covers it. */
+int statusbar_volume_reachable(const StatusBar *bar);
+
 /* Volume readout + mute glyph. */
 void statusbar_set_volume(StatusBar *bar, int value);
 
