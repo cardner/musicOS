@@ -38,7 +38,7 @@
 /* More than the rows of one view, so that none is painted twice in a frame. */
 #define ROWS  14
 #define SLOTS (ROWS + 1)        /* and the heading at the top */
-#define ROW_PX ui_sz(UI_LROW_MAX_H)
+#define ROW_PX (ui_sz(UI_LROW_MAX_H) + 2)  /* an edge line above and below */
 #define REST_MS  150.0          /* after the last scroll */
 #define STALE_MS 100.0          /* between two copies of an extra */
 
@@ -86,20 +86,23 @@ typedef struct {
 static Extra g_x[EXTRA_MAX];
 static unsigned g_frames;
 
+/* The place in the texture is worked out per corner: the pixel stage of small
+ * GPUs is too coarse for it, and a row's edge then shows the line next to it. */
 static const char *VS =
     "attribute vec2 a_pos;\n"
     "attribute vec2 a_uv;\n"
     "uniform mat4 u_mvp;\n"
+    "uniform vec4 u_uvr;\n"
     "varying vec2 v_uv;\n"
-    "void main() { v_uv = a_uv; gl_Position = u_mvp * vec4(a_pos, 0.0, 1.0); }\n";
+    "void main() { v_uv = u_uvr.xy + a_uv * u_uvr.zw;\n"
+    "    gl_Position = u_mvp * vec4(a_pos, 0.0, 1.0); }\n";
 
 static const char *FS =
     "precision mediump float;\n"
     "varying vec2 v_uv;\n"
     "uniform sampler2D u_tex;\n"
-    "uniform vec4 u_uvr;\n"
     "void main() {\n"
-    "    vec4 t = texture2D(u_tex, u_uvr.xy + v_uv * u_uvr.zw);\n"
+    "    vec4 t = texture2D(u_tex, v_uv);\n"
     "    gl_FragColor = vec4(t.bgr, t.a);\n"
     "}\n";
 
@@ -161,15 +164,21 @@ static void render_row(int index, int slot)
     g_slot[slot].pressed = pressed;
     g_slot[slot].h = ui_sz(ui_list_row_h(r.kind));
     glBindTexture(GL_TEXTURE_2D, g_atlas);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, slot * ROW_PX, SCR_W, g_slot[slot].h,
-                    GL_RGBA, GL_UNSIGNED_BYTE, g_row.data);
+    int y = slot * ROW_PX + 1, h = g_slot[slot].h;
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, y, SCR_W, h, GL_RGBA,
+                    GL_UNSIGNED_BYTE, g_row.data);
+    /* The first and last line once more: what filtering may reach. */
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, y - 1, SCR_W, 1, GL_RGBA,
+                    GL_UNSIGNED_BYTE, g_row.data);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, y + h, SCR_W, 1, GL_RGBA,
+                    GL_UNSIGNED_BYTE, g_row.data + (size_t)(h - 1) * SCR_W * 4);
 }
 
 static void draw_row(int index, int slot, int y)
 {
     render_row(index, slot);
-    float v0 = (float)(slot * ROW_PX) / (float)g_atlas_h;
-    float v1 = (float)(slot * ROW_PX + g_slot[slot].h) / (float)g_atlas_h;
+    float v0 = (float)(slot * ROW_PX + 1) / (float)g_atlas_h;
+    float v1 = (float)(slot * ROW_PX + 1 + g_slot[slot].h) / (float)g_atlas_h;
     draw_tex(g_atlas, 0, (float)y, SCR_W, (float)g_slot[slot].h, 0, v0, 1, v1, 0);
 }
 

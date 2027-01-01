@@ -185,8 +185,7 @@ void home_gpu_stop(PlayerUI *ui)
 }
 
 /* 1 when the active GPU scene has nothing to redraw, so the app loop can poll
- * slowly instead of at 3 ms.  The
- * visualizers never idle. */
+ * slowly instead of at 3 ms.  The visualizers never idle. */
 int player_ui_gpu_idle(const PlayerUI *ui) {
     (void)ui;
     return (gpu_home_active() && gpu_home_idle()) || gpu_panel_idle() ||
