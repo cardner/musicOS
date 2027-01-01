@@ -1,0 +1,108 @@
+/* settings/page_root.c - the first Settings page.
+ *
+ * Three groups without labels: how it sounds and looks, what it is connected
+ * to and runs on, and the device itself.  The values say what is on right now,
+ * so a look at this page often saves opening another one.  They come from the
+ * frontend's own copy of the daemon state; nothing here asks the daemon.
+ */
+#include "frontends/lvgl/settings/internal.h"
+#include "frontends/lvgl/page/statusbar.h"
+#include "musicos_frontend/mf_view.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+/* ", " between the parts; a part that does not fit is left out. */
+static void append(char *buf, size_t cap, const char *part) {
+    size_t n = strlen(buf), need = strlen(part) + (n ? 2 : 0);
+    if (!part[0] || n + need >= cap) return;
+    snprintf(buf + n, cap - n, "%s%s", n ? ", " : "", part);
+}
+
+static int eq_shapes_sound(const MfEqView *eq) {
+    if (!eq->present || eq->state != 2) return 0;
+    for (int i = 0; i < eq->band_count && i < MF_EQ_BANDS; i++)
+        if (eq->bands[i].on && fabs(eq->bands[i].gain_db) >= 0.05) return 1;
+    return 0;
+}
+
+static void sound_text(const SettingsUI *s, char *buf, size_t cap) {
+    buf[0] = '\0';
+    if (!s->hooks.mf) return;
+    settings_dsp_active(s, buf, cap);
+    const MfView *v = mf_view(s->hooks.mf);
+    if (v && eq_shapes_sound(&v->eq)) append(buf, cap, TR(STR_EQ_TITLE));
+}
+
+static void connections_text(const SettingsUI *s, char *buf, size_t cap) {
+    buf[0] = '\0';
+    if (s->bt.powered) append(buf, cap, TR(STR_SET_PAGE_BLUETOOTH));
+    if (s->wifi.powered) append(buf, cap, TR(STR_SET_PAGE_WIFI));
+}
+
+/* Free space of both volumes together; returns the used part, 0..1000. */
+static int storage_text(const SettingsStatus *st, char *buf, size_t cap) {
+    unsigned long long total = st->internal_total, used = st->internal_used;
+    if (st->sd_mounted) {
+        total += st->sd_total;
+        used += st->sd_used;
+    }
+    if (used > total) used = total;
+    buf[0] = '\0';
+    if (st->scanning)
+        snprintf(buf, cap, "%s", TR(STR_SET_STOR_BG_SCANNING));
+    else if (total)
+        snprintf(buf, cap, TR(STR_SET_ROOT_FREE_FMT),
+                 (int)((total - used) / 1000000000ULL));
+    return total ? (int)(used * 1000.0 / total) : 0;
+}
+
+static SettingsRow nav(SettingsUI *s, int *y, const char *icon, UiStrId title,
+                       const char *value, int meter, SettingsPage page) {
+    UiRowParams p = { .icon = icon, .title = TR(title), .value = value,
+                      .chevron = 1, .meter = meter, .cb = nav_row_cb, .user = s };
+    SettingsRow r = ui_row(s->host, *y, s->fonts, &p);
+    lv_obj_set_user_data(r.row, (void *)(intptr_t)page);
+    *y += r.h;
+    return r;
+}
+
+void build_root(SettingsUI *s) {
+    SettingsRootRefs *g = &s->pg.root;
+    int y = 0;
+    g->sound = nav(s, &y, UI_ICON_EQUALIZER, STR_SET_PAGE_SOUND, "", 0, PAGE_SOUND);
+    (void)nav(s, &y, LV_SYMBOL_PLAY, STR_SET_PAGE_PLAYBACK, NULL, 0, PAGE_PLAYBACK);
+    (void)nav(s, &y, UI_ICON_BRIGHTNESS, STR_SET_PAGE_DISPLAY, NULL, 0, PAGE_DISPLAY);
+
+    y += UI_GROUP_GAP;
+    g->connections = nav(s, &y, LV_SYMBOL_WIFI, STR_SET_PAGE_CONNECTIVITY, "", 0,
+                         PAGE_CONNECTIVITY);
+    g->storage = nav(s, &y, LV_SYMBOL_SD_CARD, STR_SET_PAGE_STORAGE, "", 1,
+                     PAGE_STORAGE);
+    (void)nav(s, &y, LV_SYMBOL_POWER, STR_SET_PAGE_POWER, NULL, 0, PAGE_POWER);
+
+    y += UI_GROUP_GAP;
+    g->region = nav(s, &y, UI_ICON_CLOCK, STR_SET_PAGE_REGION, "", 0, PAGE_REGION);
+    (void)nav(s, &y, UI_ICON_INFO, STR_SET_PAGE_ABOUT, NULL, 0, PAGE_ABOUT);
+
+    /* As on the Sound page: ask once when the effects were never loaded. */
+    if (s->hooks.mf && !mf_dsp_view(s->hooks.mf))
+        (void)mf_dsp_refresh(s->hooks.mf);
+}
+
+void refresh_root(SettingsUI *s) {
+    SettingsRootRefs *g = &s->pg.root;
+    if (!g->storage.row) return;
+    char buf[64];
+    sound_text(s, buf, sizeof(buf));
+    ui_label_set_if_changed(g->sound.value, buf);
+    connections_text(s, buf, sizeof(buf));
+    ui_label_set_if_changed(g->connections.value, buf);
+    int used = storage_text(&s->status, buf, sizeof(buf));
+    ui_label_set_if_changed(g->storage.value, buf);
+    if (lv_bar_get_value(g->storage.bar) != used)
+        lv_bar_set_value(g->storage.bar, used, LV_ANIM_OFF);
+    statusbar_clock_text(buf, sizeof(buf));
+    ui_label_set_if_changed(g->region.value, buf);
+}

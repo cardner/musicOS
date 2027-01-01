@@ -25,7 +25,7 @@ int home_tiles_add_row(SettingsUI *s, int y) {
     char value[32] = "";
     if (hidden)
         lv_snprintf(value, sizeof(value), TR(STR_SET_TILES_HIDDEN_FMT), hidden);
-    SettingsRow r = add_row(s, &y, LV_SYMBOL_BARS, TR(STR_SET_PAGE_HOME_TILES),
+    SettingsRow r = add_row(s, &y, NULL, TR(STR_SET_PAGE_HOME_TILES),
                             NULL, value, 1, nav_row_cb, s);
     lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_HOME_TILES);
     return y;

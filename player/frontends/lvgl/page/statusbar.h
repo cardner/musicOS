@@ -32,6 +32,9 @@ typedef struct {
 StatusBar *statusbar_create(lv_obj_t *root, const UiFonts *fonts,
                             const StatusBarHooks *hooks);
 
+/* The time as the bar writes it: 24 or 12 hours as chosen. */
+void statusbar_clock_text(char *buf, size_t cap);
+
 /* A mode page owns the left cluster (icon + text).  "" takes ownership with an
  * empty line; NULL releases it back to the transport line.  Re-renders only
  * when the text actually changed. */

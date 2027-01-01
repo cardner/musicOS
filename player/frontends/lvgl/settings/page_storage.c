@@ -234,6 +234,22 @@ int settings_ums_back(SettingsUI *s) {
     return 1;
 }
 
+static SettingsRow capacity_row(SettingsUI *s, int *y, UiStrId title,
+                                const char *usage) {
+    UiRowParams p = { .title = TR(title), .value = usage, .meter = 1 };
+    SettingsRow r = ui_row(s->host, *y, s->fonts, &p);
+    *y += r.h;
+    return r;
+}
+
+static void capacity_set(SettingsRow *r, const char *usage,
+                         unsigned long long used, unsigned long long total) {
+    ui_label_set_if_changed(r->value, usage);
+    ui_row_show_meter(r, total != 0);
+    int v = total ? (int)(used * 1000.0 / total) : 0;
+    if (lv_bar_get_value(r->bar) != v) lv_bar_set_value(r->bar, v, LV_ANIM_OFF);
+}
+
 void build_storage(SettingsUI *s) {
     SettingsStatus *st = &s->status;
     char value[48];
@@ -241,39 +257,36 @@ void build_storage(SettingsUI *s) {
     int y = 0;
     y = add_section(s, y, TR(STR_SET_STOR_SEC_LIB));
     snprintf(value, sizeof(value), TR(STR_SET_TRACKS_FMT), st->internal_tracks + st->sd_tracks);
-    s->pg.storage.stats = add_row(s, &y, LV_SYMBOL_BARS, TR(STR_SET_PAGE_STATS),
+    s->pg.storage.stats = add_row(s, &y, NULL, TR(STR_SET_PAGE_STATS),
                                NULL, value, 1, nav_row_cb, s);
     lv_obj_set_user_data(s->pg.storage.stats.row, (void *)(intptr_t)PAGE_STATS);
 
     snprintf(value, sizeof(value), TR(STR_SET_FOLDERS_FMT), ui_dirconfig_count_ignored());
-    s->pg.storage.ignored = add_row(s, &y, LV_SYMBOL_DIRECTORY,
+    s->pg.storage.ignored = add_row(s, &y, NULL,
                                  TR(STR_SET_PAGE_IGNORED),
                                  NULL, value, 1,
                                  nav_row_cb, s);
     lv_obj_set_user_data(s->pg.storage.ignored.row, (void *)(intptr_t)PAGE_IGNORED);
 
-    UiRowParams scan = { .icon = LV_SYMBOL_REFRESH, .title = TR(STR_SET_STOR_SCAN_LIB),
+    UiRowParams scan = { .title = TR(STR_SET_STOR_SCAN_LIB),
                          .value = TR(STR_SET_STOR_IDLE), .meter = 1,
                          .cb = scan_row_cb, .user = s };
     s->pg.storage.scan = ui_row(s->host, y, s->fonts, &scan);
     y += s->pg.storage.scan.h;
-    s->pg.root.scan_bar = s->pg.storage.scan.bar;
     ui_row_show_meter(&s->pg.storage.scan, 0);
 
     char usage[64];
     y = add_section(s, y, TR(STR_SET_STOR_SEC_CAPACITY));
     format_usage(usage, sizeof(usage), st->internal_used, st->internal_total);
-    s->pg.storage.internal = add_row(s, &y, NULL, TR(STR_INTERNAL_STORAGE),
-                                  NULL, usage, 0, NULL, NULL);
+    s->pg.storage.internal = capacity_row(s, &y, STR_INTERNAL_STORAGE, usage);
     if (st->sd_mounted)
         format_usage(usage, sizeof(usage), st->sd_used, st->sd_total);
     else
         snprintf(usage, sizeof(usage), "%s", TR(STR_SET_STOR_UNMOUNTED));
-    s->pg.storage.sd_size = add_row(s, &y, NULL, TR(STR_SD_CARD),
-                                 NULL, usage, 0, NULL, NULL);
+    s->pg.storage.sd_size = capacity_row(s, &y, STR_SD_CARD, usage);
 
-    y = add_section(s, y, TR(STR_SET_SEC_STORAGE));
-    SettingsRow auto_row = add_row(s, &y, LV_SYMBOL_SD_CARD,
+    y = add_section(s, y, TR(STR_SD_CARD));
+    SettingsRow auto_row = add_row(s, &y, NULL,
                                    TR(STR_SET_STOR_AUTO_MOUNT),
                                    NULL,
                                    NULL, 0, NULL, s);
@@ -282,21 +295,22 @@ void build_storage(SettingsUI *s) {
         s->hooks.get_auto_mount && s->hooks.get_auto_mount(s->hooks.ctx),
         auto_mount_switch_cb);
 
-    s->pg.storage.rebuild = add_row(s, &y, LV_SYMBOL_TRASH, TR(STR_SET_PAGE_REBUILD),
-                                 TR(STR_SET_STOR_REBUILD_SUB), NULL,
-                                 1, rebuild_row_cb, s);
-    lv_obj_set_style_text_color(s->pg.storage.rebuild.title, C_WARN, 0);
-    lv_obj_set_style_text_color(s->pg.storage.rebuild.icon, C_WARN, 0);
-
 #ifdef MUSICOS_HOST
-    s->pg.storage.sd = add_row(s, &y, LV_SYMBOL_SD_CARD, TR(STR_SD_CARD),
+    s->pg.storage.sd = add_row(s, &y, NULL, TR(STR_SD_CARD),
                             NULL, TR(STR_DEVICE_ONLY), 0,
                             NULL, s);
 #else
-    s->pg.storage.sd = add_row(s, &y, LV_SYMBOL_SD_CARD, TR(STR_SET_STOR_MOUNT_SD),
+    s->pg.storage.sd = add_row(s, &y, NULL, TR(STR_SET_STOR_MOUNT_SD),
                             NULL, TR(STR_SET_STOR_UNMOUNTED), 0,
                             sd_row_cb, s);
 #endif
+
+    /* Last and on its own: it throws the library away. */
+    y += UI_GROUP_GAP;
+    s->pg.storage.rebuild = add_row(s, &y, NULL, TR(STR_SET_PAGE_REBUILD),
+                                 TR(STR_SET_STOR_REBUILD_SUB), NULL,
+                                 1, rebuild_row_cb, s);
+    lv_obj_set_style_text_color(s->pg.storage.rebuild.title, C_WARN, 0);
 }
 
 static void usb_switch_cb(lv_event_t *e) {
@@ -330,25 +344,25 @@ static void usb_switch_cb(lv_event_t *e) {
 void build_usb(SettingsUI *s) {
     int y = 0;
     y = add_section(s, y, TR(STR_SET_USB_SEC_AUDIO));
-    SettingsRow dac = add_row(s, &y, LV_SYMBOL_AUDIO, TR(STR_SET_USB_DAC_SETTINGS),
+    SettingsRow dac = add_row(s, &y, NULL, TR(STR_SET_USB_DAC_SETTINGS),
                               NULL, NULL, 1, nav_row_cb, s);
     lv_obj_set_user_data(dac.row, (void *)(intptr_t)PAGE_USB_DAC);
 
 #ifdef MUSICOS_HOST
     y = add_section(s, y, TR(STR_SET_SEC_CONNECTIVITY));
-    add_row(s, &y, LV_SYMBOL_USB, TR(STR_SET_USB_DEBUG),
+    add_row(s, &y, NULL, TR(STR_SET_USB_DEBUG),
             NULL, TR(STR_DEVICE_ONLY), 0, NULL, NULL);
     return;
 #endif
     y = add_section(s, y, TR(STR_SET_USB_SEC_DEBUG));
-    SettingsRow r = add_row(s, &y, LV_SYMBOL_USB, TR(STR_SET_USB_DEBUG),
+    SettingsRow r = add_row(s, &y, NULL, TR(STR_SET_USB_DEBUG),
                             TR(STR_SET_USB_DEBUG_SUB), NULL, 0, NULL, NULL);
 
     s->pg.usb.switch_ = settings_make_switch(s, &r, s->status.adbd_running,
                                              usb_switch_cb);
 
     y = add_section(s, y, TR(STR_SET_SEC_STORAGE));
-    s->pg.storage.ums = add_row(s, &y, LV_SYMBOL_USB,
+    s->pg.storage.ums = add_row(s, &y, NULL,
                              TR(STR_SET_STOR_UMS),
                              NULL,
                              TR(STR_SET_USB_NOT_CONN), 0, ums_row_cb, s);
@@ -467,19 +481,17 @@ static void usb_dac_latency_cb(lv_event_t *e) {
 
 void build_usb_dac(SettingsUI *s) {
     int y = 0;
-    y = add_section(s, y, "UAC");
-    s->pg.usb.dac_version = add_row(s, &y, LV_SYMBOL_USB,
+    s->pg.usb.dac_version = add_row(s, &y, NULL,
                                  TR(STR_SET_USBDAC_UAC_VER),
                                  NULL,
                                  "UAC2", 0, NULL, NULL);
 
-    y = add_section(s, y, TR(STR_SET_USBDAC_LATENCY));
     int ms = s->hooks.get_usbdac_latency
                  ? s->hooks.get_usbdac_latency(s->hooks.ctx)
                  : 80;
     char value[32];
     snprintf(value, sizeof(value), "%d ms", ms);
-    s->pg.usb.dac_latency = add_row(s, &y, LV_SYMBOL_AUDIO,
+    s->pg.usb.dac_latency = add_row(s, &y, NULL,
                                  TR(STR_SET_USBDAC_BUF_LAT),
                                  NULL, value, 1,
                                  usb_dac_latency_cb, s);
@@ -609,20 +621,21 @@ void refresh_storage(SettingsUI *s) {
                           TR(st->scanning ? STR_SET_STOR_SCAN_SUB_ACTIVE
                                           : STR_SET_STOR_SCAN_SUB_IDLE));
     }
-    if (s->pg.root.scan_bar) {
+    if (s->pg.storage.scan.bar) {
         ui_row_show_meter(&s->pg.storage.scan, st->scanning);
         if (st->scanning) {
             int v = st->scan_total > 0 ? st->scan_done * 1000 / st->scan_total : 0;
             if (v < 0) v = 0;
             if (v > 1000) v = 1000;
-            lv_bar_set_value(s->pg.root.scan_bar, v, LV_ANIM_OFF);
+            lv_bar_set_value(s->pg.storage.scan.bar, v, LV_ANIM_OFF);
         }
     }
     if (s->pg.storage.internal.value) {
         char usage[64];
         format_usage(usage, sizeof(usage), st->internal_used,
                      st->internal_total);
-        lv_label_set_text(s->pg.storage.internal.value, usage);
+        capacity_set(&s->pg.storage.internal, usage, st->internal_used,
+                     st->internal_total);
     }
     if (s->pg.storage.sd_size.value) {
         char usage[64];
@@ -631,7 +644,8 @@ void refresh_storage(SettingsUI *s) {
         } else {
             snprintf(usage, sizeof(usage), "%s", TR(STR_SET_STOR_UNMOUNTED));
         }
-        lv_label_set_text(s->pg.storage.sd_size.value, usage);
+        capacity_set(&s->pg.storage.sd_size, usage, st->sd_used,
+                     st->sd_mounted ? st->sd_total : 0);
     }
     if (s->pg.storage.sd.title) {
         lv_label_set_text(s->pg.storage.sd.title,

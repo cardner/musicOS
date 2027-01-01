@@ -149,6 +149,21 @@ void settings_dsp_summary(const SettingsUI *s, char *buf, size_t cap) {
     snprintf(buf, cap, "%s", (p && p->name[0]) ? p->name : TR(STR_DSP_STATE_ACTIVE));
 }
 
+void settings_dsp_active(const SettingsUI *s, char *buf, size_t cap) {
+    if (!buf || cap == 0) return;
+    buf[0] = '\0';
+    const MfDspView *v = dsp_view(s);
+    const MfDspProviderView *p = v && v->present && v->available && v->enabled
+                                     ? selected_provider(v) : NULL;
+    for (int i = 0; p && i < p->effect_count; i++) {
+        const MfDspEffectView *ef = &p->effects[i];
+        const char *name = ef->title[0] ? ef->title : ef->id;
+        size_t n = strlen(buf);
+        if (!ef->enabled || n + strlen(name) + 2 >= cap) continue;
+        snprintf(buf + n, cap - n, "%s%s", n ? ", " : "", name);
+    }
+}
+
 static void revert_sw(SettingsUI *s, lv_obj_t *sw, bool want) {
     s->pg.dsp.updating = 1;
     lv_obj_set_state(sw, LV_STATE_CHECKED, want ? 1 : 0);
@@ -347,27 +362,20 @@ static void dsp_reset_cb(lv_event_t *e) {
 #define PARAM_INDENT 12   /* an effect's settings sit under its name */
 
 static int add_slider_ctrl(SettingsUI *s, int y, int ei, int pi, const MfDspParamDesc *pm) {
-    /* A tall row: title and value on the first line, the slider below it. */
-    const int h = 108, x = UI_MARGIN + PARAM_INDENT;
-    lv_obj_t *row = ui_obj_new(s->host, 0, y, UI_SCREEN_W, h);
-    lv_obj_t *tl = ui_label_new(row, pm->title[0] ? pm->title : pm->key, s->fonts->text_md, C_TEXT, x, 14);
-    ui_label_dot(tl, 280, 30, LV_TEXT_ALIGN_LEFT);
-
     char vbuf[32];
     format_param_num(pm, pm->val_num, vbuf, sizeof(vbuf));
-    lv_obj_t *vl = ui_label_new(row, vbuf, s->fonts->text_sm, C_MUTED, 320, 17);
-    ui_label_dot(vl, 136, 28, LV_TEXT_ALIGN_RIGHT);
-
     double step = 1.0;
     int max_ticks = 100;
     param_slider_metrics(pm, &step, &max_ticks);
 
-    lv_obj_t *sl = ui_slider(row, x + UI_SLIDER_H / 2, 56,
-                             UI_SCREEN_W - UI_MARGIN - x - UI_SLIDER_H, 0, max_ticks,
-                             param_val_to_tick(pm->val_num, pm->min_val, step, max_ticks));
-    ui_line(row, x, h - 1, UI_SCREEN_W - UI_MARGIN - x);
+    lv_obj_t *sl;
+    SettingsRow r = ui_slider_row(s->host, y, s->fonts,
+                                  pm->title[0] ? pm->title : pm->key, vbuf,
+                                  PARAM_INDENT, 0, max_ticks,
+                                  param_val_to_tick(pm->val_num, pm->min_val, step, max_ticks),
+                                  &sl);
 
-    SettingsDspCtrl *c = register_ctrl(s, ei, pi, pm->type, sl, vl);
+    SettingsDspCtrl *c = register_ctrl(s, ei, pi, pm->type, sl, r.value);
     if (c) {
         c->min_val = pm->min_val;
         c->step_val = step;
@@ -377,7 +385,7 @@ static int add_slider_ctrl(SettingsUI *s, int y, int ei, int pi, const MfDspPara
         lv_obj_add_event_cb(sl, dsp_param_slider_cb, LV_EVENT_RELEASED, s);
         lv_obj_add_event_cb(sl, dsp_param_slider_cb, LV_EVENT_PRESS_LOST, s);
     }
-    return y + h;
+    return y + r.h;
 }
 
 void build_dsp(SettingsUI *s) {
@@ -404,7 +412,7 @@ void build_dsp(SettingsUI *s) {
 
     char msub[96];
     format_master_sub(v, msub, sizeof(msub));
-    SettingsRow mr = add_row(s, &y, LV_SYMBOL_AUDIO, TR(STR_DSP_ENABLE), msub, NULL, 0, NULL, NULL);
+    SettingsRow mr = add_row(s, &y, NULL, TR(STR_DSP_ENABLE), msub, NULL, 0, NULL, NULL);
     s->pg.dsp.master_sub = mr.sub;
     s->pg.dsp.master_sw = settings_make_switch(s, &mr, v->enabled ? 1 : 0, dsp_master_sw_cb);
 

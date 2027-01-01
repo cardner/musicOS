@@ -290,7 +290,9 @@ static SettingsPage page_from_name(const char *name, int *option_kind) {
         return PAGE_REGION_LANG;
     if (!strcmp(name, "region-tz") || !strcmp(name, "timezone")) return PAGE_REGION_TZ;
     if (!strcmp(name, "region-time")) return PAGE_REGION_TIME;
-    if (!strcmp(name, "display") || !strcmp(name, "settings-display")) return PAGE_DISPLAY;
+    if (!strcmp(name, "display") || !strcmp(name, "settings-display") ||
+        !strcmp(name, "brightness") || !strcmp(name, "settings-brightness"))
+        return PAGE_DISPLAY;
     if (!strcmp(name, "gpu") || !strcmp(name, "hardware-accel") ||
         !strcmp(name, "settings-gpu") || !strcmp(name, "settings-hardware-accel"))
         return PAGE_GPU;
@@ -334,10 +336,6 @@ static SettingsPage page_from_name(const char *name, int *option_kind) {
     if (!strcmp(name, "low-battery") || !strcmp(name, "settings-low-battery") ||
         !strcmp(name, "low_battery")) {
         if (option_kind) *option_kind = OPT_LOW_BATTERY;
-        return PAGE_OPTION;
-    }
-    if (!strcmp(name, "brightness") || !strcmp(name, "settings-brightness")) {
-        if (option_kind) *option_kind = OPT_BRIGHTNESS;
         return PAGE_OPTION;
     }
     if (!strcmp(name, "usb") || !strcmp(name, "settings-usb")) return PAGE_USB;

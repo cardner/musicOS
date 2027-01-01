@@ -299,7 +299,7 @@ void build_loudness_target(SettingsUI *s) {
 
 void build_sound(SettingsUI *s) {
     int y = 0;
-    SettingsRow r = add_row(s, &y, LV_SYMBOL_VOLUME_MAX,
+    SettingsRow r = add_row(s, &y, NULL,
                             TR(STR_SET_SND_VOL_STEP), NULL, "5", 1,
                             volume_step_open_cb, s);
     s->pg.sound.volume_step = r;
@@ -312,7 +312,7 @@ void build_sound(SettingsUI *s) {
 
     y = add_section(s, y, TR(STR_SET_SND_SEC_HEADPHONE));
     SettingsRow gain_row = add_row(
-        s, &y, LV_SYMBOL_AUDIO, TR(STR_SET_SND_HIGH_GAIN),
+        s, &y, NULL, TR(STR_SET_SND_HIGH_GAIN),
         NULL,
         NULL, 0, NULL, NULL);
     int high = s->hooks.get_high_gain && s->hooks.get_high_gain(s->hooks.ctx);
@@ -325,7 +325,7 @@ void build_sound(SettingsUI *s) {
             (void)mf_dsp_refresh(s->hooks.mf);
         char dsp_val[48];
         settings_dsp_summary(s, dsp_val, sizeof(dsp_val));
-        SettingsRow dr = add_row(s, &y, LV_SYMBOL_AUDIO,
+        SettingsRow dr = add_row(s, &y, NULL,
                                  TR(STR_DSP_TITLE), NULL, dsp_val, 1,
                                  nav_row_cb, s);
         lv_obj_set_user_data(dr.row, (void *)(intptr_t)PAGE_DSP);
@@ -333,7 +333,7 @@ void build_sound(SettingsUI *s) {
     }
 
     y = add_section(s, y, TR(STR_SET_SND_LOUDNESS));
-    SettingsRow loud = add_row(s, &y, LV_SYMBOL_AUDIO, TR(STR_SET_SND_LOUDNESS),
+    SettingsRow loud = add_row(s, &y, NULL, TR(STR_SET_SND_LOUDNESS),
                                NULL, NULL, 0, NULL,
                                NULL);
     int loud_on = s->hooks.get_loudness && s->hooks.get_loudness(s->hooks.ctx);
@@ -347,7 +347,7 @@ void build_sound(SettingsUI *s) {
         char value[24];
         loud_target_text(value, sizeof(value), lufs);
         const char *sub = k_loud_route_sub[i] != STR_NONE ? TR(k_loud_route_sub[i]) : NULL;
-        SettingsRow r = add_row(s, &y, LV_SYMBOL_AUDIO,
+        SettingsRow r = add_row(s, &y, NULL,
                                 TR(k_loud_route_title[i]),
                                 sub, value, 1,
                                 loud_target_nav_cb, s);
@@ -356,7 +356,7 @@ void build_sound(SettingsUI *s) {
     }
 
     y = add_section(s, y, TR(STR_SET_SEC_MIX));
-    SettingsRow mix_row = add_row(s, &y, LV_SYMBOL_IMAGE, TR(STR_SET_SND_MIX_LOCAL),
+    SettingsRow mix_row = add_row(s, &y, NULL, TR(STR_SET_SND_MIX_LOCAL),
                                   NULL, NULL, 0, NULL,
                                   NULL);
     settings_make_switch(s, &mix_row, ui_audio_settings_mix(),
@@ -381,14 +381,14 @@ void build_sound(SettingsUI *s) {
         char bal_buf[24];
         int bal = s->hooks.get_balance ? s->hooks.get_balance(s->hooks.ctx) : 0;
         balance_format(bal_buf, sizeof(bal_buf), bal);
-        SettingsRow br = add_row(s, &y, LV_SYMBOL_VOLUME_MID,
+        SettingsRow br = add_row(s, &y, NULL,
                                  TR(STR_SET_PAGE_SOUND_BALANCE), NULL,
                                  bal_buf, 1, nav_row_cb, s);
         lv_obj_set_user_data(br.row, (void *)(intptr_t)PAGE_SOUND_BALANCE);
         s->pg.sound.balance_row = br;
     }
     {
-        SettingsRow mr = add_row(s, &y, LV_SYMBOL_MUTE, TR(STR_SET_SND_MONO),
+        SettingsRow mr = add_row(s, &y, NULL, TR(STR_SET_SND_MONO),
                                  NULL, NULL, 0, NULL, NULL);
         int mono_on = s->hooks.get_mono && s->hooks.get_mono(s->hooks.ctx);
         s->pg.sound.mono = settings_make_switch(s, &mr, mono_on, mono_switch_cb);

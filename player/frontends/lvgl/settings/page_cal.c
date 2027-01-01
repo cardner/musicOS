@@ -316,7 +316,7 @@ void build_cal(SettingsUI *s) {
                  TR(high ? STR_SET_SND_HIGH_GAIN : STR_SET_CAL_NORMAL_GAIN));
         i18n_localize(ui_volume_cal_route_name((VolumeCalRoute)r),
                       rname, sizeof(rname));
-        SettingsRow row = add_row(s, &y, LV_SYMBOL_AUDIO,
+        SettingsRow row = add_row(s, &y, NULL,
                                   rname, sub, "", 0, cal_route_cb, s);
         if (row.row) lv_obj_set_user_data(row.row, (void *)(intptr_t)r);
         c->route_rows[r] = row;
@@ -325,13 +325,13 @@ void build_cal(SettingsUI *s) {
     y = add_section(s, y, TR(STR_SET_CAL_SEC_GUIDE));
     y = ui_note(s->host, y - UI_GAP, s->fonts, TR(STR_SET_CAL_GUIDE_TEXT), C_DIM);
 
-    c->start_row = add_row(s, &y, LV_SYMBOL_PLAY, TR(STR_SET_CAL_TONE),
+    c->start_row = add_row(s, &y, NULL, TR(STR_SET_CAL_TONE),
                            NULL, TR(STR_SET_CAL_START), 0,
                            cal_start_cb, s);
 
-    c->a_row = add_row(s, &y, LV_SYMBOL_AUDIO, TR(STR_SET_CAL_A_REF),
+    c->a_row = add_row(s, &y, NULL, TR(STR_SET_CAL_A_REF),
                        "PCM 0 dB", "", 0, cal_a_cb, s);
-    c->b_row = add_row(s, &y, LV_SYMBOL_AUDIO, TR(STR_SET_CAL_B_CMP),
+    c->b_row = add_row(s, &y, NULL, TR(STR_SET_CAL_B_CMP),
                        TR(STR_SET_CAL_B_SUB), "", 0, cal_b_cb, s);
 
     c->trim_row = add_row(s, &y, NULL, TR(STR_SET_CAL_B_TRIM),
@@ -341,9 +341,9 @@ void build_cal(SettingsUI *s) {
     add_trim_row(s, &y, 2, "+0.1 dB");
     add_trim_row(s, &y, 3, "+1.0 dB");
 
-    c->match_row = add_row(s, &y, LV_SYMBOL_OK, TR(STR_SET_CAL_MATCH_DONE),
+    c->match_row = add_row(s, &y, NULL, TR(STR_SET_CAL_MATCH_DONE),
                            NULL, "", 0, cal_match_cb, s);
-    c->save_row = add_row(s, &y, LV_SYMBOL_SAVE, TR(STR_SET_CAL_SAVE),
+    c->save_row = add_row(s, &y, NULL, TR(STR_SET_CAL_SAVE),
                           NULL, "", 0,
                           cal_save_cb, s);
 

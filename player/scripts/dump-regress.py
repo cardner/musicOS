@@ -70,7 +70,7 @@ STATES = [
     "settings", "settings-about", "settings-device-info", "settings-storage",
     "settings-stats",
     "settings-region", "settings-display", "settings-power", "settings-dim",
-    "settings-off", "settings-shutdown", "settings-brightness",
+    "settings-off", "settings-shutdown",
     "settings-usb", "settings-bluetooth",
     "settings-rebuild",
     "settings-bluetooth-off", "settings-bluetooth-ready",

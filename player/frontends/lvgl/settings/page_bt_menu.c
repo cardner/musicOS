@@ -111,8 +111,7 @@ static void bt_auto_off_cb(lv_event_t *e) {
 
 void build_bluetooth(SettingsUI *s) {
     int y = 0;
-    y = add_section(s, y, TR(STR_BT_TITLE));
-    SettingsRow r = add_row(s, &y, LV_SYMBOL_BLUETOOTH, TR(STR_BT_TITLE),
+    SettingsRow r = add_row(s, &y, NULL, TR(STR_BT_TITLE),
                             bt_power_display_text(s),
                             NULL, 0, NULL, NULL);
     s->pg.bt.menu_power = r;

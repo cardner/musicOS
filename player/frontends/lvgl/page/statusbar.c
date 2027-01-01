@@ -242,33 +242,39 @@ static void update_battery(StatusBar *b) {
     ui_set_hidden(b->battery_bolt, !charging);
 }
 
+/* Frame dumps pin the clock so the pixels are comparable and the regression
+ * mask can stay narrow (ADR-0100 Phase 3 review P2). */
+static const char *pinned_clock(void) {
+    const char *pinned = getenv("MUSICOS_CLOCK_OVERRIDE");
+    return pinned && strlen(pinned) == 5 ? pinned : NULL;
+}
+
+void statusbar_clock_text(char *buf, size_t cap) {
+    if (pinned_clock()) {
+        snprintf(buf, cap, "%s", pinned_clock());
+        return;
+    }
+    time_t now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    if (region_config_clock_24h()) {
+        snprintf(buf, cap, "%02d:%02d", tm.tm_hour, tm.tm_min);
+        return;
+    }
+    int h12 = tm.tm_hour % 12;
+    snprintf(buf, cap, "%d:%02d %s", h12 ? h12 : 12, tm.tm_min,
+             tm.tm_hour >= 12 ? "PM" : "AM");
+}
+
 static void update_clock(StatusBar *b) {
     char buf[16];
-    /* Frame dumps pin the clock so the status-bar pixels are comparable and
-     * the regression mask can stay narrow (ADR-0100 Phase 3 review P2). */
-    const char *pinned = getenv("MUSICOS_CLOCK_OVERRIDE");
-    int has_pin = (pinned && strlen(pinned) == 5);
-    int show = !b->lock_mode && (has_pin || region_config_statusbar_clock());
+    int show = !b->lock_mode && (pinned_clock() || region_config_statusbar_clock());
     if (b->clock_visible != show) {
         b->clock_visible = show;
         ui_set_hidden(b->clock_label, !show);
     }
     if (!show) return;
-    if (has_pin) {
-        snprintf(buf, sizeof(buf), "%s", pinned);
-    } else {
-        time_t now = time(NULL);
-        struct tm tm;
-        localtime_r(&now, &tm);
-        if (region_config_clock_24h()) {
-            snprintf(buf, sizeof(buf), "%02d:%02d", tm.tm_hour, tm.tm_min);
-        } else {
-            int h12 = tm.tm_hour % 12;
-            if (h12 == 0) h12 = 12;
-            snprintf(buf, sizeof(buf), "%d:%02d %s", h12, tm.tm_min,
-                     tm.tm_hour >= 12 ? "PM" : "AM");
-        }
-    }
+    statusbar_clock_text(buf, sizeof(buf));
     /* lv_label_set_text() invalidates even when the text is identical, and the
      * tick runs every second: the settled GPU home page would repaint itself
      * once a second for a label that did not change (2026-11-26 F-03). */

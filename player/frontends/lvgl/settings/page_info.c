@@ -128,47 +128,6 @@ static void ssh_format_sub(const SettingsWifiStatus *w, char *buf, size_t cap) {
         snprintf(buf, cap, "%s", TR(STR_SET_ADV_SSH_KEY_ONLY));
 }
 
-void build_root(SettingsUI *s) {
-    int y = 0;
-    y = add_section(s, y, TR(STR_SET_SEC_SYSTEM));
-    SettingsRow r;
-
-    r = add_row(s, &y, LV_SYMBOL_SETTINGS, TR(STR_SET_PAGE_ABOUT),
-                NULL, NULL, 1, nav_row_cb, s);
-    lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_ABOUT);
-
-    r = add_row(s, &y, LV_SYMBOL_WIFI, TR(STR_SET_PAGE_CONNECTIVITY),
-                NULL, NULL, 1, nav_row_cb, s);
-    lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_CONNECTIVITY);
-
-    r = add_row(s, &y, LV_SYMBOL_DRIVE, TR(STR_SET_PAGE_STORAGE),
-                TR(STR_SET_ROOT_STOR_SUB_INIT), TR(STR_SET_ROOT_STOR_VAL_INIT),
-                1, nav_row_cb, s);
-    lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_STORAGE);
-    s->pg.root.storage = r;
-
-    r = add_row(s, &y, LV_SYMBOL_GPS, TR(STR_SET_PAGE_REGION),
-                NULL, NULL, 1, nav_row_cb, s);
-    lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_REGION);
-
-    r = add_row(s, &y, LV_SYMBOL_IMAGE, TR(STR_SET_PAGE_DISPLAY),
-                NULL, NULL, 1, nav_row_cb, s);
-    lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_DISPLAY);
-
-    r = add_row(s, &y, LV_SYMBOL_POWER, TR(STR_SET_PAGE_POWER),
-                NULL, NULL, 1, nav_row_cb, s);
-    lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_POWER);
-    s->pg.root.power = r;
-
-    r = add_row(s, &y, LV_SYMBOL_PLAY, TR(STR_SET_PAGE_PLAYBACK),
-                NULL, NULL, 1, nav_row_cb, s);
-    lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_PLAYBACK);
-
-    r = add_row(s, &y, LV_SYMBOL_AUDIO, TR(STR_SET_PAGE_SOUND),
-                NULL, NULL, 1, nav_row_cb, s);
-    lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_SOUND);
-}
-
 static void about_version_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
     if (!s) return;
@@ -275,7 +234,7 @@ void build_device_info(SettingsUI *s) {
                     "/dev/icx_nvp/009");
 
     y = add_section(s, y, TR(STR_SET_DEVINFO_SEC_ENTRY));
-    SettingsRow r = add_row(s, &y, LV_SYMBOL_SETTINGS, TR(STR_SET_PAGE_ADVANCED),
+    SettingsRow r = add_row(s, &y, NULL, TR(STR_SET_PAGE_ADVANCED),
                             NULL, NULL, 1, nav_row_cb, s);
     lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_ADVANCED);
 }
@@ -286,7 +245,7 @@ void build_advanced(SettingsUI *s) {
     int y = 0;
     y = add_section(s, y, TR(STR_SET_SEC_PERF));
     const PowerOptionTable *perf = &OPTION_TABLES[OPT_PERF_MODE];
-    SettingsRow r = add_row(s, &y, LV_SYMBOL_POWER, TR(STR_SET_OPT_PERF_MODE),
+    SettingsRow r = add_row(s, &y, NULL, TR(STR_SET_OPT_PERF_MODE),
                             NULL,
                             option_label(perf, s->power.perf_mode), 1,
                             option_nav_cb, s);
@@ -295,32 +254,32 @@ void build_advanced(SettingsUI *s) {
     y = add_section(s, y, TR(STR_SET_ADV_SEC_WIRELESS));
     char ssh_sub[96];
     ssh_format_sub(&s->wifi, ssh_sub, sizeof(ssh_sub));
-    SettingsRow sr = add_row(s, &y, LV_SYMBOL_WIFI, TR(STR_SET_ADV_SSH),
+    SettingsRow sr = add_row(s, &y, NULL, TR(STR_SET_ADV_SSH),
                              ssh_sub, NULL, 0, NULL, NULL);
     s->pg.advanced.ssh_row = sr;
     s->pg.advanced.ssh_switch = settings_make_switch(s, &sr, s->wifi.ssh_enabled,
                                                      ssh_switch_cb);
 
     y = add_section(s, y, TR(STR_SET_ADV_SEC_CAPS));
-    add_row(s, &y, LV_SYMBOL_SD_CARD, TR(STR_SET_ADV_EXT4),
+    add_row(s, &y, NULL, TR(STR_SET_ADV_EXT4),
             NULL, TR(STR_SET_ADV_UNIMPL), 0, NULL, NULL);
-    add_row(s, &y, LV_SYMBOL_FILE, "MTP",
+    add_row(s, &y, NULL, "MTP",
             NULL, TR(STR_SET_ADV_UNIMPL), 0, NULL, NULL);
-    add_row(s, &y, LV_SYMBOL_WIFI, TR(STR_SET_ADV_USB_NET),
+    add_row(s, &y, NULL, TR(STR_SET_ADV_USB_NET),
             NULL, TR(STR_SET_ADV_UNIMPL), 0, NULL, NULL);
 
     y = add_section(s, y, TR(STR_SET_ADV_SEC_INPUT));
     if (touch60_available()) {
-        SettingsRow t = add_row(s, &y, LV_SYMBOL_EDIT, TR(STR_SET_ADV_TOUCH60),
+        SettingsRow t = add_row(s, &y, NULL, TR(STR_SET_ADV_TOUCH60),
                                 TR(STR_SET_ADV_TOUCH60_SUB), NULL, 0, NULL, NULL);
         s->pg.advanced.touch60_switch = settings_make_switch(s, &t, touch60_enabled(),
                                                  touch60_switch_cb);
     } else {
-        add_row(s, &y, LV_SYMBOL_EDIT, TR(STR_SET_ADV_TOUCH60),
+        add_row(s, &y, NULL, TR(STR_SET_ADV_TOUCH60),
                 NULL, TR(STR_SET_ADV_NOT_INSTALLED), 0, NULL, NULL);
     }
 
-    SettingsRow tt = add_row(s, &y, LV_SYMBOL_EDIT, TR(STR_SET_PAGE_TOUCH_TEST),
+    SettingsRow tt = add_row(s, &y, NULL, TR(STR_SET_PAGE_TOUCH_TEST),
                              NULL, NULL, 1,
                              nav_row_cb, s);
     lv_obj_set_user_data(tt.row, (void *)(intptr_t)PAGE_TOUCH_TEST);
@@ -342,11 +301,11 @@ void build_advanced(SettingsUI *s) {
     }
 
     y = add_section(s, y, TR(STR_SET_ADV_SEC_DIAG));
-    SettingsRow logs = add_row(s, &y, LV_SYMBOL_FILE, TR(STR_SET_ADV_LOG_VIEWER),
+    SettingsRow logs = add_row(s, &y, NULL, TR(STR_SET_ADV_LOG_VIEWER),
                                NULL, NULL, 1,
                                nav_row_cb, s);
     lv_obj_set_user_data(logs.row, (void *)(intptr_t)PAGE_LOGS);
-    SettingsRow opt = add_row(s, &y, LV_SYMBOL_DRIVE, TR(STR_SET_PAGE_OPT_STORAGE),
+    SettingsRow opt = add_row(s, &y, NULL, TR(STR_SET_PAGE_OPT_STORAGE),
                               TR(STR_SET_ADV_OPT_SUB), NULL, 1,
                               nav_row_cb, s);
     lv_obj_set_user_data(opt.row, (void *)(intptr_t)PAGE_OPT_STORAGE);
@@ -370,23 +329,6 @@ void build_touch_test(SettingsUI *s) {
     s->touch_test = touch_test_create(s->overlay, s->fonts,
                                       touch_test_close_cb, s);
     if (s->touch_test) lv_obj_move_foreground(touch_test_obj(s->touch_test));
-}
-
-/* Live update for the root list: library counts and scan state. */
-void refresh_root(SettingsUI *s) {
-    if (!s->pg.root.storage.row) return;
-    SettingsStatus *st = &s->status;
-    int total = st->internal_tracks + st->sd_tracks;
-    char buf[96];
-
-    snprintf(buf, sizeof(buf), TR(STR_SET_TRACKS_FMT), total);
-    if (s->pg.root.storage.value)
-        lv_label_set_text(s->pg.root.storage.value, buf);
-    snprintf(buf, sizeof(buf), TR(STR_SET_ROOT_STOR_SUB_FMT),
-             st->internal_tracks, st->sd_tracks,
-             st->scanning ? TR(STR_SET_ROOT_STOR_SCAN_SFX) : "");
-    if (s->pg.root.storage.sub)
-        lv_label_set_text(s->pg.root.storage.sub, buf);
 }
 
 void refresh_advanced(SettingsUI *s) {

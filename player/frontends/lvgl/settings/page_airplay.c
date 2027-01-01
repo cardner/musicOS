@@ -313,7 +313,7 @@ void build_airplay(SettingsUI *s) {
     int y = 0;
 
     y = add_section(s, y, TR(STR_AP_SEC_HEADER));
-    SettingsRow sw_row = add_row(s, &y, UI_ICON_AIRPLAY, TR(STR_AP_SENDER),
+    SettingsRow sw_row = add_row(s, &y, NULL, TR(STR_AP_SENDER),
                                  ap_state_label(s), NULL, 0, NULL, NULL);
     s->pg.airplay.enable_sw = settings_make_switch(s, &sw_row, a->enabled,
                                                    ap_enable_sw_cb);

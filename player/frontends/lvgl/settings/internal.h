@@ -211,9 +211,10 @@ typedef struct {
  * are read while another page is active, and aliasing them would be a bug.
  */
 typedef struct {              /* PAGE_ROOT */
+    SettingsRow sound;
+    SettingsRow connections;
     SettingsRow storage;
-    SettingsRow power;
-    lv_obj_t *scan_bar;
+    SettingsRow region;
 } SettingsRootRefs;
 
 typedef struct {              /* PAGE_CONNECTIVITY */
@@ -261,6 +262,7 @@ typedef struct {              /* PAGE_USB / PAGE_USB_DAC */
 
 typedef struct {              /* PAGE_DISPLAY / PAGE_GPU */
     SettingsRow brightness;
+    lv_obj_t *bright_slider;
     SettingsRow dim;
     SettingsRow off;
     SettingsRow off_power;
@@ -577,7 +579,6 @@ typedef enum {
 typedef struct {
     UiStrId title_id;
     UiStrId sub_id;
-    UiStrId section_id;
     const int *values;
     const UiStrId *label_ids;
     const char *const *labels;
@@ -633,6 +634,8 @@ void build_sound(SettingsUI *s);
 void build_dsp(SettingsUI *s);
 void refresh_dsp(SettingsUI *s);
 void settings_dsp_summary(const SettingsUI *s, char *buf, size_t cap);
+/* Names of the effects that are on, "" when none is. */
+void settings_dsp_active(const SettingsUI *s, char *buf, size_t cap);
 void dsp_uninstall_open(SettingsUI *s, const char *provider_id, const char *name);
 void dsp_uninstall_close_modal(SettingsUI *s);
 int  dsp_uninstall_modal_active(const SettingsUI *s);

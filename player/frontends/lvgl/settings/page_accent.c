@@ -48,7 +48,7 @@ static void accent_pick_cb(lv_event_t *e) {
 }
 
 int accent_add_row(SettingsUI *s, int y) {
-    SettingsRow r = add_row(s, &y, LV_SYMBOL_TINT, TR(STR_SET_PAGE_ACCENT),
+    SettingsRow r = add_row(s, &y, NULL, TR(STR_SET_PAGE_ACCENT),
                             NULL, TR(k_name_ids[ui_theme_accent()]), 1,
                             nav_row_cb, s);
     lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_ACCENT);

@@ -293,7 +293,7 @@ int wifi_add_quick_rows(SettingsUI *s, int y) {
                           ? w->ssid : state_label(w, buf, sizeof(buf));
     /* A failed start leaves the radio off: say why, not just "Off". */
     if (!w->powered && w->available && w->error[0]) sub = w->error;
-    SettingsRow r = add_row(s, &y, LV_SYMBOL_WIFI, "Wi-Fi", sub, NULL, 0,
+    SettingsRow r = add_row(s, &y, NULL, "Wi-Fi", sub, NULL, 0,
                             NULL, NULL);
     lv_obj_t *sw = settings_make_switch(s, &r, w->powered, wifi_power_sw_cb);
     settings_switch_whole_row(&r, sw);
@@ -328,14 +328,14 @@ void build_wifi(SettingsUI *s) {
     else
         snprintf(sub, sizeof(sub), "%s", state_label(w, st_buf, sizeof(st_buf)));
 
-    SettingsRow pwr = add_row(s, &y, LV_SYMBOL_WIFI, "Wi-Fi", sub, NULL, 0,
+    SettingsRow pwr = add_row(s, &y, NULL, "Wi-Fi", sub, NULL, 0,
                               NULL, NULL);
     s->pg.wifi.power_sw = settings_make_switch(s, &pwr, w->powered,
                                                wifi_power_sw_cb);
     if (!w->available) lv_obj_add_state(s->pg.wifi.power_sw, LV_STATE_DISABLED);
     settings_switch_whole_row(&pwr, s->pg.wifi.power_sw);
 
-    SettingsRow ka = add_row(s, &y, LV_SYMBOL_POWER, TR(STR_WIFI_KEEP_AWAKE),
+    SettingsRow ka = add_row(s, &y, NULL, TR(STR_WIFI_KEEP_AWAKE),
                              TR(STR_WIFI_KEEP_AWAKE_SUB), NULL, 0,
                              NULL, NULL);
     s->pg.wifi.keep_awake_sw = settings_make_switch(s, &ka, w->keep_awake,
