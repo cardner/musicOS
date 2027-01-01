@@ -13,7 +13,7 @@
 #define CHEVRON_PX   24
 #define CHEVRON_GAP  10
 #define ROW_INNER_W  (UI_SCREEN_W - 2 * UI_MARGIN)
-#define VALUE_MAX_W  (ROW_INNER_W * 3 / 5)
+#define VALUE_MAX_W  (ROW_INNER_W * 2 / 3)
 #define FACT_NAME_W  148
 #define METER_GAP    10
 
@@ -197,6 +197,31 @@ void ui_row_set_dim(UiRow *r, int dim) {
     lv_obj_set_style_text_color(r->title, dim ? C_DISABLED : C_TEXT, 0);
     if (r->icon) lv_obj_set_style_text_color(r->icon, dim ? C_DISABLED : C_MUTED, 0);
     if (r->value) lv_obj_set_style_text_color(r->value, dim ? C_DISABLED : C_MUTED, 0);
+}
+
+UiRow ui_slider_row(lv_obj_t *parent, int y, const UiFonts *fonts,
+                    const char *title, const char *value, int indent, int min,
+                    int max, int cur, lv_obj_t **slider) {
+    UiRow r;
+    memset(&r, 0, sizeof(r));
+    r.h = UI_SLIDER_ROW_H;
+    int x = UI_MARGIN + indent;
+    r.row = row_base(parent, y, r.h, x, NULL, NULL);
+    int th = line_h(fonts->text_md), vh = line_h(fonts->text_sm), ty = 14;
+    r.title = ui_label_new(r.row, title, fonts->text_md, C_TEXT, x, ty);
+    ui_label_dot(r.title, 0, th, LV_TEXT_ALIGN_LEFT);
+    r.value = ui_label_new(r.row, value, fonts->text_sm, C_MUTED, 0,
+                           ty + (th - vh) / 2 + 1);
+    ui_label_dot(r.value, LV_SIZE_CONTENT, vh, LV_TEXT_ALIGN_RIGHT);
+    lv_obj_set_style_max_width(r.value, VALUE_MAX_W, 0);
+    lv_obj_add_event_cb(r.value, value_size_cb, LV_EVENT_SIZE_CHANGED, r.title);
+    row_fit(&r, UI_MARGIN);
+    /* The knob overhangs the track by half its size on both sides. */
+    lv_obj_t *sl = ui_slider(r.row, x + UI_SLIDER_H / 2, 56,
+                             UI_SCREEN_W - UI_MARGIN - x - UI_SLIDER_H, min, max,
+                             cur);
+    if (slider) *slider = sl;
+    return r;
 }
 
 UiRow ui_fact_row(lv_obj_t *parent, int y, const UiFonts *fonts,

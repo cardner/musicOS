@@ -107,7 +107,8 @@ static void cards(lv_obj_t *b, const UiFonts *f) {
     y = ui_note(b, y + c.h + UI_GAP, f,
                 "A note between the margins, long enough to need a second line.",
                 C_MUTED);
-    ui_line(b, UI_MARGIN, y, W1);
+    lv_obj_t *slider;
+    (void)ui_slider_row(b, y - UI_MARGIN, f, "Slider row", "50%", 12, 0, 4, 2, &slider);
 }
 
 void debug_elements_open(PlayerUI *ui, const char *name) {

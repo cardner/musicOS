@@ -58,6 +58,7 @@
  * inch, so 72 px is 6 mm: the smallest main touch target. */
 #define UI_MARGIN     24   /* left and right edge of every page             */
 #define UI_GAP        12   /* between tiles, buttons and cards              */
+#define UI_GROUP_GAP  20   /* between groups of rows that have no label     */
 #define UI_ROW_S      56   /* row that only shows a label and a value       */
 #define UI_ROW_M      76   /* row with one line                             */
 #define UI_ROW_L      92   /* row with a cover, a second line or a bar      */

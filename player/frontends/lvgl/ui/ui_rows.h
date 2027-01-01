@@ -54,6 +54,12 @@ void ui_row_mark(UiRow *r);
 /* Grey it out: shown, but not available now.  It can still be pressed. */
 void ui_row_set_dim(UiRow *r, int dim);
 
+#define UI_SLIDER_ROW_H 108
+/* Title and value on one line, a slider below them. */
+UiRow ui_slider_row(lv_obj_t *parent, int y, const UiFonts *fonts,
+                    const char *title, const char *value, int indent, int min,
+                    int max, int cur, lv_obj_t **slider);
+
 /* Label and value, UI_ROW_S.  With `cb` it opens something: UI_ROW_M. */
 UiRow ui_fact_row(lv_obj_t *parent, int y, const UiFonts *fonts,
                   const char *name, const char *value, lv_event_cb_t cb,

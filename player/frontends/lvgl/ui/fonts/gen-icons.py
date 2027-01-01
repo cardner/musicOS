@@ -87,6 +87,13 @@ PATHS = {
     "battery": [("M4 7.5h13.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1 -1.5 1.5h-13.5a1.5 1.5 0 0 1 -1.5 -1.5v-6a1.5 1.5 0 0 1 1.5 -1.5Z M21.7 10.7 V13.3", 0, 1),
         ("M5.3 10.3 H16.2 V13.7 H5.3 Z", 1, 0)],
     "lines": [("M4 7 H20 M4 12 H20 M4 17 H20", 0, 1)],
+    "brightness": [("M8.2 12a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0 -7.6 0Z", 0, 1),
+        ("M12 2.8 V4.6 M12 19.4 V21.2 M2.8 12 H4.6 M19.4 12 H21.2 M5.5 5.5 L6.8 6.8 M17.2 17.2 L18.5 18.5 M5.5 18.5 L6.8 17.2 M17.2 6.8 L18.5 5.5", 0, 1)],
+    "clock": [("M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0Z", 0, 1),
+        ("M12 7 V12.3 L15.5 14.5", 0, 1)],
+    "info": [("M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0Z M12 11 V16.5", 0, 1),
+        ("M10.8 7.8a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0Z", 1, 0)],
+    "equalizer": [("M6 4 V20 M12 4 V20 M18 4 V20 M3.8 15 H8.2 M9.8 8.5 H14.2 M15.8 13 H20.2", 0, 1)],
     "volume-low": [("M4 9.5 V14.5 H7.5 L12 18.5 V5.5 L7.5 9.5 Z", 1, 1),
         ("M15.5 9 A4.5 4.5 0 0 1 15.5 15", 0, 1)],
     "mute": [("M4 9.5 V14.5 H7.5 L12 18.5 V5.5 L7.5 9.5 Z", 1, 1),
@@ -97,6 +104,10 @@ PATHS = {
 # (UI_ICON_* in ui_fonts.h).
 GLYPHS = {
     0xE000: "cassette",   # UI_ICON_CASSETTE
+    0xE001: "brightness", # UI_ICON_BRIGHTNESS
+    0xE002: "clock",      # UI_ICON_CLOCK
+    0xE003: "info",       # UI_ICON_INFO
+    0xE004: "equalizer",  # UI_ICON_EQUALIZER
     0xF001: "note",       # AUDIO
     0xF008: "waveform",   # VIDEO (the visualizer)
     0xF00B: "queue",      # LIST

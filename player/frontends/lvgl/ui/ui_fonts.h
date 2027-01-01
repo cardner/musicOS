@@ -78,7 +78,11 @@ typedef struct {
 } UiFonts;
 
 /* Icons LVGL has no LV_SYMBOL_* for (see ui/fonts/gen-icons.py). */
-#define UI_ICON_CASSETTE "\xEE\x80\x80"
+#define UI_ICON_CASSETTE   "\xEE\x80\x80"
+#define UI_ICON_BRIGHTNESS "\xEE\x80\x81"
+#define UI_ICON_CLOCK      "\xEE\x80\x82"
+#define UI_ICON_INFO       "\xEE\x80\x83"
+#define UI_ICON_EQUALIZER  "\xEE\x80\x84"
 
 /* Icon face for a design-size in px (14/16/20/24/28/32/40): the 2x UI needs
  * bigger symbol glyphs, so pages must ask here instead of hardcoding a
