@@ -92,6 +92,11 @@ jobs:
           tar -czf musicos-wasm-demo.tar.gz -C dist-public .
           ls -lh dist-public/ musicos-wasm-demo.tar.gz
 
+      - name: Record PR number for preview workflow
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          printf '%s\n' "${{ github.event.pull_request.number }}" > dist-public/pr-number.txt
+
       - name: Upload WASM demo artifact
         uses: actions/upload-artifact@v4
         with:
