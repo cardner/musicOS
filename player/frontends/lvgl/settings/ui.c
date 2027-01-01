@@ -104,17 +104,17 @@ SettingsRow add_row(SettingsUI *s, int y, int h, const char *icon,
         tx = 76;
     }
 
-    /* Playlist rows use 24 px titles and 20 px secondary text; settings uses
+    /* Playlist rows use text_md titles and text_sm secondary text; settings uses
      * the same scale but gives every row an icon gutter and more air. */
-    int value_x = 250;
-    int value_w = 206;
-    int title_w = 210;
+    int value_x = 252;
+    int value_w = 204;
+    int title_w = 224;
     if (chevron && !value) {
         title_w = 428 - tx;
     } else if (chevron && !icon) {
-        value_x = 256;
-        value_w = 168;
-        title_w = 224;
+        value_x = 244;
+        value_w = 186;
+        title_w = 218;
     } else if (chevron) {
         value_x = 324;
         value_w = 100;
@@ -130,18 +130,18 @@ SettingsRow add_row(SettingsUI *s, int y, int h, const char *icon,
     }
     int title_y = sub ? (h - 60) / 2 : (h - 31) / 2;
 
-    r.title = ui_label_new(row, title, s->fonts->text_lg, C_STRONG, tx, title_y);
+    r.title = ui_label_new(row, title, s->fonts->text_md, C_STRONG, tx, title_y);
     ui_label_dot(r.title, title_w, 34, LV_TEXT_ALIGN_LEFT);
     if (sub) {
-        r.sub = ui_label_new(row, sub, s->fonts->text_base, C_DIM, tx, title_y + 36);
+        r.sub = ui_label_new(row, sub, s->fonts->text_sm, C_DIM, tx, title_y + 33);
         /* The value sits on the first line; the sub line can use the full row
          * width below it.  Icon rows stop before the chevron. */
         ui_label_dot(r.sub, icon ? 354 : 432, 28, LV_TEXT_ALIGN_LEFT);
     }
 
     if (value) {
-        r.value = ui_label_new(row, value, s->fonts->text_base, C_MUTED,
-                            value_x, sub ? title_y + 5 : (h - 24) / 2);
+        r.value = ui_label_new(row, value, s->fonts->text_sm, C_MUTED,
+                            value_x, sub ? title_y + 3 : (h - 27) / 2);
         ui_label_dot(r.value, value_w, 28, LV_TEXT_ALIGN_RIGHT);
     }
 

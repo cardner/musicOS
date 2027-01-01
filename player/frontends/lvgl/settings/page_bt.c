@@ -474,9 +474,9 @@ void build_bt_pair(SettingsUI *s) {
     s->pg.bt.adapter_title = ui_label_new(adapter, "", s->fonts->text_base,
                                           C_STRONG, 82, 22);
     ui_label_dot(s->pg.bt.adapter_title, 248, 26, LV_TEXT_ALIGN_LEFT);
-    s->pg.bt.adapter_sub = ui_label_new(adapter, "", s->fonts->text_sm, C_DIM,
+    s->pg.bt.adapter_sub = ui_label_new(adapter, "", s->fonts->text_xs, C_DIM,
                                         82, 52);
-    ui_label_dot(s->pg.bt.adapter_sub, 248, 24, LV_TEXT_ALIGN_LEFT);
+    ui_label_dot(s->pg.bt.adapter_sub, 262, 24, LV_TEXT_ALIGN_LEFT);
     s->pg.bt.power_switch = settings_make_switch(s, &top, bt_power_display_on(s),
                                                  bt_power_switch_cb);
     lv_obj_set_pos(s->pg.bt.power_switch, 348, 31);

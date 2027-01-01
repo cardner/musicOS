@@ -257,9 +257,9 @@ void add_detail_row(UsbDacUI *u, int y, const char *title,
                            const char *value) {
     lv_obj_t *row = ui_obj_new(u->body, 0, y, 480, 80);
     lv_obj_t *t = ui_label_new(row, title, u->fonts->text_base, C_TEXT, 24, 24);
-    ui_label_dot(t, 150, 30, LV_TEXT_ALIGN_LEFT);
-    lv_obj_t *v = ui_label_new(row, value, u->fonts->text_sm, C_MUTED, 180, 28);
-    ui_label_dot(v, 276, 24, LV_TEXT_ALIGN_RIGHT);
+    ui_label_dot(t, 190, 30, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *v = ui_label_new(row, value, u->fonts->text_sm, C_MUTED, 218, 28);
+    ui_label_dot(v, 238, 24, LV_TEXT_ALIGN_RIGHT);
     usbdac_add_line(u->body, y + 79);
 }
 

@@ -222,7 +222,7 @@ static void overlay_build(Visualizer *v, const char *mode, const char *stat)
     vis_text_begin(c, &t);
     vis_text_draw(&t, v->fonts->text_sm, vis_rgb(C_DIM), 28, 20, 300, mode,
                   LV_TEXT_ALIGN_LEFT);
-    vis_text_draw(&t, v->fonts->text_xs, vis_rgb(C_MUTED), 250, 24, 202, stat,
+    vis_text_draw(&t, v->fonts->text_xs, vis_rgb(C_MUTED), 28, 48, 424, stat,
                   LV_TEXT_ALIGN_RIGHT);
 
     static const double hz[4] = { 30.0, 100.0, 1000.0, 10000.0 };
@@ -231,7 +231,7 @@ static void overlay_build(Visualizer *v, const char *mode, const char *stat)
         int x = FFT_X + (int)(log(hz[i] / VIS_FMIN) / log(VIS_FMAX / VIS_FMIN) * FFT_W);
         if (x < FFT_X) x = FFT_X;
         if (x > FFT_X + FFT_W) x = FFT_X + FFT_W;
-        vis_text_draw(&t, v->fonts->text_xs, vis_rgb(C_DIM), x - 20, VIS_FFT_LABEL_Y, 40,
+        vis_text_draw(&t, v->fonts->text_xs, vis_rgb(C_DIM), x - 30, VIS_FFT_LABEL_Y, 60,
                       names[i], LV_TEXT_ALIGN_CENTER);
     }
     static const char *const db_names[4] = { "0", "-20", "-40", "-60" };

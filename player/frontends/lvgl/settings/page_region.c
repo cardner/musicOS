@@ -188,7 +188,7 @@ void build_region(SettingsUI *s) {
 
     SettingsRow sbc = add_row(s, y, 84, NULL, TR(STR_SET_REGION_SB_CLOCK),
                               NULL, NULL, 0, NULL, NULL);
-    ui_label_dot(sbc.title, 300, 34, LV_TEXT_ALIGN_LEFT);
+    ui_label_dot(sbc.title, 352, 34, LV_TEXT_ALIGN_LEFT);
     s->pg.region.sb_clock_sw =
         settings_make_switch(s, &sbc, s->region.statusbar_clock,
                              sb_clock_switch_cb);

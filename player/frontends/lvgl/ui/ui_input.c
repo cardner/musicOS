@@ -312,7 +312,7 @@ UiNumPad *ui_numpad_create(lv_obj_t *parent, const UiFonts *fonts) {
     p->card = input_card(p->shade, UI_BODY_H - 508, 500);
 
     p->title = ui_label_new(p->card, "", fonts->text_lg, C_STRONG, 20, 18);
-    lv_obj_set_size(p->title, 330, 32);
+    lv_obj_set_size(p->title, 330, 38);
     lv_label_set_long_mode(p->title, LV_LABEL_LONG_CLIP);
 
     input_close_btn(p->card, num_close_cb, p);
@@ -321,11 +321,11 @@ UiNumPad *ui_numpad_create(lv_obj_t *parent, const UiFonts *fonts) {
     lv_obj_set_size(p->value, 300, 52);
     lv_label_set_long_mode(p->value, LV_LABEL_LONG_CLIP);
 
-    p->unit = ui_label_new(p->card, "", fonts->text_md, C_MUTED, 330, 72);
-    lv_obj_set_size(p->unit, 120, 28);
+    p->unit = ui_label_new(p->card, "", fonts->text_md, C_MUTED, 330, 66);
+    lv_obj_set_size(p->unit, 120, 32);
 
     p->hint = ui_label_new(p->card, "", fonts->text_xs, C_CHEVRON, 20, 112);
-    lv_obj_set_size(p->hint, 416, 22);
+    lv_obj_set_size(p->hint, 416, 26);
     lv_label_set_long_mode(p->hint, LV_LABEL_LONG_CLIP);
 
     p->matrix = lv_buttonmatrix_create(p->card);
@@ -625,12 +625,12 @@ UiTextPad *ui_textpad_create(lv_obj_t *parent, const UiFonts *fonts) {
     p->card = input_card(p->shade, UI_BODY_H - 466, 458);
 
     p->title = ui_label_new(p->card, "", fonts->text_lg, C_STRONG, 20, 18);
-    lv_obj_set_size(p->title, 250, 32);
+    lv_obj_set_size(p->title, 250, 38);
     lv_label_set_long_mode(p->title, LV_LABEL_LONG_CLIP);
 
     p->counter = ui_label_new(p->card, "", fonts->text_xs, C_CHEVRON,
                               UI_SCREEN_W - 192, 26);
-    lv_obj_set_size(p->counter, 100, 22);
+    lv_obj_set_size(p->counter, 100, 26);
     lv_obj_set_style_text_align(p->counter, LV_TEXT_ALIGN_RIGHT, 0);
 
     input_close_btn(p->card, txt_close_cb, p);
@@ -664,7 +664,7 @@ UiTextPad *ui_textpad_create(lv_obj_t *parent, const UiFonts *fonts) {
     ui_set_hidden(p->eye_btn, 1);
 
     p->hint = ui_label_new(p->card, "", fonts->text_xs, C_CHEVRON, 16, 112);
-    lv_obj_set_size(p->hint, 424, 20);
+    lv_obj_set_size(p->hint, 424, 26);
     lv_label_set_long_mode(p->hint, LV_LABEL_LONG_CLIP);
 
     p->matrix = lv_buttonmatrix_create(p->card);

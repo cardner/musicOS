@@ -230,9 +230,9 @@ static int add_row(TrackInfoSheet *s, int y, const char *label, const char *valu
     int linkable = host != s->body;
     int row_y = linkable ? 0 : y;
     if (label && label[0]) {
-        lv_obj_t *l = ui_label_new(host, label, s->fonts->text_base, C_DIM, 24,
+        lv_obj_t *l = ui_label_new(host, label, s->fonts->text_sm, C_DIM, 24,
                                    row_y + 14);
-        ui_label_dot(l, 100, 28, LV_TEXT_ALIGN_LEFT);
+        ui_label_dot(l, 104, 28, LV_TEXT_ALIGN_LEFT);
     }
 
     int value_w = linkable ? 292 : 324;
@@ -465,7 +465,7 @@ static int add_action_row(TrackInfoSheet *s, int y, const char *label) {
     ui_mark_interactive(host);
     ui_style_pressed(host, C_HOVER);
     lv_obj_add_event_cb(host, action_cb, LV_EVENT_CLICKED, s);
-    lv_obj_t *l = ui_label_new(host, label, s->fonts->text_base, C_TEXT, 24, 14);
+    lv_obj_t *l = ui_label_new(host, label, s->fonts->text_sm, C_TEXT, 24, 14);
     ui_label_dot(l, 380, 28, LV_TEXT_ALIGN_LEFT);
     ui_label_new(host, LV_SYMBOL_RIGHT, ui_icon(24), C_CHEVRON, 440, 16);
     add_separator(host, ROW_H - 1);

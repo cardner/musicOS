@@ -226,13 +226,13 @@ static void render_row(int index, int slot, int pressed)
         uint32_t sub_col = r.current ? C_MUTED_RGB
                                      : (r.passed ? C_PASSED_RGB : C_DIM_RGB);
         if (!dsc) draw_note_placeholder(c, g_row_h);
-        vis_text_draw(&tx, g_fonts->text_lg, title_col,
+        vis_text_draw(&tx, g_fonts->text_md, title_col,
                       100, 12, 282, r.title, LV_TEXT_ALIGN_LEFT);
-        vis_text_draw(&tx, g_fonts->text_base, sub_col,
-                      100, 49, 282, r.sub, LV_TEXT_ALIGN_LEFT);
-        vis_text_draw(&tx, g_fonts->text_sm, sub_col, 398, 18, 60,
+        vis_text_draw(&tx, g_fonts->text_sm, sub_col,
+                      100, 45, 282, r.sub, LV_TEXT_ALIGN_LEFT);
+        vis_text_draw(&tx, g_fonts->text_xs, sub_col, 398, 16, 60,
                       r.duration, LV_TEXT_ALIGN_RIGHT);
-        vis_text_draw(&tx, g_fonts->text_sm, sub_col, 398, 46, 60, num,
+        vis_text_draw(&tx, g_fonts->text_xs, sub_col, 398, 46, 60, num,
                       LV_TEXT_ALIGN_RIGHT);
         vis_canvas_fill_rect(c, 100, g_row_h - 1, 356, 1, C_LINE_SOFT_RGB);
     } else {
@@ -255,11 +255,11 @@ static void render_row(int index, int slot, int pressed)
         }
         /* No subtitle (artist/album rows) centres the title in the 92 px row,
          * exactly like browser_bind_row() does. */
-        vis_text_draw(&tx, g_fonts->text_lg, C_STRONG_RGB, 108, r.sub[0] ? 16 : 29,
+        vis_text_draw(&tx, g_fonts->text_md, C_STRONG_RGB, 108, r.sub[0] ? 16 : 29,
                       208, r.title, LV_TEXT_ALIGN_LEFT);
-        vis_text_draw(&tx, g_fonts->text_base, C_DIM_RGB, 108, 52, 208, r.sub,
+        vis_text_draw(&tx, g_fonts->text_sm, C_DIM_RGB, 108, 50, 208, r.sub,
                       LV_TEXT_ALIGN_LEFT);
-        vis_text_draw(&tx, g_fonts->text_base, C_MUTED_RGB, 320, 32, 116, r.value,
+        vis_text_draw(&tx, g_fonts->text_sm, C_MUTED_RGB, 320, 32, 116, r.value,
                       LV_TEXT_ALIGN_RIGHT);
         if (r.chevron)
             /* browser_bind_row() uses lv_font_montserrat_24 for the chevron. */

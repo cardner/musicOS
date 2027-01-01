@@ -258,7 +258,7 @@ void vis_tape_draw(Visualizer *v, const int16_t *pcm, int frames,
                   PAPER_Y + 14, 54, "A", LV_TEXT_ALIGN_CENTER);
 
     vis_text_draw(&text, fonts->text_xs, vis_rgb(C_DIM), SHELL_X + 24,
-                  SHELL_Y + SHELL_H - 30, 180, "STEREO CASSETTE",
+                  SHELL_Y + SHELL_H - 30, 220, "STEREO CASSETTE",
                   LV_TEXT_ALIGN_LEFT);
     vis_text_draw(&text, fonts->text_xs, vis_rgb(C_DIM), 560,
                   SHELL_Y + SHELL_H - 30, 100, "TYPE II", LV_TEXT_ALIGN_LEFT);

@@ -588,7 +588,7 @@ void build_power(SettingsUI *s) {
 
     r = add_row(s, y, 104, LV_SYMBOL_PAUSE, TR(STR_SET_PWR_AUTO_SUSPEND),
                 TR(STR_SET_PWR_AUTO_SUSPEND_SUB), NULL, 0, NULL, NULL);
-    ui_label_dot(r.title, 296, 34, LV_TEXT_ALIGN_LEFT);
+    ui_label_dot(r.title, 304, 34, LV_TEXT_ALIGN_LEFT);
     ui_label_dot(r.sub, 296, 28, LV_TEXT_ALIGN_LEFT);
     s->pg.power.autosuspend_sw = settings_make_switch(
         s, &r, s->power.auto_suspend ? 1 : 0, power_autosuspend_switch_cb);
@@ -598,7 +598,7 @@ void build_power(SettingsUI *s) {
     int pct_on = s->hooks.get_battery_pct ? s->hooks.get_battery_pct(s->hooks.ctx) : 1;
     r = add_row(s, y, 84, LV_SYMBOL_BATTERY_FULL, TR(STR_SET_PWR_BATT_PCT),
                 NULL, NULL, 0, NULL, NULL);
-    ui_label_dot(r.title, 296, 34, LV_TEXT_ALIGN_LEFT);
+    ui_label_dot(r.title, 304, 34, LV_TEXT_ALIGN_LEFT);
     s->pg.power.battery_pct_sw = settings_make_switch(
         s, &r, pct_on ? 1 : 0, power_battery_pct_switch_cb);
 }

@@ -373,7 +373,7 @@ static void seg_init(EqUI *ui, lv_obj_t *parent) {
     for (int i = 0; i < 2; i++) {
         ui->seg_btn[i] = eq_pill(ui->seg, i == 0 ? 2 : 80, 3, 76, 34,
                                  i == 0 ? TR(STR_EQ_VIEW_SIMPLE) : TR(STR_EQ_VIEW_PRO),
-                                 ui->fonts->text_sm, eq_view_cb, ui);
+                                 ui->fonts->text_xs, eq_view_cb, ui);
         lv_obj_set_user_data(ui->seg_btn[i], (void *)(intptr_t)i);
     }
 }
@@ -466,9 +466,8 @@ EqUI *eq_ui_create(lv_obj_t *parent, const UiFonts *fonts,
     lv_obj_add_event_cb(ui->profile_btn, eq_profile_btn_cb, LV_EVENT_CLICKED,
                         ui);
     ui->profile_label = ui_label_new(ui->profile_btn, TR(STR_EQ_UNSAVED),
-                                     ui->fonts->text_sm, C_MUTED, 13, 9);
-    lv_obj_set_size(ui->profile_label, 108, 24);
-    ui_label_dot(ui->profile_label, 108, 24, LV_TEXT_ALIGN_LEFT);
+                                     ui->fonts->text_sm, C_MUTED, 13, 7);
+    ui_label_dot(ui->profile_label, 108, 27, LV_TEXT_ALIGN_LEFT);
     ui_label_new(ui->profile_btn, LV_SYMBOL_DOWN, ui_icon(14), C_CHEVRON,
                  124, 11);
     seg_init(ui, ui->header);

@@ -20,9 +20,9 @@ LV_FONT_DECLARE(symbols_80)
 
 /* Design sizes in px, in UiFontSize order.  The line height and base line are
  * the layout's values, not FreeType's (see tune_metrics). */
-static const int FONT_PX[UI_FONT_SIZE_COUNT] = {17, 18, 21, 20, 24, 42};
-static const int FONT_LINE[UI_FONT_SIZE_COUNT] = {21, 22, 25, 24, 31, 47};
-static const int FONT_BASE[UI_FONT_SIZE_COUNT] = {3, 3, 4, 3, 6, 5};
+static const int FONT_PX[UI_FONT_SIZE_COUNT] = {20, 22, 26, 24, 30, 38};
+static const int FONT_LINE[UI_FONT_SIZE_COUNT] = {25, 27, 31, 29, 37, 44};
+static const int FONT_BASE[UI_FONT_SIZE_COUNT] = {4, 4, 5, 4, 7, 6};
 
 /* FreeType reports very generous line boxes (42 px -> 61 px).  The layout was
  * designed against tighter line heights, so override the vertical metrics
@@ -63,6 +63,10 @@ static void delete_faces(UiFonts *fonts) {
     fonts->chain_len = 0;
     if (fonts->letter_face) lv_freetype_font_delete(fonts->letter_face);
     fonts->letter = fonts->letter_face = NULL;
+    for (int i = 0; i < 2; i++) {
+        if (fonts->number[i]) lv_freetype_font_delete(fonts->number[i]);
+        fonts->number[i] = NULL;
+    }
     fonts->text_xs = fonts->text_sm = fonts->text_md = fonts->text_base =
         fonts->text_lg = fonts->text_xl = NULL;
 }
@@ -85,6 +89,18 @@ const lv_font_t *ui_icon(int design_px) {
     if (design_px <= 28) return g_live->icon_xl;
     if (design_px <= 32) return g_live->icon_2xl;
     return g_live->icon_3xl;
+}
+
+const lv_font_t *ui_font_number(int xl) {
+    if (!g_live) return &lv_font_montserrat_48;
+    lv_font_t **f = &g_live->number[xl ? 1 : 0];
+    if (!*f && g_live->primary[0]) {
+        int px = (xl ? 176 : 112) * ui_scale();
+        *f = make_face(g_live->primary, px);
+        /* Digits have no descenders: the box is the cap height plus air. */
+        tune_metrics(*f, px * 7 / 8, px / 14);
+    }
+    return *f ? *f : g_live->letter;
 }
 
 int ui_fonts_init(UiFonts *fonts, const char *font_chain) {
@@ -116,6 +132,7 @@ int ui_fonts_init(UiFonts *fonts, const char *font_chain) {
         if (fonts->chain_len == 0) {
             fonts->letter = fonts->letter_face = make_face(paths[s], 84 * k);
             tune_metrics(fonts->letter_face, 84 * k, 13 * k);
+            snprintf(fonts->primary, sizeof(fonts->primary), "%s", paths[s]);
         }
         for (int i = 0; i < UI_FONT_SIZE_COUNT; i++) {
             fonts->chain[fonts->chain_len][i] = faces[i];
@@ -141,7 +158,7 @@ int ui_fonts_init(UiFonts *fonts, const char *font_chain) {
 
         LOG_I("ui", "font chain: %s (%d font files)\n", font_chain,
               fonts->chain_len);
-        LOG_I("ui", "font metrics: 17=%d/%d 18=%d/%d 20=%d/%d 21=%d/%d 24=%d/%d 42=%d/%d\n",
+        LOG_I("ui", "font metrics: xs=%d/%d sm=%d/%d base=%d/%d md=%d/%d lg=%d/%d xl=%d/%d\n",
                 lv_font_get_line_height(fonts->text_xs), fonts->text_xs->base_line,
                 lv_font_get_line_height(fonts->text_sm), fonts->text_sm->base_line,
                 lv_font_get_line_height(fonts->text_base), fonts->text_base->base_line,

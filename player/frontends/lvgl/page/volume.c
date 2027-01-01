@@ -333,13 +333,13 @@ VolumePop *volume_pop_create(lv_obj_t *parent, const UiFonts *fonts,
     lv_obj_set_pos(v->meter_name, 20, 14);
     v->meter_db = ui_label_new_overflow(card, "−∞", fonts->text_lg, C_TEXT_STRONG,
                                         24, 28);
-    lv_obj_set_pos(v->meter_db, 250, 10);
+    lv_obj_set_pos(v->meter_db, 230, 10);
     lv_obj_t *unit = ui_label_new_overflow(card, "dBFS", fonts->text_xs,
                                            C_DIM, 13, 16);
-    lv_obj_set_pos(unit, 330, 20);
+    lv_obj_set_pos(unit, 306, 20);
     v->lamp = ui_label_new_overflow(card, TR(STR_PAGE_VOL_CLIP), fonts->text_xs, C_DIM,
                                     13, 16);
-    lv_obj_set_pos(v->lamp, 372, 12);
+    lv_obj_set_pos(v->lamp, 364, 12);
     lv_obj_set_style_bg_color(v->lamp, C_ELEV, 0);
     lv_obj_set_style_bg_opa(v->lamp, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_hor(v->lamp, 8, 0);
@@ -362,7 +362,7 @@ VolumePop *volume_pop_create(lv_obj_t *parent, const UiFonts *fonts,
     v->master_row = mrow;
     lv_obj_t *chip = ui_label_new_overflow(mrow, TR(STR_PAGE_VOL_LOUD_OFF), fonts->text_xs,
                                            C_DIM, 13, 16);
-    lv_obj_set_pos(chip, 110, 18);
+    lv_obj_set_pos(chip, 124, 18);
     lv_obj_add_flag(chip, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_bg_color(chip, C_BG, 0);
     lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, 0);

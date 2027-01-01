@@ -115,13 +115,13 @@ void browser_build_row(UiList *l, int slot, lv_obj_t *row) {
     r->icon = ui_label_new(r->lead, "", b->fonts->icon_3xl, C_ART_INK, 0, 0);
     /* The folder glyph's ink sits ~1 px above its font box centre. */
     lv_obj_align(r->icon, LV_ALIGN_CENTER, 0, 1);
-    r->title = ui_label_new(row, "", b->fonts->text_lg, C_STRONG, 108, 16);
+    r->title = ui_label_new(row, "", b->fonts->text_md, C_STRONG, 108, 16);
     ui_label_dot(r->title, 208, 34, LV_TEXT_ALIGN_LEFT);
-    r->sub = ui_label_new(row, "", b->fonts->text_base, C_DIM, 108, 52);
+    r->sub = ui_label_new(row, "", b->fonts->text_sm, C_DIM, 108, 50);
     /* Stop before the right-aligned count so a long album artist cannot run
      * under "N 首" now that the count is vertically centred. */
     ui_label_dot(r->sub, 208, 28, LV_TEXT_ALIGN_LEFT);
-    r->value = ui_label_new(row, "", b->fonts->text_base, C_MUTED, 320, 32);
+    r->value = ui_label_new(row, "", b->fonts->text_sm, C_MUTED, 320, 32);
     ui_label_dot(r->value, 116, 28, LV_TEXT_ALIGN_RIGHT);
     r->chevron = ui_label_new(row, LV_SYMBOL_RIGHT, ui_icon(24),
                               C_CHEVRON, 440, 34);

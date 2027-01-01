@@ -197,7 +197,7 @@ I18N_ENTRY(STR_SET_PWR_COUNT_PLAYING_SUB, "播放中仍计为空闲", "Timer run
 I18N_ENTRY(STR_SET_PWR_AUTO_SUSPEND, "暂停后自动休眠", "Auto Suspend")
 I18N_ENTRY(STR_SET_PWR_AUTO_SUSPEND_SUB, "实验 · 熄屏 10 秒后休眠", "Beta · sleep 10 s after off")
 I18N_ENTRY(STR_SET_SEC_BATTERY, "电池", "Battery")
-I18N_ENTRY(STR_SET_PWR_BATT_PCT, "显示电池百分比", "Show Battery Percentage")
+I18N_ENTRY(STR_SET_PWR_BATT_PCT, "显示电池百分比", "Battery Percentage")
 I18N_ENTRY(STR_SET_TOAST_BATT_PCT_ERR, "无法保存电池显示设置", "Failed to save battery display")
 I18N_ENTRY(STR_SET_TOAST_BATT_PCT_ON, "已显示电池百分比", "Battery percentage shown")
 I18N_ENTRY(STR_SET_TOAST_BATT_PCT_OFF, "已隐藏电池百分比", "Battery percentage hidden")

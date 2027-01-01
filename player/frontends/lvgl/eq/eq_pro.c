@@ -16,7 +16,7 @@
 #define LIST_X 14
 #define LIST_Y 214
 #define LIST_W 452
-#define LIST_H 380
+#define LIST_H 377
 
 #define ROW_H 58
 #define ROW_GAP 10
@@ -99,15 +99,15 @@ static void make_band_row(EqUI *ui, EqProView *v, int index, int y) {
     snprintf(idx, sizeof(idx), "%d", index + 1);
     lv_obj_t *num = ui_label_new(r->head, idx, ui->fonts->text_xs, C_CHEVRON,
                                  14, 18);
-    lv_obj_set_size(num, 18, 22);
+    lv_obj_set_size(num, 18, 26);
 
     r->dot = ui_obj_new(r->head, 42, 25, 8, 8);
     lv_obj_set_style_radius(r->dot, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(r->dot, C_ACCENT, 0);
     lv_obj_set_style_bg_opa(r->dot, LV_OPA_COVER, 0);
 
-    r->type = ui_label_new(r->head, "", ui->fonts->text_base, C_TEXT, 60, 16);
-    lv_obj_set_size(r->type, 200, 24);
+    r->type = ui_label_new(r->head, "", ui->fonts->text_base, C_TEXT, 60, 14);
+    lv_obj_set_size(r->type, 200, 30);
     r->chev = ui_label_new(r->head, LV_SYMBOL_RIGHT, ui->fonts->icon_sm,
                            C_CHEVRON, 424, 18);
     lv_obj_set_size(r->chev, 18, 20);
@@ -125,17 +125,17 @@ static void make_preamp_row(EqUI *ui, EqProView *v, int y) {
 
     lv_obj_t *p = ui_label_new(r->head, "P", ui->fonts->text_xs, C_CHEVRON,
                                14, 18);
-    lv_obj_set_size(p, 18, 22);
+    lv_obj_set_size(p, 18, 26);
     r->dot = ui_obj_new(r->head, 42, 25, 8, 8);
     lv_obj_set_style_radius(r->dot, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(r->dot, C_ACCENT, 0);
     lv_obj_set_style_bg_opa(r->dot, LV_OPA_COVER, 0);
     r->label = ui_label_new(r->head, "Preamp", ui->fonts->text_base, C_TEXT,
-                            60, 16);
-    lv_obj_set_size(r->label, 120, 24);
+                            60, 14);
+    lv_obj_set_size(r->label, 120, 30);
     r->state = ui_label_new(r->head, "", ui->fonts->text_xs, C_MUTED,
                             180, 18);
-    lv_obj_set_size(r->state, 230, 22);
+    lv_obj_set_size(r->state, 230, 26);
     lv_obj_set_style_text_align(r->state, LV_TEXT_ALIGN_RIGHT, 0);
     r->chev = ui_label_new(r->head, LV_SYMBOL_RIGHT, ui->fonts->icon_sm,
                            C_CHEVRON, 424, 18);
@@ -160,7 +160,7 @@ static void dialog_field_label(EqUI *ui, lv_obj_t *parent, const char *text,
                                int y) {
     lv_obj_t *l = ui_label_new(parent, text, ui->fonts->text_xs, C_CHEVRON,
                                20, y);
-    lv_obj_set_size(l, 56, 24);
+    lv_obj_set_size(l, 64, 26);
 }
 
 /* Value read-out doubles as the exact-entry button.  The slider stays for
@@ -260,7 +260,7 @@ static void make_dialog(EqUI *ui, EqProView *v, lv_obj_t *parent) {
 
     d->title = ui_label_new(d->card, TR(STR_EQ_BAND_1), ui->fonts->text_lg, C_STRONG,
                             20, 18);
-    lv_obj_set_size(d->title, 340, 32);
+    lv_obj_set_size(d->title, 340, 38);
     lv_label_set_long_mode(d->title, LV_LABEL_LONG_CLIP);
 
     d->close_btn = ui_obj_new(d->card, 398, 10, 44, 44);
@@ -298,7 +298,7 @@ static void make_dialog(EqUI *ui, EqProView *v, lv_obj_t *parent) {
                                 dialog_value_cb);
 
     dialog_field_label(ui, d->card, TR(STR_ENABLE), 252);
-    d->sw = eq_switch(d->card, 84, 248, 1, dlg_enable_cb, ui);
+    d->sw = eq_switch(d->card, 92, 248, 1, dlg_enable_cb, ui);
 
     d->done_btn = ui_button(d->card, 20, 316, 416, 44, TR(STR_EQ_DONE),
                             ui->fonts->text_base, UI_BTN_ACCENT,
@@ -340,7 +340,7 @@ static void make_preamp_dialog(EqUI *ui, EqProView *v, lv_obj_t *parent) {
 
     d->title = ui_label_new(d->card, "Preamp", ui->fonts->text_lg, C_STRONG,
                             20, 18);
-    lv_obj_set_size(d->title, 340, 32);
+    lv_obj_set_size(d->title, 340, 38);
 
     d->close_btn = ui_obj_new(d->card, 398, 10, 44, 44);
     lv_obj_add_flag(d->close_btn, LV_OBJ_FLAG_CLICKABLE);
@@ -354,16 +354,16 @@ static void make_preamp_dialog(EqUI *ui, EqProView *v, lv_obj_t *parent) {
 
     lv_obj_t *auto_l = ui_label_new(d->card, TR(STR_AUTO), ui->fonts->text_xs,
                                     C_CHEVRON, 20, 68);
-    lv_obj_set_size(auto_l, 56, 24);
-    d->sw = eq_switch(d->card, 84, 64, 1, preamp_sw_cb, ui);
+    lv_obj_set_size(auto_l, 64, 26);
+    d->sw = eq_switch(d->card, 92, 64, 1, preamp_sw_cb, ui);
     lv_obj_t *auto_hint = ui_label_new(d->card, TR(STR_EQ_AUTO_HINT),
                                        ui->fonts->text_xs, C_CHEVRON,
-                                       148, 68);
-    lv_obj_set_size(auto_hint, 220, 24);
+                                       156, 68);
+    lv_obj_set_size(auto_hint, 220, 26);
 
     lv_obj_t *man_l = ui_label_new(d->card, TR(STR_EQ_MANUAL), ui->fonts->text_xs,
                                    C_CHEVRON, 20, 112);
-    lv_obj_set_size(man_l, 56, 24);
+    lv_obj_set_size(man_l, 68, 26);
     d->slider = eq_slider(d->card, 84, 118, 236, -240, 0, -30);
     lv_obj_add_event_cb(d->slider, preamp_slider_cb,
                         LV_EVENT_VALUE_CHANGED, ui);
@@ -449,20 +449,20 @@ EqProView *eq_pro_create(EqUI *ui, lv_obj_t *parent) {
     lv_obj_set_style_bg_opa(v->list, LV_OPA_TRANSP, 0);
 
     /* footer */
-    lv_obj_t *line = ui_obj_new(v->root, 0, 596 + EQ_UI_EXTRA, EQ_UI_W, 1);
+    lv_obj_t *line = ui_obj_new(v->root, 0, 593 + EQ_UI_EXTRA, EQ_UI_W, 1);
     lv_obj_set_style_bg_color(line, C_LINE_SOFT, 0);
     lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
 
     v->apply_state = ui_label_new(v->root, TR(STR_EQ_APPLIED_PREVIEW),
-                                  ui->fonts->text_xs, C_DIM, 16, 598 + EQ_UI_EXTRA);
-    lv_obj_set_size(v->apply_state, 190, 22);
+                                  ui->fonts->text_xs, C_DIM, 16, 595 + EQ_UI_EXTRA);
+    lv_obj_set_size(v->apply_state, 190, 26);
     v->peak_label = ui_label_new(v->root, "", ui->fonts->text_xs, C_CHEVRON,
-                                 200, 598 + EQ_UI_EXTRA);
-    lv_obj_set_size(v->peak_label, 164, 22);
+                                 200, 595 + EQ_UI_EXTRA);
+    lv_obj_set_size(v->peak_label, 164, 26);
     lv_obj_set_style_text_align(v->peak_label, LV_TEXT_ALIGN_RIGHT, 0);
     v->seg_count = ui_label_new(v->root, "", ui->fonts->text_xs, C_CHEVRON,
-                                368, 598 + EQ_UI_EXTRA);
-    lv_obj_set_size(v->seg_count, 96, 22);
+                                368, 595 + EQ_UI_EXTRA);
+    lv_obj_set_size(v->seg_count, 96, 26);
     lv_obj_set_style_text_align(v->seg_count, LV_TEXT_ALIGN_RIGHT, 0);
 
     v->reset_btn = ui_button(v->root, 16, 620 + EQ_UI_EXTRA, 112, 42, TR(STR_EQ_RESET_FLAT),

@@ -395,14 +395,14 @@ StatusBar *statusbar_create(lv_obj_t *root, const UiFonts *fonts,
     lv_obj_set_style_text_align(b->state_icon, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_translate_y(b->state_icon, 2, 0);
 
-    b->state_label = ui_label_new_overflow(bar, TR(STR_PAGE_PLAYING), fonts->text_md,
+    b->state_label = ui_label_new_overflow(bar, TR(STR_PAGE_PLAYING), fonts->text_xs,
                                           C_MUTED, 0, 0);
     lv_label_set_long_mode(b->state_label, LV_LABEL_LONG_DOT);
-    lv_obj_set_height(b->state_label, 30);
+    lv_obj_set_height(b->state_label, 26);
     lv_obj_set_flex_grow(b->state_label, 1);
     lv_obj_set_style_text_align(b->state_label, LV_TEXT_ALIGN_LEFT, 0);
     lv_obj_clear_flag(b->state_label, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
-    lv_obj_set_style_translate_y(b->state_label, 3, 0);
+    lv_obj_set_style_translate_y(b->state_label, 1, 0);
 
     lv_obj_t *right = ui_obj_new(bar, 0, 0, LV_SIZE_CONTENT, UI_STATUS_H);
     lv_obj_set_flex_flow(right, LV_FLEX_FLOW_ROW);
@@ -426,13 +426,13 @@ StatusBar *statusbar_create(lv_obj_t *root, const UiFonts *fonts,
     b->volume_icon = ui_label_new_overflow(b->volume_btn, LV_SYMBOL_VOLUME_MAX,
                                            fonts->icon_md, C_MUTED, 0, 0);
     lv_obj_set_style_translate_y(b->volume_icon, 2, 0);
-    b->volume_label = ui_label_new_overflow(b->volume_btn, "42", fonts->text_sm,
+    b->volume_label = ui_label_new_overflow(b->volume_btn, "42", fonts->text_xs,
                                             C_MUTED, 0, 0);
     /* Three digits; the rest goes to the state text beside a charging bolt. */
     lv_obj_set_width(b->volume_label, 34);
     lv_obj_set_style_text_align(b->volume_label, LV_TEXT_ALIGN_CENTER, 0);
 
-    b->clock_label = ui_label_new_overflow(right, "--:--", fonts->text_sm,
+    b->clock_label = ui_label_new_overflow(right, "--:--", fonts->text_xs,
                                            C_MUTED, 0, 0);
 
     b->bt_box = ui_obj_new(right, 0, 0, 22, 22);
@@ -461,7 +461,7 @@ StatusBar *statusbar_create(lv_obj_t *root, const UiFonts *fonts,
     ui_set_hidden(b->airplay_box, 1);
     ui_set_hidden(b->airplay_dot, 1);
 
-    lv_obj_t *bat_group = ui_obj_new(right, 0, 0, LV_SIZE_CONTENT, 16);
+    lv_obj_t *bat_group = ui_obj_new(right, 0, 0, LV_SIZE_CONTENT, 26);
     b->battery_box = bat_group;
     lv_obj_set_flex_flow(bat_group, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(bat_group, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
@@ -490,7 +490,7 @@ StatusBar *statusbar_create(lv_obj_t *root, const UiFonts *fonts,
     lv_obj_set_style_bg_color(nub, C_BATTERY_LINE, 0);
     lv_obj_set_style_bg_opa(nub, LV_OPA_COVER, 0);
 
-    b->battery_label = ui_label_new_overflow(bat_group, "--%", fonts->text_sm,
+    b->battery_label = ui_label_new_overflow(bat_group, "--%", fonts->text_xs,
                                              C_MUTED, 0, 0);
     /* Both clusters start hidden and are published by their owners: the
      * battery gauge by update_battery() (no battery -> stays hidden), the

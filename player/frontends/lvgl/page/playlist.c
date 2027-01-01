@@ -92,14 +92,14 @@ static void playlist_build_row(UiList *l, int slot, lv_obj_t *row) {
     lv_obj_set_style_bg_color(v->pool_bar[slot], C_ACCENT, 0);
     lv_obj_set_style_bg_opa(v->pool_bar[slot], LV_OPA_COVER, 0);
 
-    v->pool_title[slot] = ui_label_new_overflow(row, "", v->fonts->text_lg, C_TEXT, 100, 12);
+    v->pool_title[slot] = ui_label_new_overflow(row, "", v->fonts->text_md, C_TEXT, 100, 12);
     thumb_dot(v->pool_title[slot], 282, 36);
-    v->pool_artist[slot] = ui_label_new_overflow(row, "", v->fonts->text_base, C_DIM, 100, 49);
+    v->pool_artist[slot] = ui_label_new_overflow(row, "", v->fonts->text_sm, C_DIM, 100, 45);
     thumb_dot(v->pool_artist[slot], 282, 30);
-    v->pool_dur[slot] = ui_label_new_overflow(row, "", v->fonts->text_sm, C_DIM, 398, 18);
+    v->pool_dur[slot] = ui_label_new_overflow(row, "", v->fonts->text_xs, C_DIM, 398, 16);
     lv_obj_set_size(v->pool_dur[slot], 60, 26);
     lv_obj_set_style_text_align(v->pool_dur[slot], LV_TEXT_ALIGN_RIGHT, 0);
-    v->pool_num[slot] = ui_label_new_overflow(row, "", v->fonts->text_sm, C_DIM, 398, 46);
+    v->pool_num[slot] = ui_label_new_overflow(row, "", v->fonts->text_xs, C_DIM, 398, 46);
     lv_obj_set_size(v->pool_num[slot], 60, 26);
     lv_obj_set_style_text_align(v->pool_num[slot], LV_TEXT_ALIGN_RIGHT, 0);
 

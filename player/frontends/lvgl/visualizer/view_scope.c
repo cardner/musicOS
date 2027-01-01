@@ -153,7 +153,7 @@ static void draw_vu_scale(VisText *t, const UiFonts *fonts, int x, int panel_y) 
     for (int i = 0; i < 5; i++) {
         double fr = scale[i].db == 0 ? 0.80 : vu_fraction(scale[i].db);
         int sy = bottom - (int)(fr * (bottom - top)) - 9;
-        vis_text_draw(t, fonts->text_xs, c_dim(), x + 4, sy, 34,
+        vis_text_draw(t, fonts->text_xs, c_dim(), x, sy, 40,
                       scale[i].label, LV_TEXT_ALIGN_RIGHT);
     }
 }
@@ -212,7 +212,7 @@ static void draw_vu_panel(VisCanvas *c, VisText *t, const UiFonts *fonts,
                   "PK HOLD", LV_TEXT_ALIGN_LEFT);
 
     vis_canvas_hline(c, x + 12, x + VU_W - 13, panel_y + VU_H - 32, 0x1c1e22);
-    vis_text_draw(t, fonts->text_xs, c_dim(), x + 13, panel_y + VU_H - 28, 30,
+    vis_text_draw(t, fonts->text_xs, c_dim(), x + 13, panel_y + VU_H - 28, 44,
                   "PK", LV_TEXT_ALIGN_LEFT);
     vis_text_draw(t, fonts->text_xs, c_ink(), x + 90, panel_y + VU_H - 28, 106,
                   pk, LV_TEXT_ALIGN_RIGHT);
@@ -221,6 +221,7 @@ static void draw_vu_panel(VisCanvas *c, VisText *t, const UiFonts *fonts,
 }
 
 void vis_scope_build(Visualizer *v) {
+    lv_obj_set_y(v->lbl_stat, 24);
     ui_set_hidden(v->lbl_title, 1);
     ui_set_hidden(v->lbl_artist, 1);
     ui_set_hidden(v->lbl_elapsed, 1);
@@ -335,8 +336,8 @@ void vis_scope_draw(Visualizer *v, const int16_t *pcm, int frames,
             lv_text_align_t al = LV_TEXT_ALIGN_CENTER;
             if (i == 0) { bx = SCOPE_X; bw = 60; al = LV_TEXT_ALIGN_LEFT; }
             if (i == 5) {
-                bx = SCOPE_X + SCOPE_W - 60;
-                bw = 60;
+                bx = SCOPE_X + SCOPE_W - 84;
+                bw = 84;
                 al = LV_TEXT_ALIGN_RIGHT;
             }
             vis_text_draw(&text, fonts->text_xs, c_dim(), bx, y + SCOPE_TIME_Y,
@@ -344,9 +345,9 @@ void vis_scope_draw(Visualizer *v, const int16_t *pcm, int frames,
         }
     }
 
-    vis_text_draw(&text, fonts->text_xs, c_muted(), 48, section_top, 168,
+    vis_text_draw(&text, fonts->text_xs, c_muted(), 48, section_top, 140,
                   "OUTPUT / VU", LV_TEXT_ALIGN_LEFT);
-    vis_text_draw(&text, fonts->text_xs, c_dim(), 260, section_top, 196,
+    vis_text_draw(&text, fonts->text_xs, c_dim(), 192, section_top, 264,
                   "DUAL · AVG + PEAK HOLD", LV_TEXT_ALIGN_RIGHT);
 
     draw_vu_panel(c, &text, fonts, VU_L_X, VU_Y, 0, v->scope.vu_db[0],
@@ -361,9 +362,9 @@ void vis_scope_draw(Visualizer *v, const int16_t *pcm, int frames,
         snprintf(track, sizeof(track), "%s", v->info.title);
     else
         snprintf(track, sizeof(track), "%s", TR(STR_VIS_NOT_PLAYING));
-    vis_text_draw(&text, fonts->text_xs, c_dim(), 24, VIS_SCOPE_TRACK_Y, 248, track,
+    vis_text_draw(&text, fonts->text_xs, c_dim(), 24, VIS_SCOPE_TRACK_Y, 214, track,
                   LV_TEXT_ALIGN_LEFT);
-    vis_text_draw(&text, fonts->text_xs, c_dim(), 280, VIS_SCOPE_TRACK_Y, 176,
+    vis_text_draw(&text, fonts->text_xs, c_dim(), 246, VIS_SCOPE_TRACK_Y, 210,
                   "AVG 50 MS · PK 1.8S", LV_TEXT_ALIGN_RIGHT);
     vis_text_end(&text);
 

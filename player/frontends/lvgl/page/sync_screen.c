@@ -140,8 +140,8 @@ void sync_screen_show(SyncScreen *s) {
     y += RING_SZ + 40;
     s->file = line(ov, f->text_base, C_TEXT, y, 30);
     s->folder = line(ov, f->text_sm, C_MUTED, y + 32, 28);
-    s->note = line(ov, f->text_base, C_MUTED, y, 80);
-    s->amount = line(ov, f->text_sm, C_DIM, y + 88, 28);
+    s->note = line(ov, f->text_base, C_MUTED, y, 88);
+    s->amount = line(ov, f->text_sm, C_DIM, y + 94, 28);
 
     lv_obj_t *btn = ui_button(ov, SIDE, UI_CONTENT_H - BTN_H - 32, INNER_W, BTN_H,
                               "", f->text_base, UI_BTN_OUTLINE, close_cb, s);

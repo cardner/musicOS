@@ -174,12 +174,12 @@ static EqKnob *make_knob(EqUI *ui, lv_obj_t *parent, int index, int x, int y,
     lv_obj_set_style_line_opa(k->line, LV_OPA_COVER, 0);
 
     k->value = ui_label_new_overflow(k->box, "0.0", ui->fonts->text_lg,
-                                     C_STRONG, 0, 42);
-    lv_obj_set_size(k->value, KNOB_FACE, 34);
+                                     C_STRONG, 0, 40);
+    lv_obj_set_size(k->value, KNOB_FACE, 38);
     lv_obj_set_style_text_align(k->value, LV_TEXT_ALIGN_CENTER, 0);
 
-    k->name = ui_label_new(k->box, name, ui->fonts->text_sm, C_DIM, 0, 120);
-    lv_obj_set_size(k->name, KNOB_FACE, 24);
+    k->name = ui_label_new(k->box, name, ui->fonts->text_sm, C_DIM, 0, 117);
+    lv_obj_set_size(k->name, KNOB_FACE, 27);
     lv_obj_set_style_text_align(k->name, LV_TEXT_ALIGN_CENTER, 0);
 
     lv_obj_add_event_cb(k->box, knob_pressed_cb, LV_EVENT_PRESSED, k);
@@ -236,7 +236,7 @@ EqSimpleView *eq_simple_create(EqUI *ui, lv_obj_t *parent) {
     };
     for (int i = 0; i < 5; i++) {
         v->chip[i] = eq_pill(v->root, 24 + i * 88, 386 + EQ_UI_EXTRA, 80, 40, TR(names[i]),
-                             ui->fonts->text_sm, preset_cb, ui);
+                             ui->fonts->text_xs, preset_cb, ui);
         lv_obj_set_user_data(v->chip[i], (void *)(intptr_t)i);
     }
 

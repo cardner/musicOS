@@ -47,6 +47,8 @@ static void build_axis(Visualizer *v) {
 }
 
 void vis_fft_build(Visualizer *v) {
+    /* The mode line is long; the peak reading sits below it. */
+    lv_obj_set_y(v->lbl_stat, 48);
     ui_set_hidden(v->lbl_title, 0);
     ui_set_hidden(v->lbl_artist, 0);
     ui_set_hidden(v->lbl_elapsed, 0);

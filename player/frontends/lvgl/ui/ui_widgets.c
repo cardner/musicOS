@@ -42,16 +42,23 @@ void ui_label_set_if_changed(lv_obj_t *label, const char *text) {
     if (!cur || strcmp(cur, text) != 0) lv_label_set_text(label, text);
 }
 
+/* A box lower than one line of its font cuts off the descenders. */
+static int one_line_at_least(lv_obj_t *label, int h) {
+    const lv_font_t *font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+    int line = ui_un(lv_font_get_line_height(font) + ui_scale() - 1);
+    return h < line ? line : h;
+}
+
 void ui_label_dot(lv_obj_t *label, int w, int h, lv_text_align_t align) {
     lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
-    lv_obj_set_size(label, w, h);
+    lv_obj_set_size(label, w, one_line_at_least(label, h));
     lv_obj_set_style_text_align(label, align, 0);
     lv_obj_clear_flag(label, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
 }
 
 void ui_label_dot_overflow(lv_obj_t *label, int w, int h, lv_text_align_t align) {
     lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
-    lv_obj_set_size(label, w, h);
+    lv_obj_set_size(label, w, one_line_at_least(label, h));
     lv_obj_set_style_text_align(label, align, 0);
 }
 

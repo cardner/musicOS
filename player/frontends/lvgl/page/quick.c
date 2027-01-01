@@ -110,10 +110,10 @@ static void make_tile(QuickMenu *m, int idx) {
     m->tile_label[idx] = ui_label_new_overflow(tile, TR(TILE_NAME_IDS[idx]),
                                                m->fonts->text_md, C_TEXT_STRONG,
                                                56, has_sub ? 22 : 36);
-    ui_label_dot_overflow(m->tile_label[idx], 135, 32, LV_TEXT_ALIGN_LEFT);
+    ui_label_dot_overflow(m->tile_label[idx], 150, 32, LV_TEXT_ALIGN_LEFT);
     m->tile_sub[idx] = ui_label_new_overflow(tile, has_sub ? sub : "",
                                              m->fonts->text_xs, C_DIM, 56, 56);
-    ui_label_dot_overflow(m->tile_sub[idx], 135, 25, LV_TEXT_ALIGN_LEFT);
+    ui_label_dot_overflow(m->tile_sub[idx], 150, 25, LV_TEXT_ALIGN_LEFT);
     if (!has_sub) ui_set_hidden(m->tile_sub[idx], 1);
 
     lv_obj_t *arrow = ui_label_new_overflow(tile, LV_SYMBOL_RIGHT,
@@ -170,7 +170,7 @@ QuickMenu *quick_menu_create(lv_obj_t *parent, const UiFonts *fonts,
     lv_obj_set_style_bg_opa(layer, LV_OPA_COVER, 0);
     m->layer = layer;
 
-    lv_obj_t *head = ui_obj_new(layer, 0, 0, 432, 24);
+    lv_obj_t *head = ui_obj_new(layer, 0, 0, 432, 26);
     m->header = head;
     lv_obj_set_flex_flow(head, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(head, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,

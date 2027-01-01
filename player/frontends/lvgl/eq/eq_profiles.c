@@ -224,14 +224,14 @@ static void pf_rebuild(EqProfiles *pf) {
         lv_obj_add_event_cb(row, pf_row_clicked, LV_EVENT_CLICKED, pf);
 
         lv_obj_t *name = ui_label_new(row, pi->name, pf->ui->fonts->text_base,
-                                      C_TEXT, 14, 7);
-        lv_obj_set_size(name, row_w - 146, 25);
-        ui_label_dot(name, row_w - 146, 25, LV_TEXT_ALIGN_LEFT);
+                                      C_TEXT, 14, 5);
+        lv_obj_set_size(name, row_w - 146, 29);
+        ui_label_dot(name, row_w - 146, 29, LV_TEXT_ALIGN_LEFT);
 
         char sub[64];
         snprintf(sub, sizeof(sub), TR(STR_EQ_PROF_BANDS_FMT), pi->enabled,
                  !strcmp(pi->id, pf->ui->active_id) ? TR(STR_EQ_PROF_ACTIVE_SUFFIX) : "");
-        ui_label_new(row, sub, pf->ui->fonts->text_xs, C_DIM, 14, 35);
+        ui_label_new(row, sub, pf->ui->fonts->text_xs, C_DIM, 14, 33);
 
         pf_icon_btn(row, row_w - 114, LV_SYMBOL_EDIT, pf_edit_clicked, pf, i);
         pf_icon_btn(row, row_w - 64, LV_SYMBOL_TRASH, pf_delete_clicked, pf, i);
@@ -453,7 +453,7 @@ EqProfiles *eq_profiles_create(EqUI *ui, lv_obj_t *parent) {
 
     pf->title = ui_label_new(pf->card, TR(STR_EQ_PROF_SHEET_TITLE), ui->fonts->text_lg, C_STRONG,
                              20, 16);
-    lv_obj_set_size(pf->title, 300, 32);
+    lv_obj_set_size(pf->title, 300, 38);
 
     lv_obj_t *close = ui_obj_new(pf->card, UI_SCREEN_W - 82, 8, 44, 44);
     lv_obj_add_flag(close, LV_OBJ_FLAG_CLICKABLE);
@@ -496,7 +496,7 @@ EqProfiles *eq_profiles_create(EqUI *ui, lv_obj_t *parent) {
     ui_mark_interactive(pf->confirm_card);
     pf->confirm_title = ui_label_new(pf->confirm_card, "", ui->fonts->text_lg,
                                      C_STRONG, 20, 18);
-    lv_obj_set_size(pf->confirm_title, 360, 32);
+    lv_obj_set_size(pf->confirm_title, 360, 38);
     pf->confirm_msg = ui_label_new(pf->confirm_card, "", ui->fonts->text_sm,
                                    C_MUTED, 20, 62);
     lv_obj_set_size(pf->confirm_msg, cw - 40, 92);
