@@ -9,6 +9,7 @@
  */
 #include "frontends/lvgl/visualizer/internal.h"
 #include "shared/i18n.h"
+#include "frontends/lvgl/ui/ui_motion.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -293,7 +294,7 @@ void vis_scope_draw(Visualizer *v, const int16_t *pcm, int frames,
             v->scope.vu_db[ch] = target;
             v->scope.vu_peak_db[ch] = target;
         } else {
-            double a = 1.0 - exp(-dt * 8.0);
+            double a = 1.0 - exp(-dt / UI_M_LEVEL_S);
             v->scope.vu_db[ch] += (target - v->scope.vu_db[ch]) * a;
             if (v->scope.vu_db[ch] > v->scope.vu_peak_db[ch])
                 v->scope.vu_peak_db[ch] = v->scope.vu_db[ch];

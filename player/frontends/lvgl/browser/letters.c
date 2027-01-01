@@ -13,10 +13,10 @@
 #include "frontends/lvgl/ui/overlay_tex.h"
 #include "frontends/lvgl/ui/ui_sortname.h"
 #include "shared/log.h"
+#include "frontends/lvgl/ui/ui_motion.h"
 
 #define BUBBLE   124
 #define HOLD_MS  1000
-#define FADE_MS  200
 #define COLS     4
 #define ROWS     7      /* 27 letters and the close button */
 #define GAP      8
@@ -88,7 +88,7 @@ static void hold_cb(lv_timer_t *t) {
     lv_anim_set_var(&a, b->letters.bubble);
     lv_anim_set_exec_cb(&a, fade_exec);
     lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
-    lv_anim_set_duration(&a, FADE_MS);
+    lv_anim_set_duration(&a, UI_T_BASE);
     lv_anim_set_completed_cb(&a, fade_done);
     lv_anim_start(&a);
 }

@@ -1,11 +1,11 @@
 #include "frontends/lvgl/ui/ui_transition.h"
 #include "frontends/lvgl/ui/ui_theme.h"
 #include "frontends/lvgl/ui/ui_widgets.h"
+#include "frontends/lvgl/ui/ui_motion.h"
 
 #include <stdlib.h>
 #include <string.h>
 
-#define TRANSITION_MS 190
 
 typedef struct {
     lv_obj_t *overlay;
@@ -71,8 +71,8 @@ static void anim_with_ctx(lv_obj_t *obj, int32_t from, int32_t to,
     lv_anim_set_var(&a, obj);
     lv_anim_set_exec_cb(&a, transition_anim_cb);
     lv_anim_set_values(&a, from, to);
-    lv_anim_set_duration(&a, TRANSITION_MS);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_set_duration(&a, UI_T_BASE);
+    lv_anim_set_path_cb(&a, UI_EASE_OUT);
     lv_anim_set_user_data(&a, t);
     lv_anim_set_completed_cb(&a, transition_done_cb);
     lv_anim_start(&a);

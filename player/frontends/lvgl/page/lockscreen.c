@@ -7,6 +7,7 @@
 #include "shared/i18n.h"
 #include "shared/log.h"
 #include "shared/region_config.h"
+#include "frontends/lvgl/ui/ui_motion.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,7 +24,6 @@
 #define LOCK_TRACK_Y     (UI_CONTENT_H - 108)
 #define LOCK_SPLIT_Y     (LOCK_TRACK_Y - 36)
 #define LOCK_BOT_H       (UI_CONTENT_H - LOCK_SPLIT_Y)
-#define UNLOCK_ANIM_MS   240
 
 struct LockScreen {
     const UiFonts *fonts;
@@ -98,8 +98,8 @@ static void reset_slider(LockScreen *ls, int animate) {
     lv_anim_init(&a);
     lv_anim_set_var(&a, ls);
     lv_anim_set_values(&a, ls->thumb_x, SLIDE_PAD);
-    lv_anim_set_duration(&a, 180);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_set_duration(&a, UI_T_BASE);
+    lv_anim_set_path_cb(&a, UI_EASE_OUT);
     lv_anim_set_exec_cb(&a, thumb_snap_anim_cb);
     lv_anim_start(&a);
 }
@@ -200,8 +200,8 @@ static void start_unlock_anim(LockScreen *ls) {
     lv_anim_set_var(&a, ls);
     lv_anim_set_user_data(&a, ls);
     lv_anim_set_values(&a, 0, 1000);
-    lv_anim_set_duration(&a, UNLOCK_ANIM_MS);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_set_duration(&a, UI_T_SLOW);
+    lv_anim_set_path_cb(&a, UI_EASE_OUT);
     lv_anim_set_exec_cb(&a, unlock_anim_exec_cb);
     lv_anim_set_completed_cb(&a, unlock_anim_done_cb);
     lv_anim_start(&a);

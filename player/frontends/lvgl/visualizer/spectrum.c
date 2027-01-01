@@ -5,17 +5,13 @@
  * window plus one magnitude pass is cheaper than the LVGL blit.
  */
 #include "frontends/lvgl/visualizer/spectrum.h"
+#include "frontends/lvgl/ui/ui_motion.h"
 
 #include <math.h>
 #include <string.h>
 
 #define VIS_PI 3.14159265358979323846
 
-/* How the bars follow the sound: time constants in seconds, and the fall of a
- * peak mark in dB per second. */
-#define RISE_S 0.030
-#define FALL_S 0.260
-#define PEAK_DROP_DB_S 24.0
 #define FIRST_FRAME_S 0.033
 
 static double amp_to_db(double amp) {
@@ -111,9 +107,9 @@ void vis_spectrum_process(VisSpectrum *s, const int16_t *pcm, int frames,
                           int channels, double dt) {
     if (!s) return;
     if (dt <= 0.0) dt = FIRST_FRAME_S;
-    const float rise = (float)(1.0 - exp(-dt / RISE_S));
-    const float fall = (float)(1.0 - exp(-dt / FALL_S));
-    const float drop = (float)(dt * PEAK_DROP_DB_S);
+    const float rise = (float)(1.0 - exp(-dt / UI_M_RISE_S));
+    const float fall = (float)(1.0 - exp(-dt / UI_M_FALL_S));
+    const float drop = (float)(dt * UI_M_DROP_DB);
     if (!s->ready) build_bins(s);
     if (channels < 1) channels = 1;
 

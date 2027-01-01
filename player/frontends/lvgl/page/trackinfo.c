@@ -17,6 +17,7 @@
 
 #include "frontends/lvgl/ui/ui_theme.h"
 #include "frontends/lvgl/ui/ui_widgets.h"
+#include "frontends/lvgl/ui/ui_motion.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -647,8 +648,8 @@ void track_info_open(TrackInfoSheet *s, const MfTrackInfo *t) {
     lv_anim_set_var(&a, s->sheet);
     lv_anim_set_exec_cb(&a, sheet_y_anim_cb);
     lv_anim_set_values(&a, UI_CONTENT_H, top);
-    lv_anim_set_duration(&a, 220);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_set_duration(&a, UI_T_BASE);
+    lv_anim_set_path_cb(&a, UI_EASE_OUT);
     lv_anim_set_user_data(&a, s);
     lv_anim_set_completed_cb(&a, open_anim_done_cb);
     lv_anim_start(&a);
@@ -676,8 +677,8 @@ void track_info_close(TrackInfoSheet *s) {
     /* Start from the live (physical) position expressed in design units; the
      * exec callback re-applies ui_sz() (P1-06). */
     lv_anim_set_values(&a, (int32_t)ui_un(lv_obj_get_y(s->sheet)), UI_CONTENT_H);
-    lv_anim_set_duration(&a, 180);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_in);
+    lv_anim_set_duration(&a, UI_T_BASE);
+    lv_anim_set_path_cb(&a, UI_EASE_OUT);
     lv_anim_set_user_data(&a, s);
     lv_anim_set_completed_cb(&a, close_anim_done_cb);
     lv_anim_start(&a);

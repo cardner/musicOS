@@ -54,7 +54,20 @@
 #define UI_QUICK_SPAN_EXPANDED (UI_QUICK_TOP_EXPANDED - UI_QUICK_TOP_COMPACT)
 #define UI_QUICK_SPAN_MINI     (UI_QUICK_TOP_COMPACT - UI_QUICK_TOP_MINI)
 
-/* Round buttons (back / close / transport) and the close button's x. */
+/* Spacing and sizes of the refreshed pages.  The panel is about 300 px per
+ * inch, so 72 px is 6 mm: the smallest main touch target. */
+#define UI_MARGIN     24   /* left and right edge of every page             */
+#define UI_GAP        12   /* between tiles, buttons and cards              */
+#define UI_ROW_S      56   /* row that only shows a label and a value       */
+#define UI_ROW_M      76   /* row with one line                             */
+#define UI_ROW_L      92   /* row with a cover, a second line or a bar      */
+#define UI_TOUCH      72   /* smallest main touch target                    */
+#define UI_BUTTON_H   84   /* main button                                   */
+#define UI_RADIUS_S   4    /* covers below 100 px                           */
+#define UI_RADIUS_M   6    /* covers, tiles, buttons, cards                 */
+
+/* Round buttons (back / close / transport) and the close button's x.  Older
+ * pages only; new code uses UI_TOUCH. */
 #define UI_HIT        48
 #define UI_CLOSE_X    420
 
@@ -98,6 +111,8 @@ typedef enum {
     UI_C_TAPE_RIBBON,     /* cassette tape ribbon       */
     UI_C_ART_BG,          /* album-art / list lead tile */
     UI_C_ART_INK,         /* placeholder note / glyph   */
+    UI_C_ON_ACCENT,       /* text and icons on C_ACCENT */
+    UI_C_DISABLED,        /* keys and letters that do nothing */
     UI_C_COUNT
 } UiColorId;
 
@@ -183,6 +198,8 @@ int        ui_theme_save(const char *path);
 #define C_TAPE_RIBBON  ui_theme_color(UI_C_TAPE_RIBBON)
 #define C_ART_BG       ui_theme_color(UI_C_ART_BG)
 #define C_ART_INK      ui_theme_color(UI_C_ART_INK)
+#define C_ON_ACCENT    ui_theme_color(UI_C_ON_ACCENT)
+#define C_DISABLED     ui_theme_color(UI_C_DISABLED)
 
 #define C_BG_RGB           ui_theme_rgb(UI_C_BG)
 #define C_TEXT_RGB         ui_theme_rgb(UI_C_TEXT)
@@ -217,6 +234,8 @@ int        ui_theme_save(const char *path);
 #define C_TAPE_RIBBON_RGB  ui_theme_rgb(UI_C_TAPE_RIBBON)
 #define C_ART_BG_RGB       ui_theme_rgb(UI_C_ART_BG)
 #define C_ART_INK_RGB      ui_theme_rgb(UI_C_ART_INK)
+#define C_ON_ACCENT_RGB    ui_theme_rgb(UI_C_ON_ACCENT)
+#define C_DISABLED_RGB     ui_theme_rgb(UI_C_DISABLED)
 
 /* Clear the GL surface to the page background.  The GPU scenes call this
  * instead of an open-coded glClearColor(0, 0, 0, 1); the declaration lives
