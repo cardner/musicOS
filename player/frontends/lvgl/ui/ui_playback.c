@@ -111,6 +111,8 @@ void apply_track(PlayerUI *ui) {
     /* New track: the fill, the elapsed label and the mode glyph all change. */
     ui->home_seen_pct = -1;
     ui->home_seen_elapsed = -1;
+    /* The track seeds the time left with its full length. */
+    ui_refresh_progress(ui);
     gpu_home_mark_dirty(GPU_HOME_DIRTY_TRACK);
     load_album_cover(ui);
     /* Pre-warm the loudness cache for the current track so opening the
