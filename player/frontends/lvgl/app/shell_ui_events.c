@@ -287,6 +287,7 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
         player_ui_set_bt_indicator(&g_ui, ev->u.bt.bt.powered ? 1 : 0,
                                    ev->u.bt.bt.source_connected ? 1 : 0);
         shell_sync_bt_addon_modal(&ev->u.bt.bt);
+        settings_ui_radio_changed(g_ui.settings);
         break;
     case MF_EV_POWER_DIALOG:
         player_ui_power_dialog(&g_ui, ev->u.dialog.open ? 1 : 0);
@@ -303,6 +304,7 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
             player_ui_set_wifi_indicator(&g_ui, v->wifi.powered ? 1 : 0,
                                          v->wifi.connected ? 1 : 0,
                                          v->wifi.rssi);
+            settings_ui_radio_changed(g_ui.settings);
         } else if (ev->u.ext.domain == MF_EXT_AIRPLAY && g_mf) {
             const MfView *v = mf_view(g_mf);
             player_ui_set_airplay_indicator(&g_ui, v->airplay.connected ? 1 : 0);

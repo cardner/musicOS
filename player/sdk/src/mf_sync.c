@@ -586,3 +586,10 @@ void mf__request_refresh(MfClient *mf, MfRefreshTarget target) {
     mf->refresh_cursor = (int)target % MF_REFRESH_COUNT;
     mf->refresh_next_ms = mf__now(mf);
 }
+
+MfError mf_radio_refresh(MfClient *mf, bool wifi) {
+    if (!mf) return MF_ERR_INVALID_ARG;
+    if (mf->sync != MF_SYNC_ONLINE) return MF_ERR_NOT_CONNECTED;
+    mf__request_refresh(mf, wifi ? MF_REFRESH_WIFI : MF_REFRESH_BT);
+    return MF_OK;
+}

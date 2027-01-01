@@ -528,6 +528,7 @@ void settings_ui_open(SettingsUI *s, const char *page) {
     }
 #endif
     int first_open = !s->visible;
+    if (first_open) s->bt_power_pending = 0;   /* only counts while open */
     s->pending_scroll = 0;
     if (target == PAGE_LOG_VIEW && !s->log_path[0]) {
 #ifdef MUSICOS_HOST
@@ -620,13 +621,11 @@ void settings_ui_tick(SettingsUI *s) {
     if (!s || !s->visible || ui_transition_busy()) return;
     SettingsBtStatus old_bt = s->bt;
     load_status(s);
-    if (s->bt_power_pending > 0) {
-        if (s->bt.powered) {
-            s->bt_power_pending = 0;
-        } else if (--s->bt_power_pending == 0) {
-            if (s->page == PAGE_BLUETOOTH) settings_build_page(s);
-            return;
-        }
+    if (s->bt_power_pending > 0 && (s->bt.powered == s->bt_power_want ||
+                                    --s->bt_power_pending == 0)) {
+        s->bt_power_pending = 0;   /* reached, or gave up: show what is true */
+        if (page_shows_bt(s->page)) settings_build_page(s);
+        return;
     }
     if (page_shows_bt(s->page) && !settings_bt_equal(&old_bt, &s->bt)) {
         /* Update the existing widgets instead of rebuilding the page: a scan

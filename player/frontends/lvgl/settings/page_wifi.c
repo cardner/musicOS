@@ -246,14 +246,13 @@ static void wifi_open_pwd_pad(SettingsUI *s, const char *ssid) {
 
 static void wifi_power_sw_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
-    if (!s || !s->pg.wifi.power_sw || s->pg.wifi.updating) return;
-    int on = lv_obj_has_state(s->pg.wifi.power_sw, LV_STATE_CHECKED) ? 1 : 0;
+    lv_obj_t *sw = lv_event_get_current_target_obj(e);
+    if (!s || !sw) return;
+    int on = lv_obj_has_state(sw, LV_STATE_CHECKED) ? 1 : 0;
     if (s->hooks.pause_gpu) s->hooks.pause_gpu(s->hooks.ctx, 450.0);
     if (!s->hooks.wifi_set_powered ||
         s->hooks.wifi_set_powered(s->hooks.ctx, on) < 0) {
-        s->pg.wifi.updating = 1;
-        lv_obj_set_state(s->pg.wifi.power_sw, LV_STATE_CHECKED, on ? 0 : 1);
-        s->pg.wifi.updating = 0;
+        lv_obj_set_state(sw, LV_STATE_CHECKED, on ? 0 : 1);
         show_toast(s, TR(STR_WIFI_TOGGLE_ERR));
         return;
     }
@@ -320,6 +319,38 @@ static void wifi_net_cb(lv_event_t *e) {
     wifi_open_pwd_pad(s, n->ssid);
 }
 
+int wifi_add_quick_rows(SettingsUI *s, int y) {
+    const SettingsWifiStatus *w = &s->wifi;
+    s->wifi_rendered = *w;
+    char buf[128];
+    const char *sub = w->powered && w->connected && w->ssid[0]
+                          ? w->ssid : state_label(w, buf, sizeof(buf));
+    /* A failed start leaves the radio off: say why, not just "Off". */
+    if (!w->powered && w->available && w->error[0]) sub = w->error;
+    SettingsRow r = add_row(s, y, 92, LV_SYMBOL_WIFI, "Wi-Fi", sub, NULL, 0,
+                            NULL, NULL);
+    ui_label_dot(r.sub, 300, 26, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *sw = settings_make_switch(s, &r, w->powered, wifi_power_sw_cb);
+    settings_switch_whole_row(&r, sw);
+    if (!w->available) lv_obj_add_state(sw, LV_STATE_DISABLED);
+    y += 92;
+    if (w->powered) {
+        r = add_row(s, y, 80, NULL, TR(STR_WIFI_CHOOSE), NULL, NULL, 1,
+                    nav_row_cb, s);
+        lv_obj_set_user_data(r.row, (void *)(intptr_t)PAGE_WIFI);
+        y += 80;
+    }
+    return y;
+}
+
+int wifi_quick_changed(const SettingsUI *s) {
+    const SettingsWifiStatus *a = &s->wifi, *b = &s->wifi_rendered;
+    return a->available != b->available || a->powered != b->powered ||
+           a->connected != b->connected || a->scanning != b->scanning ||
+           strcmp(a->state, b->state) || strcmp(a->ssid, b->ssid) ||
+           strcmp(a->error, b->error);
+}
+
 void build_wifi(SettingsUI *s) {
     const SettingsWifiStatus *w = &s->wifi;
     s->wifi_rendered = *w;
@@ -341,6 +372,7 @@ void build_wifi(SettingsUI *s) {
     s->pg.wifi.power_sw = settings_make_switch(s, &pwr, w->powered,
                                                wifi_power_sw_cb);
     if (!w->available) lv_obj_add_state(s->pg.wifi.power_sw, LV_STATE_DISABLED);
+    settings_switch_whole_row(&pwr, s->pg.wifi.power_sw);
     y += 96;
 
     SettingsRow ka = add_row(s, y, 108, LV_SYMBOL_POWER, TR(STR_WIFI_KEEP_AWAKE),
@@ -410,6 +442,7 @@ void refresh_wifi(SettingsUI *s) {
     if (!s || s->page != PAGE_WIFI) return;
     if (wifi_modal_active(s)) return;
     if (wifi_status_equal(&s->wifi_rendered, &s->wifi)) return;
+    if (settings_touch_down()) return;   /* the next tick catches up */
     s->pending_scroll = -1;
     settings_build_page(s);
 }
