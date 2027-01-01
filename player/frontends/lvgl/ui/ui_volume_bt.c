@@ -24,6 +24,7 @@
 #include "frontends/lvgl/usbdac/usbdac.h"
 #include "frontends/lvgl/ui/gpu_home.h"
 #include "frontends/lvgl/ui/ui_theme.h"
+#include "frontends/lvgl/ui/ui_dialog.h"
 #include "frontends/lvgl/ui/ui_widgets.h"
 #include "frontends/lvgl/page/volume.h"
 #include "frontends/lvgl/page/statusbar.h"
@@ -238,31 +239,14 @@ void bt_prompt_show(PlayerUI *ui) {
      * next poll is too late: one more GPU frame can wedge the MTK overlay
      * engine, leaving the prompt invisible and the UI apparently frozen. */
     if (gpu_home_active()) home_gpu_stop(ui);
-    lv_obj_t *ov = ui->bt_prompt = ui_obj_new(ui->content, 0, 0, UI_SCREEN_W, UI_CONTENT_H);
-    lv_obj_set_style_bg_color(ov, C_SCRIM, 0);
-    lv_obj_set_style_bg_opa(ov, LV_OPA_70, 0);
-    lv_obj_add_flag(ov, LV_OBJ_FLAG_CLICKABLE);
-
-    lv_obj_t *card = ui_obj_new(ov, 40, 248 + UI_PANEL_EXTRA / 2, 400, 238);
-    lv_obj_set_style_bg_color(card, C_ELEV, 0);
-    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(card, 18, 0);
-    lv_obj_set_style_border_width(card, 1, 0);
-    lv_obj_set_style_border_color(card, C_LINE, 0);
-    lv_obj_set_style_border_opa(card, LV_OPA_COVER, 0);
-
-    ui_label_new(card, TR(STR_UI_BT_OFF_TITLE), ui->fonts.text_lg, C_STRONG, 24, 22);
-    lv_obj_t *body = ui_label_new(card,
-        TR(STR_UI_BT_ENABLE_SINK_Q),
-        ui->fonts.text_base, C_DIM, 24, 70);
-    lv_obj_set_width(body, 352);
-    lv_label_set_long_mode(body, LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_text_line_space(body, 6, 0);
-
-    ui_button(card, 24, 164, 160, 48, TR(STR_CANCEL), ui->fonts.text_base,
-              UI_BTN_OUTLINE, bt_prompt_cancel_cb, ui);
-    ui_button(card, 200, 164, 176, 48, TR(STR_UI_BT_ENABLE_BTN), ui->fonts.text_base,
-              UI_BTN_ACCENT, bt_prompt_confirm_cb, ui);
+    const UiChoice choices[] = {
+        { TR(STR_CANCEL), UI_BTN_OUTLINE, bt_prompt_cancel_cb, NULL },
+        { TR(STR_UI_BT_ENABLE_BTN), UI_BTN_ACCENT, bt_prompt_confirm_cb, NULL },
+    };
+    ui->bt_prompt = ui_choice_open(ui->content, &ui->fonts,
+                                   TR(STR_UI_BT_OFF_TITLE),
+                                   TR(STR_UI_BT_ENABLE_SINK_Q), choices, 2,
+                                   NULL, ui);
 }
 
 void bt_open_flow(PlayerUI *ui, int target) {

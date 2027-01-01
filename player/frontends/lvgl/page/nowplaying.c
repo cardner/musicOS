@@ -288,17 +288,8 @@ static void make_transport(NowPlaying *v) {
     lv_obj_align(v->format_expanded, LV_ALIGN_TOP_MID, 0, 0);
     ui_set_hidden(v->format_expanded, 1);
 
-    v->progress_bar = lv_bar_create(tr);
-    lv_obj_set_pos(v->progress_bar, 0, 28);
-    lv_obj_set_size(v->progress_bar, 448, 2);
-    lv_bar_set_range(v->progress_bar, 0, 1000);
-    lv_bar_set_value(v->progress_bar, 0, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(v->progress_bar, C_TRACK, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(v->progress_bar, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_radius(v->progress_bar, 1, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(v->progress_bar, C_ACCENT, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_opa(v->progress_bar, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_set_style_radius(v->progress_bar, 1, LV_PART_INDICATOR);
+    v->progress_bar = ui_progress(tr, 0, 28, 448, 0);
+    lv_obj_set_height(v->progress_bar, 2);
 
     v->progress_thumb = ui_obj_new(tr, 160, 25, 8, 8);
     lv_obj_set_style_radius(v->progress_thumb, LV_RADIUS_CIRCLE, 0);
@@ -319,50 +310,19 @@ static void make_transport(NowPlaying *v) {
                           LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(controls, 0, 0);
 
-    v->btn_shuffle = ui_obj_new(controls, 0, 0, 48, 48);
-    lv_obj_add_flag(v->btn_shuffle, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_radius(v->btn_shuffle, LV_RADIUS_CIRCLE, 0);
-    ui_mark_interactive(v->btn_shuffle);
-    lv_obj_add_event_cb(v->btn_shuffle, cb_list, LV_EVENT_CLICKED, v);
-    v->shuffle_icon = ui_label_new_overflow(v->btn_shuffle, LV_SYMBOL_LIST,
-                                            v->fonts->icon_lg, C_DIM, 0, 0);
-    lv_obj_center(v->shuffle_icon);
-
-    v->btn_prev = ui_obj_new(controls, 0, 0, 56, 56);
-    lv_obj_add_flag(v->btn_prev, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_radius(v->btn_prev, LV_RADIUS_CIRCLE, 0);
-    ui_mark_interactive(v->btn_prev);
-    lv_obj_add_event_cb(v->btn_prev, cb_prev, LV_EVENT_CLICKED, v);
-    lv_obj_t *prev_icon = ui_label_new_overflow(v->btn_prev, LV_SYMBOL_PREV,
-                                                v->fonts->icon_xl, C_TEXT, 0, 0);
-    lv_obj_center(prev_icon);
-
-    v->btn_play = ui_obj_new(controls, 0, 0, 72, 72);
-    lv_obj_add_flag(v->btn_play, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_radius(v->btn_play, LV_RADIUS_CIRCLE, 0);
-    ui_mark_interactive(v->btn_play);
-    lv_obj_add_event_cb(v->btn_play, cb_toggle, LV_EVENT_CLICKED, v);
-    v->play_icon = ui_label_new_overflow(v->btn_play, LV_SYMBOL_PAUSE,
-                                         v->fonts->icon_3xl, C_ACCENT, 0, 0);
-    lv_obj_center(v->play_icon);
-
-    v->btn_next = ui_obj_new(controls, 0, 0, 56, 56);
-    lv_obj_add_flag(v->btn_next, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_radius(v->btn_next, LV_RADIUS_CIRCLE, 0);
-    ui_mark_interactive(v->btn_next);
-    lv_obj_add_event_cb(v->btn_next, cb_next, LV_EVENT_CLICKED, v);
-    lv_obj_t *next_icon = ui_label_new_overflow(v->btn_next, LV_SYMBOL_NEXT,
-                                                v->fonts->icon_xl, C_TEXT, 0, 0);
-    lv_obj_center(next_icon);
-
-    v->btn_repeat = ui_obj_new(controls, 0, 0, 48, 48);
-    lv_obj_add_flag(v->btn_repeat, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_radius(v->btn_repeat, LV_RADIUS_CIRCLE, 0);
-    ui_mark_interactive(v->btn_repeat);
-    lv_obj_add_event_cb(v->btn_repeat, cb_mode, LV_EVENT_CLICKED, v);
-    v->repeat_icon = ui_label_new_overflow(v->btn_repeat, LV_SYMBOL_LOOP,
-                                           v->fonts->icon_lg, C_DIM, 0, 0);
-    lv_obj_center(v->repeat_icon);
+    v->btn_shuffle = ui_icon_button(controls, 0, 0, 48, 48, LV_SYMBOL_LIST, 24,
+                                    C_DIM, cb_list, v);
+    v->shuffle_icon = lv_obj_get_child(v->btn_shuffle, 0);
+    v->btn_prev = ui_icon_button(controls, 0, 0, 56, 56, LV_SYMBOL_PREV, 28,
+                                 C_TEXT, cb_prev, v);
+    v->btn_play = ui_icon_button(controls, 0, 0, 72, 72, LV_SYMBOL_PAUSE, 40,
+                                 C_ACCENT, cb_toggle, v);
+    v->play_icon = lv_obj_get_child(v->btn_play, 0);
+    v->btn_next = ui_icon_button(controls, 0, 0, 56, 56, LV_SYMBOL_NEXT, 28,
+                                 C_TEXT, cb_next, v);
+    v->btn_repeat = ui_icon_button(controls, 0, 0, 48, 48, LV_SYMBOL_LOOP, 24,
+                                   C_DIM, cb_mode, v);
+    v->repeat_icon = lv_obj_get_child(v->btn_repeat, 0);
     v->repeat_badge = ui_label_new_overflow(v->btn_repeat, "×",
                                             ui_icon(14), C_DIM, 0, 0);
     lv_obj_align(v->repeat_badge, LV_ALIGN_BOTTOM_RIGHT, -2, 0);

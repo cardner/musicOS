@@ -73,79 +73,34 @@ static void chooser_pick_cb(lv_event_t *e) {
     if (v->hooks.on_enter) v->hooks.on_enter(v->hooks.ctx, mode);
 }
 
-static void chooser_scrim_cb(lv_event_t *e) {
-    Visualizer *v = (Visualizer *)lv_event_get_user_data(e);
-    if (v) chooser_close(v);
-}
-
-static void chooser_cancel_cb(lv_event_t *e) {
+static void chooser_close_cb(lv_event_t *e) {
     chooser_close((Visualizer *)lv_event_get_user_data(e));
 }
 
-static lv_obj_t *chooser_row(Visualizer *v, lv_obj_t *card, int y, int mode,
-                             const char *icon, const char *title,
-                             const char *sub) {
-    lv_obj_t *row = ui_obj_new(card, 0, y, 432, 94);
-    lv_obj_set_clickable(row, true);
-    ui_mark_interactive(row);
-    ui_style_pressed(row, C_HOVER);
-    lv_obj_set_user_data(row, (void *)(intptr_t)mode);
-    lv_obj_add_event_cb(row, chooser_pick_cb, LV_EVENT_CLICKED, v);
-
-    lv_obj_t *box = ui_obj_new(row, 24, 19, 56, 56);
-    lv_obj_set_style_bg_color(box, C_HOVER, 0);
-    lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(box, 8, 0);
-    lv_obj_t *ic = ui_label_new(box, icon, v->fonts->icon_lg, C_DIM, 0, 0);
-    lv_obj_center(ic);
-
-    lv_obj_t *t = ui_label_new(row, title, v->fonts->text_base, C_STRONG, 96, 17);
-    ui_label_dot(t, 300, 28, LV_TEXT_ALIGN_LEFT);
-    lv_obj_t *s = ui_label_new(row, sub, v->fonts->text_xs, C_DIM, 96, 48);
-    ui_label_dot(s, 300, 22, LV_TEXT_ALIGN_LEFT);
-
-    lv_obj_t *chev = ui_label_new(row, LV_SYMBOL_RIGHT, v->fonts->icon_sm,
-                                  C_CHEVRON, 396, 36);
-    (void)chev;
-
-    lv_obj_t *line = ui_obj_new(card, 24, y + 93, 384, 1);
-    lv_obj_set_style_bg_color(line, C_LINE_SOFT, 0);
-    lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
-    return row;
-}
-
 static void chooser_build(Visualizer *v) {
-    v->chooser = ui_obj_new(v->screen, 0, 0, VIS_UI_W, VIS_UI_H);
-    lv_obj_set_style_bg_color(v->chooser, C_SCRIM, 0);
-    lv_obj_set_style_bg_opa(v->chooser, LV_OPA_70, 0);
-    lv_obj_set_clickable(v->chooser, true);
-    lv_obj_add_event_cb(v->chooser, chooser_scrim_cb, LV_EVENT_CLICKED, v);
-
-    lv_obj_t *card = ui_obj_new(v->chooser, 24, UI_SCREEN_H - 504, 432, 454);
-    lv_obj_set_style_bg_color(card, C_ELEV, 0);
-    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(card, 1, 0);
-    lv_obj_set_style_border_color(card, C_LINE, 0);
-    lv_obj_set_style_border_opa(card, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(card, 18, 0);
-    lv_obj_set_clickable(card, true); /* absorb scrim taps */
-
-    lv_obj_t *title = ui_label_new(card, TR(STR_VIS_TITLE), v->fonts->text_lg, C_STRONG,
-                                   24, 20);
-    (void)title;
-    lv_obj_t *line = ui_obj_new(card, 24, 66, 384, 1);
-    lv_obj_set_style_bg_color(line, C_LINE_SOFT, 0);
-    lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
-
-    chooser_row(v, card, 78, VIS_MODE_SCOPE, LV_SYMBOL_VIDEO,
-                TR(STR_VIS_MODE_SCOPE), TR(STR_VIS_SCOPE_SUB));
-    chooser_row(v, card, 172, VIS_MODE_FFT, LV_SYMBOL_BARS,
-                TR(STR_VIS_MODE_FFT), TR(STR_VIS_FFT_SUB));
-    chooser_row(v, card, 266, VIS_MODE_TAPE, UI_ICON_CASSETTE,
-                TR(STR_VIS_MODE_TAPE), TR(STR_VIS_TAPE_SUB));
-
-    ui_button(card, 24, 386, 384, 48, TR(STR_CANCEL), v->fonts->text_base,
-              UI_BTN_OUTLINE, chooser_cancel_cb, v);
+    const struct { int mode; const char *icon; UiStrId title, sub; } modes[] = {
+        { VIS_MODE_SCOPE, LV_SYMBOL_VIDEO, STR_VIS_MODE_SCOPE, STR_VIS_SCOPE_SUB },
+        { VIS_MODE_FFT, LV_SYMBOL_BARS, STR_VIS_MODE_FFT, STR_VIS_FFT_SUB },
+        { VIS_MODE_TAPE, UI_ICON_CASSETTE, STR_VIS_MODE_TAPE, STR_VIS_TAPE_SUB },
+    };
+    UiSheet sh;
+    ui_sheet_open(&sh, v->screen, v->fonts, UI_SHEET_HEAD + 3 * UI_ROW_L + UI_MARGIN,
+                  TR(STR_VIS_TITLE), NULL, chooser_close_cb, v);
+    /* The screen also holds the status bar, which the page sheets leave out. */
+    lv_obj_set_height(sh.shade, VIS_UI_H);
+    lv_obj_set_y(sh.sheet, VIS_UI_H - (UI_SHEET_HEAD + 3 * UI_ROW_L + UI_MARGIN));
+    v->chooser = sh.shade;
+    int y = 0;
+    for (size_t i = 0; i < sizeof(modes) / sizeof(modes[0]); i++) {
+        UiRowParams p = {
+            .icon = modes[i].icon, .title = TR(modes[i].title),
+            .sub = TR(modes[i].sub), .chevron = 1,
+            .cb = chooser_pick_cb, .user = v,
+        };
+        UiRow r = ui_row(sh.body, y, v->fonts, &p);
+        lv_obj_set_user_data(r.row, (void *)(intptr_t)modes[i].mode);
+        y += r.h;
+    }
     lv_obj_move_foreground(v->chooser);
 }
 

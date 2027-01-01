@@ -14,8 +14,15 @@
 /* shared sheet chrome                                                 */
 /* ------------------------------------------------------------------ */
 
+#define CLOSE_SIZE 56
+
+/* A page body or a whole page: the pad covers either. */
+static int parent_h(lv_obj_t *parent) {
+    return ui_un((int)lv_obj_get_style_height(parent, LV_PART_MAIN));
+}
+
 static lv_obj_t *input_shade(lv_obj_t *parent, lv_event_cb_t cb, void *user) {
-    lv_obj_t *shade = ui_obj_new(parent, 0, 0, UI_SCREEN_W, UI_BODY_H);
+    lv_obj_t *shade = ui_obj_new(parent, 0, 0, UI_SCREEN_W, parent_h(parent));
     lv_obj_set_style_bg_color(shade, C_SCRIM, 0);
     lv_obj_set_style_bg_opa(shade, LV_OPA_70, 0);
     lv_obj_add_flag(shade, LV_OBJ_FLAG_CLICKABLE);
@@ -26,28 +33,16 @@ static lv_obj_t *input_shade(lv_obj_t *parent, lv_event_cb_t cb, void *user) {
 }
 
 static lv_obj_t *input_card(lv_obj_t *shade, int y, int h) {
-    lv_obj_t *card = ui_obj_new(shade, 12, y, UI_SCREEN_W - 24, h);
-    lv_obj_set_style_bg_color(card, C_PANEL, 0);
-    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(card, 1, 0);
-    lv_obj_set_style_border_color(card, C_LINE, 0);
-    lv_obj_set_style_border_opa(card, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(card, 18, 0);
+    lv_obj_t *card = ui_card(shade, UI_GAP, y, UI_SCREEN_W - 2 * UI_GAP, h);
     lv_obj_add_flag(card, LV_OBJ_FLAG_CLICKABLE);
     ui_mark_interactive(card);
     return card;
 }
 
-static lv_obj_t *input_close_btn(lv_obj_t *card, lv_event_cb_t cb, void *user) {
-    lv_obj_t *btn = ui_obj_new(card, UI_SCREEN_W - 82, 8, 44, 44);
-    lv_obj_add_flag(btn, LV_OBJ_FLAG_CLICKABLE);
-    ui_mark_interactive(btn);
-    lv_obj_set_style_radius(btn, LV_RADIUS_CIRCLE, 0);
-    ui_style_pressed(btn, C_HOVER);
-    lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, user);
-    lv_obj_t *x = ui_label_new(btn, LV_SYMBOL_CLOSE, ui_icon(20), C_MUTED, 0, 0);
-    lv_obj_center(x);
-    return btn;
+static void input_close_btn(lv_obj_t *card, lv_event_cb_t cb, void *user) {
+    ui_icon_button(card, UI_SCREEN_W - 2 * UI_GAP - CLOSE_SIZE, 0,
+                   CLOSE_SIZE, CLOSE_SIZE, LV_SYMBOL_CLOSE, 24, C_MUTED,
+                   cb, user);
 }
 
 /* Flat, borderless keys in the style of a modern soft keyboard.  The sheet
@@ -69,7 +64,7 @@ static void input_style_matrix(lv_obj_t *m, const UiFonts *fonts, int gap) {
     lv_obj_set_style_shadow_opa(m, LV_OPA_TRANSP, LV_PART_ITEMS);
     lv_obj_set_style_outline_width(m, 0, LV_PART_ITEMS);
     lv_obj_set_style_outline_opa(m, LV_OPA_TRANSP, LV_PART_ITEMS);
-    lv_obj_set_style_radius(m, 8, LV_PART_ITEMS);
+    lv_obj_set_style_radius(m, UI_RADIUS_M, LV_PART_ITEMS);
     lv_obj_set_style_text_color(m, C_TEXT, LV_PART_ITEMS);
     lv_obj_set_style_text_font(m, fonts->text_sm, LV_PART_ITEMS);
     lv_obj_set_style_bg_color(m, C_TRACK, LV_PART_ITEMS | LV_STATE_PRESSED);
@@ -92,7 +87,6 @@ static void input_flat_button(lv_obj_t *btn, int accent) {
     lv_obj_set_style_outline_width(btn, 0, 0);
     lv_obj_set_style_outline_opa(btn, LV_OPA_TRANSP, 0);
     lv_obj_set_style_bg_opa(btn, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_radius(btn, 8, 0);
     lv_obj_set_style_bg_color(btn, C_TRACK, LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(btn, LV_OPA_30, LV_STATE_PRESSED);
     lv_obj_t *label = lv_obj_get_child(btn, 0);
@@ -309,7 +303,7 @@ UiNumPad *ui_numpad_create(lv_obj_t *parent, const UiFonts *fonts) {
     if (!p) return NULL;
     p->fonts = fonts;
     p->shade = input_shade(parent, num_shade_cb, p);
-    p->card = input_card(p->shade, UI_BODY_H - 508, 500);
+    p->card = input_card(p->shade, parent_h(parent) - 508, 500);
 
     p->title = ui_label_new(p->card, "", fonts->text_lg, C_STRONG, 20, 18);
     lv_obj_set_size(p->title, 330, 38);
@@ -622,7 +616,7 @@ UiTextPad *ui_textpad_create(lv_obj_t *parent, const UiFonts *fonts) {
     if (!p) return NULL;
     p->fonts = fonts;
     p->shade = input_shade(parent, txt_shade_cb, p);
-    p->card = input_card(p->shade, UI_BODY_H - 466, 458);
+    p->card = input_card(p->shade, parent_h(parent) - 466, 458);
 
     p->title = ui_label_new(p->card, "", fonts->text_lg, C_STRONG, 20, 18);
     lv_obj_set_size(p->title, 250, 38);
@@ -642,7 +636,7 @@ UiTextPad *ui_textpad_create(lv_obj_t *parent, const UiFonts *fonts) {
     lv_obj_set_style_bg_color(p->text, C_PANEL_DEEP, 0);
     lv_obj_set_style_bg_opa(p->text, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(p->text, 0, 0);
-    lv_obj_set_style_radius(p->text, 8, 0);
+    lv_obj_set_style_radius(p->text, UI_RADIUS_M, 0);
     lv_obj_set_style_pad_left(p->text, 14, 0);
     lv_obj_set_style_pad_right(p->text, 14, 0);
     lv_obj_set_style_pad_top(p->text, 10, 0);

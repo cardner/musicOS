@@ -17,6 +17,13 @@
 #define TILE_COUNT QUICK_TILE_SLOTS
 #define QUICK_SUB_LEN 128
 
+#define TILE_W      ((UI_SCREEN_W - 2 * UI_MARGIN - UI_GAP) / 2)
+#define TILE_H      104
+#define TILE_PAD    16
+#define TILE_ICON   32
+#define TILE_TEXT_X (TILE_PAD + TILE_ICON + 14)
+#define TILE_TEXT_W (TILE_W - TILE_TEXT_X - 10)
+
 struct QuickMenu {
     lv_obj_t *layer;
     lv_obj_t *header;
@@ -80,16 +87,15 @@ static void make_grip(lv_obj_t *parent) {
 }
 
 static void make_tile(QuickMenu *m, int idx) {
-    lv_obj_t *tile = ui_obj_new(m->tiles, 0, 0, 211, 104);
+    lv_obj_t *tile = ui_obj_new(m->tiles, 0, 0, TILE_W, TILE_H);
     m->tile[idx] = tile;
     lv_obj_add_flag(tile, LV_OBJ_FLAG_CLICKABLE);
     /* Do not mark tiles as interactive: a press-and-drag on a tile must move
      * the main menu. A tap still produces CLICKED; after a drag the callback is
      * suppressed by ui.c. */
-    lv_obj_set_style_border_width(tile, 1, 0);
-    lv_obj_set_style_border_color(tile, C_LINE, 0);
-    lv_obj_set_style_border_opa(tile, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(tile, 3, 0);
+    lv_obj_set_style_bg_color(tile, C_ELEV, 0);
+    lv_obj_set_style_bg_opa(tile, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(tile, UI_RADIUS_M, 0);
     ui_style_pressed(tile, C_HOVER);
     lv_obj_set_user_data(tile, (void *)(intptr_t)idx);
     lv_obj_add_event_cb(tile, tile_cb, LV_EVENT_CLICKED, m);
@@ -98,27 +104,24 @@ static void make_tile(QuickMenu *m, int idx) {
                             m->hooks.tile_press_ctx);
 
     if (strcmp(TILE_SYMBOLS[idx], UI_ICON_AIRPLAY) == 0) {
-        m->tile_icon[idx] = ui_airplay_icon_new(tile, 24, C_DIM, 16, 0);
+        m->tile_icon[idx] = ui_airplay_icon_new(tile, TILE_ICON, C_MUTED, TILE_PAD, 0);
     } else {
         m->tile_icon[idx] = ui_label_new_overflow(tile, TILE_SYMBOLS[idx],
-                                                  m->fonts->icon_lg, C_DIM, 16, 0);
+                                                  ui_icon(TILE_ICON), C_MUTED,
+                                                  TILE_PAD, 0);
     }
-    lv_obj_align(m->tile_icon[idx], LV_ALIGN_LEFT_MID, 16, 0);
+    lv_obj_align(m->tile_icon[idx], LV_ALIGN_LEFT_MID, TILE_PAD, 0);
 
     const char *sub = TR(TILE_SUB_IDS[idx]);
     int has_sub = (sub && sub[0]);
     m->tile_label[idx] = ui_label_new_overflow(tile, TR(TILE_NAME_IDS[idx]),
                                                m->fonts->text_md, C_TEXT_STRONG,
-                                               56, has_sub ? 22 : 36);
-    ui_label_dot_overflow(m->tile_label[idx], 150, 32, LV_TEXT_ALIGN_LEFT);
+                                               TILE_TEXT_X, has_sub ? 22 : 36);
+    ui_label_dot_overflow(m->tile_label[idx], TILE_TEXT_W, 32, LV_TEXT_ALIGN_LEFT);
     m->tile_sub[idx] = ui_label_new_overflow(tile, has_sub ? sub : "",
-                                             m->fonts->text_xs, C_DIM, 56, 56);
-    ui_label_dot_overflow(m->tile_sub[idx], 150, 25, LV_TEXT_ALIGN_LEFT);
+                                             m->fonts->text_xs, C_DIM, TILE_TEXT_X, 55);
+    ui_label_dot_overflow(m->tile_sub[idx], TILE_TEXT_W, 25, LV_TEXT_ALIGN_LEFT);
     if (!has_sub) ui_set_hidden(m->tile_sub[idx], 1);
-
-    lv_obj_t *arrow = ui_label_new_overflow(tile, LV_SYMBOL_RIGHT,
-                                            m->fonts->icon_xs, C_CHEVRON, 0, 0);
-    lv_obj_align(arrow, LV_ALIGN_TOP_RIGHT, -12, 12);
 }
 
 /* Put the tiles of the current grid in their places and hide the others. */
@@ -131,8 +134,8 @@ static void place_tiles(QuickMenu *m) {
     }
     unsigned shown = 0;
     for (int place = 0; place < n; place++) {
-        lv_obj_set_pos(m->tile[ids[place]], (place & 1) ? 221 : 0,
-                       (place >> 1) * 114);
+        lv_obj_set_pos(m->tile[ids[place]], (place & 1) ? TILE_W + UI_GAP : 0,
+                       (place >> 1) * (TILE_H + UI_GAP));
         shown |= 1u << ids[place];
     }
     for (int i = 0; i < TILE_COUNT; i++)

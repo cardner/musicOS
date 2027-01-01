@@ -376,16 +376,13 @@ StatusBar *statusbar_create(lv_obj_t *root, const UiFonts *fonts,
     lv_obj_t *bar = ui_obj_new(root, 0, 0, UI_SCREEN_W, UI_STATUS_H);
     lv_obj_set_style_bg_color(bar, C_BG, 0);
     lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
-    lv_obj_set_style_border_width(bar, 1, 0);
-    lv_obj_set_style_border_color(bar, C_LINE_SOFT, 0);
     /* Flex row: the state label grows into whatever space the right-hand
      * cluster leaves, so its width never has to be hardcoded. */
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_SPACE_BETWEEN,
                           LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_left(bar, 20, 0);
-    lv_obj_set_style_pad_right(bar, 20, 0);
+    lv_obj_set_style_pad_left(bar, UI_MARGIN, 0);
+    lv_obj_set_style_pad_right(bar, UI_MARGIN, 0);
     lv_obj_set_style_pad_column(bar, 8, 0);
     b->bar = bar;
 

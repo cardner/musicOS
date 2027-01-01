@@ -235,21 +235,18 @@ EqSimpleView *eq_simple_create(EqUI *ui, lv_obj_t *parent) {
         STR_EQ_PRESET_TREBLE, STR_CUSTOM
     };
     for (int i = 0; i < 5; i++) {
-        v->chip[i] = eq_pill(v->root, 24 + i * 88, 386 + EQ_UI_EXTRA, 80, 40, TR(names[i]),
+        v->chip[i] = ui_segment(v->root, UI_MARGIN + i * 88, 392 + EQ_UI_EXTRA, 80, UI_ROW_S, TR(names[i]),
                              ui->fonts->text_xs, preset_cb, ui);
         lv_obj_set_user_data(v->chip[i], (void *)(intptr_t)i);
     }
 
     /* footer */
-    lv_obj_t *line = ui_obj_new(v->root, 0, 604, EQ_UI_W, 1);
-    lv_obj_set_style_bg_color(line, C_LINE_SOFT, 0);
-    lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
+    int y = UI_BODY_H - UI_MARGIN - UI_TOUCH;
     v->apply_state = ui_label_new(v->root, TR(STR_EQ_APPLIED_PREVIEW),
-                                  ui->fonts->text_xs, C_DIM, 16, 621 + EQ_UI_EXTRA);
-    lv_obj_set_width(v->apply_state, 190);
-    v->apply_btn = ui_button(v->root, 218, 612 + EQ_UI_EXTRA, 246, 48, TR(STR_APPLY),
+                                  ui->fonts->text_xs, C_DIM, UI_MARGIN, y + 24);
+    lv_obj_set_width(v->apply_state, 180);
+    v->apply_btn = ui_button(v->root, 216, y, 240, UI_TOUCH, TR(STR_APPLY),
                              ui->fonts->text_base, UI_BTN_ACCENT, apply_cb, ui);
-    lv_obj_set_style_radius(v->apply_btn, 12, 0);
     return v;
 }
 
@@ -268,8 +265,8 @@ void eq_simple_update(EqUI *ui) {
 
     int preset = eq_active_preset(&ui->st);
     for (int i = 0; i < EQ_PRESET_COUNT; i++)
-        eq_pill_style(v->chip[i], preset == i ? 1 : 0);
-    eq_pill_style(v->chip[EQ_PRESET_COUNT], preset < 0 ? 2 : 0);
+        ui_segment_set(v->chip[i], preset == i);
+    ui_segment_set(v->chip[EQ_PRESET_COUNT], preset < 0);
 
     const char *state;
     lv_color_t color;
@@ -290,8 +287,8 @@ void eq_simple_update(EqUI *ui) {
     lv_obj_set_style_text_color(v->apply_state, color, 0);
 
     int disabled = ui->applying || !ui->st.dirty;
-    eq_button_set(v->apply_btn, ui->applying ? TR(STR_EQ_APPLYING) : TR(STR_APPLY),
-                  disabled, 1);
+    ui_button_set(v->apply_btn, ui->applying ? TR(STR_EQ_APPLYING) : TR(STR_APPLY),
+                  UI_BTN_ACCENT, disabled);
 
     if (v->curve) eq_curve_draw(v->curve, &chain);
 }

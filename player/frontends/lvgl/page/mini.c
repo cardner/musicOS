@@ -48,44 +48,16 @@ MiniPlayer *mini_player_create(lv_obj_t *parent, const UiFonts *fonts,
     ui_set_hidden(layer, 1);
     m->layer = layer;
 
-    m->progress = lv_bar_create(layer);
-    lv_obj_set_pos(m->progress, 24, 23);
-    lv_obj_set_size(m->progress, 294, 2);
-    lv_bar_set_range(m->progress, 0, 1000);
-    lv_bar_set_value(m->progress, 0, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(m->progress, C_TRACK, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(m->progress, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_radius(m->progress, 1, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(m->progress, C_ACCENT, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_opa(m->progress, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_set_style_radius(m->progress, 1, LV_PART_INDICATOR);
+    m->progress = ui_progress(layer, UI_MARGIN, 23, 294, 0);
+    lv_obj_set_height(m->progress, 2);
 
-    m->btn_prev = ui_obj_new(layer, 338, 9, 30, 30);
-    lv_obj_add_flag(m->btn_prev, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_radius(m->btn_prev, LV_RADIUS_CIRCLE, 0);
-    ui_mark_interactive(m->btn_prev);
-    lv_obj_add_event_cb(m->btn_prev, cb_prev, LV_EVENT_CLICKED, m);
-    lv_obj_t *pi = ui_label_new_overflow(m->btn_prev, LV_SYMBOL_PREV,
-                                         fonts->icon_md, C_TEXT, 0, 0);
-    lv_obj_center(pi);
-
-    m->btn_play = ui_obj_new(layer, 380, 7, 34, 34);
-    lv_obj_add_flag(m->btn_play, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_radius(m->btn_play, LV_RADIUS_CIRCLE, 0);
-    ui_mark_interactive(m->btn_play);
-    lv_obj_add_event_cb(m->btn_play, cb_toggle, LV_EVENT_CLICKED, m);
-    m->play_icon = ui_label_new_overflow(m->btn_play, LV_SYMBOL_PAUSE,
-                                         fonts->icon_lg, C_ACCENT, 0, 0);
-    lv_obj_center(m->play_icon);
-
-    m->btn_next = ui_obj_new(layer, 426, 9, 30, 30);
-    lv_obj_add_flag(m->btn_next, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_radius(m->btn_next, LV_RADIUS_CIRCLE, 0);
-    ui_mark_interactive(m->btn_next);
-    lv_obj_add_event_cb(m->btn_next, cb_next, LV_EVENT_CLICKED, m);
-    lv_obj_t *ni = ui_label_new_overflow(m->btn_next, LV_SYMBOL_NEXT,
-                                         fonts->icon_md, C_TEXT, 0, 0);
-    lv_obj_center(ni);
+    m->btn_prev = ui_icon_button(layer, 332, 0, 42, 48, LV_SYMBOL_PREV, 20,
+                                 C_TEXT, cb_prev, m);
+    m->btn_play = ui_icon_button(layer, 374, 0, 46, 48, LV_SYMBOL_PAUSE, 24,
+                                 C_ACCENT, cb_toggle, m);
+    m->play_icon = lv_obj_get_child(m->btn_play, 0);
+    m->btn_next = ui_icon_button(layer, 420, 0, 42, 48, LV_SYMBOL_NEXT, 20,
+                                 C_TEXT, cb_next, m);
     return m;
 }
 

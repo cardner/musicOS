@@ -13,6 +13,7 @@
 #include "frontends/lvgl/ui/ui_volume_types.h"
 #include "shared/i18n.h"
 #include "shared/log.h"
+#include "frontends/lvgl/ui/ui_controls.h"
 #include "frontends/lvgl/ui/ui_theme.h"
 #include "frontends/lvgl/ui/ui_widgets.h"
 
@@ -24,6 +25,9 @@
 /* Source-fader sliders use the volume_fader.h deci-dB coordinate. */
 #define FADER_DB_MIN VOLUME_FADER_MIN
 #define FADER_DB_MAX VOLUME_FADER_MAX
+
+#define ROW_H   118
+#define ROW_PAD 20
 
 struct VolumePop {
     lv_obj_t *root;
@@ -77,16 +81,15 @@ static void refresh_focus(VolumePop *v) {
     lv_obj_t *rows[3] = { v->master_row, v->src_row[0], v->src_row[1] };
     for (int i = 0; i < 3; i++) {
         if (!rows[i]) continue;
-        lv_obj_set_style_border_color(rows[i],
-            i == v->focus ? C_ACCENT : C_LINE, 0);
-        lv_obj_set_style_border_width(rows[i], i == v->focus ? 2 : 1, 0);
+        lv_obj_set_style_border_color(rows[i], C_ACCENT, 0);
+        lv_obj_set_style_border_width(rows[i], i == v->focus ? 1 : 0, 0);
     }
-    lv_obj_set_style_bg_color(v->master_slider, v->focus == 0 ? C_ACCENT : C_TEXT,
+    lv_obj_set_style_bg_color(v->master_slider, v->focus == 0 ? C_STRONG : C_MUTED,
                               LV_PART_KNOB);
     for (int s = 0; s < 2; s++) {
         if (!v->src_slider[s]) continue;
         lv_obj_set_style_bg_color(v->src_slider[s],
-            v->focus == s + 1 ? C_ACCENT : C_TEXT, LV_PART_KNOB);
+            v->focus == s + 1 ? C_STRONG : C_MUTED, LV_PART_KNOB);
     }
 }
 
@@ -198,34 +201,17 @@ static void timer_cb(lv_timer_t *t) {
 
 /* ---- widget construction -------------------------------------------- */
 
-static lv_obj_t *row_new(VolumePop *v, lv_obj_t *parent, const char *name) {
-    lv_obj_t *row = ui_obj_new(parent, 0, 0, 432, 118);
-    lv_obj_set_style_bg_color(row, C_ELEV, 0);
-    lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(row, 1, 0);
-    lv_obj_set_style_border_color(row, C_LINE, 0);
-    lv_obj_set_style_radius(row, 8, 0);
+static lv_obj_t *row_new(VolumePop *v, lv_obj_t *parent, int y, const char *name) {
+    lv_obj_t *row = ui_card(parent, UI_MARGIN, y, UI_SCREEN_W - 2 * UI_MARGIN, ROW_H);
     lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_t *lab = ui_label_new_overflow(row, name, v->fonts->text_md,
-                                          C_TEXT, 20, 24);
-    lv_obj_set_pos(lab, 20, 14);
+    ui_label_new_overflow(row, name, v->fonts->text_md, C_TEXT, ROW_PAD, 14);
     return row;
 }
 
-static lv_obj_t *slider_new(VolumePop *v, lv_obj_t *row, int min, int max) {
-    lv_obj_t *s = lv_slider_create(row);
-    lv_obj_set_pos(s, 20, 62);
-    lv_obj_set_size(s, 320, 10);
-    lv_slider_set_range(s, min, max);
-    lv_obj_set_style_bg_color(s, C_TRACK, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(s, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_radius(s, 3, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(s, C_ACCENT, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_opa(s, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(s, C_TEXT, LV_PART_KNOB);
-    lv_obj_set_style_bg_opa(s, LV_OPA_COVER, LV_PART_KNOB);
-    lv_obj_set_style_pad_all(s, 6, LV_PART_KNOB);
-    return s;
+static lv_obj_t *slider_new(lv_obj_t *row, int min, int max) {
+    return ui_slider(row, ROW_PAD + UI_SLIDER_H / 2, 62,
+                     UI_SCREEN_W - 2 * UI_MARGIN - 2 * ROW_PAD - UI_SLIDER_H,
+                     min, max, min);
 }
 
 static void close_cb(lv_event_t *e) {
@@ -303,30 +289,13 @@ VolumePop *volume_pop_create(lv_obj_t *parent, const UiFonts *fonts,
                                      24, 28);
     lv_obj_set_pos(v->title, 24, 26);
 
-    v->close_btn = lv_btn_create(root);
-    lv_obj_set_size(v->close_btn, 44, 44);
-    lv_obj_align(v->close_btn, LV_ALIGN_TOP_RIGHT, -20, 22);
-    lv_obj_set_style_bg_color(v->close_btn, C_ELEV, 0);
-    lv_obj_set_style_bg_opa(v->close_btn, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(v->close_btn, 22, 0);
-    /* Render the close glyph from an icon face: the text fonts are the user's
-     * OTF chain and carry no FontAwesome range, so LV_SYMBOL_CLOSE came out as
-     * a blank box (2026-11-24 review). */
-    lv_obj_t *x = lv_label_create(v->close_btn);
-    lv_label_set_text(x, LV_SYMBOL_CLOSE);
-    lv_obj_set_style_text_font(x, ui_icon(24), 0);
-    lv_obj_set_style_text_color(x, C_MUTED, 0);
-    lv_obj_center(x);
-    lv_obj_add_event_cb(v->close_btn, close_cb, LV_EVENT_CLICKED, v);
+    v->close_btn = ui_icon_button(root, UI_SCREEN_W - UI_TOUCH, 8, UI_TOUCH,
+                                  UI_TOUCH, LV_SYMBOL_CLOSE, 24, C_MUTED,
+                                  close_cb, v);
 
     /* Output meter card */
-    lv_obj_t *card = ui_obj_new(root, 0, 0, 432, 118);
-    lv_obj_set_pos(card, 24, 84);
-    lv_obj_set_style_bg_color(card, C_ELEV, 0);
-    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(card, 1, 0);
-    lv_obj_set_style_border_color(card, C_LINE, 0);
-    lv_obj_set_style_radius(card, 8, 0);
+    lv_obj_t *card = ui_card(root, UI_MARGIN, 84, UI_SCREEN_W - 2 * UI_MARGIN,
+                             ROW_H);
     v->meter_card = card;
     v->meter_name = ui_label_new_overflow(card, TR(STR_PAGE_VOL_LEVEL), fonts->text_md,
                                           C_TEXT, 17, 20);
@@ -345,60 +314,41 @@ VolumePop *volume_pop_create(lv_obj_t *parent, const UiFonts *fonts,
     lv_obj_set_style_pad_hor(v->lamp, 8, 0);
     lv_obj_set_style_pad_ver(v->lamp, 3, 0);
     lv_obj_set_style_radius(v->lamp, 10, 0);
-    v->bar = lv_bar_create(card);
-    lv_obj_set_pos(v->bar, 20, 66);
-    lv_obj_set_size(v->bar, 392, 14);
+    v->bar = ui_progress(card, ROW_PAD, 74, UI_SCREEN_W - 2 * UI_MARGIN - 2 * ROW_PAD, 0);
     lv_bar_set_range(v->bar, 0, 100);
-    lv_obj_set_style_bg_color(v->bar, C_TRACK, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(v->bar, C_TRACK, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(v->bar, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(v->bar, C_ACCENT, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_opa(v->bar, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_set_style_radius(v->bar, 4, 0);
 
     /* Master row */
-    lv_obj_t *mrow = row_new(v, root, "master");
-    lv_obj_set_pos(mrow, 24, 214);
+    lv_obj_t *mrow = row_new(v, root, 214, "master");
     v->master_row = mrow;
-    lv_obj_t *chip = ui_label_new_overflow(mrow, TR(STR_PAGE_VOL_LOUD_OFF), fonts->text_xs,
-                                           C_DIM, 13, 16);
-    lv_obj_set_pos(chip, 124, 18);
-    lv_obj_add_flag(chip, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_bg_color(chip, C_BG, 0);
-    lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, 0);
-    lv_obj_set_style_pad_hor(chip, 10, 0);
-    lv_obj_set_style_pad_ver(chip, 3, 0);
-    lv_obj_set_style_radius(chip, 10, 0);
-    lv_obj_set_style_border_width(chip, 1, 0);
-    lv_obj_set_style_border_color(chip, C_LINE, 0);
-    lv_obj_add_event_cb(chip, chip_cb, LV_EVENT_CLICKED, v);
-    v->master_chip = chip;
-    v->master_slider = slider_new(v, mrow, 0, 120);
+    lv_obj_t *chip = ui_segment(mrow, 124, 8, 160, 40, TR(STR_PAGE_VOL_LOUD_OFF),
+                                fonts->text_xs, chip_cb, v);
+    ui_segment_set(chip, 1);
+    v->master_chip = lv_obj_get_child(chip, 0);
+    v->master_slider = slider_new(mrow, 0, 120);
     lv_obj_add_event_cb(v->master_slider, master_cb, LV_EVENT_VALUE_CHANGED, v);
     lv_obj_add_event_cb(v->master_slider, slider_press_cb, LV_EVENT_PRESSED, v);
     v->master_val = ui_label_new_overflow(mrow, "60", fonts->text_md,
                                          C_TEXT_STRONG, 18, 22);
-    lv_obj_set_pos(v->master_val, 372, 12);
+    lv_obj_align(v->master_val, LV_ALIGN_TOP_RIGHT, -ROW_PAD, 14);
     lv_obj_add_event_cb(mrow, row_click_cb, LV_EVENT_CLICKED, v);
 
     /* Source rows (mix mode only) */
     const char *names[2] = { TR(STR_PAGE_VOL_LOCAL), TR(STR_PAGE_VOL_EXT) };
     for (int s = 0; s < 2; s++) {
-        lv_obj_t *row = row_new(v, root, names[s]);
-        lv_obj_set_pos(row, 24, 344 + (lv_coord_t)s * 130);
+        lv_obj_t *row = row_new(v, root, 344 + s * (ROW_H + UI_GAP), names[s]);
         v->src_row[s] = row;
         lv_obj_t *chip2 = ui_label_new_overflow(row, "—", fonts->text_xs,
                                                 C_DIM, 13, 16);
         lv_obj_set_pos(chip2, 90, 18);
         v->src_chip[s] = chip2;
-        v->src_slider[s] = slider_new(v, row, FADER_DB_MIN, FADER_DB_MAX);
+        v->src_slider[s] = slider_new(row, FADER_DB_MIN, FADER_DB_MAX);
         lv_slider_set_value(v->src_slider[s], q20_to_pos(AUDIO_GAIN_UNITY_Q20 / 2),
                             LV_ANIM_OFF);
         lv_obj_add_event_cb(v->src_slider[s], src_cb, LV_EVENT_VALUE_CHANGED, v);
         lv_obj_add_event_cb(v->src_slider[s], slider_press_cb, LV_EVENT_PRESSED, v);
         v->src_val[s] = ui_label_new_overflow(row, "", fonts->text_md,
                                               C_TEXT_STRONG, 18, 22);
-        lv_obj_set_pos(v->src_val[s], 342, 12);
+        lv_obj_align(v->src_val[s], LV_ALIGN_TOP_RIGHT, -ROW_PAD, 14);
         lv_obj_add_event_cb(row, row_click_cb, LV_EVENT_CLICKED, v);
         ui_set_hidden(row, 1);
     }

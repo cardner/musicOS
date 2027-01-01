@@ -61,9 +61,7 @@ static void back_cb(lv_event_t *e);
 static void make_shell(BrowserUI *b, lv_obj_t *parent) {
     UiShellParams p = {
         .title = "",
-        .title_font = b->fonts->text_lg,
-        .sub_font = b->fonts->text_sm,
-        .icon_font = b->fonts->icon_xl,
+        .fonts = b->fonts,
         .back_cb = back_cb,
         .user = b,
     };
@@ -625,12 +623,7 @@ void build_page(BrowserUI *b) {
 
     const char *sub = page_sub(b);
     int no_sub = (!sub || !sub[0]);
-    lv_label_set_text(b->title, page_title(b));
-    lv_label_set_text(b->subtitle, no_sub ? "" : sub);
-    lv_obj_set_x(b->title, 60);
-    lv_obj_set_x(b->subtitle, 60);
-    lv_obj_set_y(b->title, no_sub ? 26 : 10);
-    ui_set_hidden(b->subtitle, no_sub);
+    ui_header_set(b->title, b->subtitle, page_title(b), no_sub ? "" : sub);
     ui_set_hidden(b->back_btn, 0);
 
     switch (b->page.type) {

@@ -51,22 +51,10 @@ static void switch_anim_pause_cb(lv_event_t *e) {
 
 lv_obj_t *settings_make_switch(SettingsUI *s, SettingsRow *r, int checked,
                                lv_event_cb_t cb) {
-    if (!r || !r->row) return NULL;
-    lv_obj_t *sw = lv_switch_create(r->row);
-    lv_obj_set_pos(sw, 384, 26);
-    lv_obj_set_size(sw, 66, 34);
-    lv_obj_set_style_bg_color(sw, C_TRACK, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(sw, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(sw, C_ACCENT, LV_PART_INDICATOR | LV_STATE_CHECKED);
-    lv_obj_set_style_bg_opa(sw, LV_OPA_COVER, LV_PART_INDICATOR | LV_STATE_CHECKED);
-    lv_obj_set_style_bg_color(sw, C_TEXT, LV_PART_KNOB);
-    lv_obj_set_style_bg_opa(sw, LV_OPA_COVER, LV_PART_KNOB);
-    ui_mark_interactive(sw);
-    lv_obj_set_state(sw, LV_STATE_CHECKED, checked);
+    lv_obj_t *sw = ui_row_switch(r, checked, cb, s);
     /* CLICKED fires before LVGL toggles the state, i.e. before the knob starts
      * moving. */
-    lv_obj_add_event_cb(sw, switch_anim_pause_cb, LV_EVENT_CLICKED, s);
-    if (cb) lv_obj_add_event_cb(sw, cb, LV_EVENT_VALUE_CHANGED, s);
+    if (sw) lv_obj_add_event_cb(sw, switch_anim_pause_cb, LV_EVENT_CLICKED, s);
     return sw;
 }
 
@@ -74,88 +62,26 @@ lv_obj_t *settings_make_switch(SettingsUI *s, SettingsRow *r, int checked,
 /* ------------------------------------------------------------------ */
 
 int add_section(SettingsUI *s, int y, const char *text) {
-    lv_obj_t *l = ui_label_new(s->host, text, s->fonts->text_sm, C_DIM, 24, y);
-    lv_obj_set_width(l, 432);
-    return y + 40;
+    return ui_section_label(s->host, y, s->fonts, text);
 }
 
-SettingsRow add_row(SettingsUI *s, int y, int h, const char *icon,
-                           const char *title, const char *sub, const char *value,
-                           int chevron, lv_event_cb_t cb, void *user) {
-    SettingsRow r;
-    memset(&r, 0, sizeof(r));
-
-    lv_obj_t *row = ui_obj_new(s->host, 0, y, UI_SCREEN_W, h);
-    r.row = row;
-    if (cb) {
-        lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
-        ui_mark_interactive(row);
-        ui_style_pressed(row, C_HOVER);
-        lv_obj_add_event_cb(row, cb, LV_EVENT_CLICKED, user);
-    }
-
-    int tx = 24;
-    if (icon) {
-        if (strcmp(icon, UI_ICON_AIRPLAY) == 0)
-            r.icon = ui_airplay_icon_new(row, 32, C_DIM, 24, (h - 32) / 2);
-        else
-            r.icon = ui_label_new(row, icon, ui_icon(32), C_DIM,
-                               24, (h - 32) / 2);
-        tx = 76;
-    }
-
-    /* Playlist rows use text_md titles and text_sm secondary text; settings uses
-     * the same scale but gives every row an icon gutter and more air. */
-    int value_x = 252;
-    int value_w = 204;
-    int title_w = 224;
-    if (chevron && !value) {
-        title_w = 428 - tx;
-    } else if (chevron && !icon) {
-        value_x = 244;
-        value_w = 186;
-        title_w = 218;
-    } else if (chevron) {
-        value_x = 324;
-        value_w = 100;
-        title_w = 240;
-    } else if (icon && value) {
-        value_x = 312;
-        value_w = 144;
-        title_w = 228;
-    } else if (icon) {
-        title_w = 364;
-    } else if (!value) {
-        title_w = UI_SCREEN_W - tx - 24;
-    }
-    int title_y = sub ? (h - 60) / 2 : (h - 31) / 2;
-
-    r.title = ui_label_new(row, title, s->fonts->text_md, C_STRONG, tx, title_y);
-    ui_label_dot(r.title, title_w, 34, LV_TEXT_ALIGN_LEFT);
-    if (sub) {
-        r.sub = ui_label_new(row, sub, s->fonts->text_sm, C_DIM, tx, title_y + 33);
-        /* The value sits on the first line; the sub line can use the full row
-         * width below it.  Icon rows stop before the chevron. */
-        ui_label_dot(r.sub, icon ? 354 : 432, 28, LV_TEXT_ALIGN_LEFT);
-    }
-
-    if (value) {
-        r.value = ui_label_new(row, value, s->fonts->text_sm, C_MUTED,
-                            value_x, sub ? title_y + 3 : (h - 27) / 2);
-        ui_label_dot(r.value, value_w, 28, LV_TEXT_ALIGN_RIGHT);
-    }
-
-    if (chevron) {
-        r.chevron = ui_label_new(row, LV_SYMBOL_RIGHT, ui_icon(24),
-                              C_CHEVRON, 440, (h - 24) / 2);
-    }
-
-    /* Separators start at the text column on icon rows, matching the playlist's
-     * inset divider instead of cutting through the icon gutter. */
-    lv_obj_t *line = ui_obj_new(row, icon ? 76 : 24, h - 1, icon ? 380 : 432, 1);
-    lv_obj_set_style_bg_color(line, C_LINE_SOFT, 0);
-    lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
+SettingsRow add_row(SettingsUI *s, int *y, const char *icon, const char *title,
+                    const char *sub, const char *value, int chevron,
+                    lv_event_cb_t cb, void *user) {
+    UiRowParams p = { .icon = icon, .title = title, .sub = sub, .value = value,
+                      .chevron = chevron, .cb = cb, .user = user };
+    SettingsRow r = ui_row(s->host, *y, s->fonts, &p);
+    *y += r.h;
     return r;
+}
+
+int settings_page_button(SettingsUI *s, int y, const char *text,
+                         UiButtonKind kind, lv_event_cb_t cb) {
+    ui_button(s->host, UI_MARGIN, y, UI_SCREEN_W - 2 * UI_MARGIN, UI_BUTTON_H,
+              text, s->fonts->text_md, kind, cb, s);
+    y += UI_BUTTON_H + UI_GAP;
+    ui_obj_new(s->host, 0, y, 1, UI_GAP);   /* the page ends below it */
+    return y;
 }
 
 void nav_row_cb(lv_event_t *e) {
@@ -255,9 +181,7 @@ void back_cb(lv_event_t *e) {
 static void make_shell(SettingsUI *s, lv_obj_t *parent) {
     UiShellParams p = {
         .title = TR(STR_SET_PAGE_ROOT),
-        .title_font = s->fonts->text_lg,
-        .sub_font = s->fonts->text_sm,
-        .icon_font = s->fonts->icon_xl,
+        .fonts = s->fonts,
         .back_cb = back_cb,
         .user = s,
     };
@@ -275,7 +199,7 @@ static void make_shell(SettingsUI *s, lv_obj_t *parent) {
 /* pages                                                               */
 /* ------------------------------------------------------------------ */
 
-void empty_page(SettingsUI *s) {
+static void empty_page(SettingsUI *s) {
     lv_obj_t *l = ui_label_new(s->host, TR(STR_SET_EMPTY_PAGE), s->fonts->text_base, C_DIM, 0, 320);
     lv_obj_set_width(l, UI_SCREEN_W);
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
@@ -323,13 +247,7 @@ void settings_build_page(SettingsUI *s) {
         sub = s->log_path[0] ? s->log_path : TR(STR_SET_LOG_NO_FILE);
     }
 
-    int no_sub = (!sub || !sub[0]);
-    lv_label_set_text(s->title, title);
-    lv_label_set_text(s->subtitle, no_sub ? "" : sub);
-    lv_obj_set_x(s->title, 60);
-    lv_obj_set_x(s->subtitle, 60);
-    lv_obj_set_y(s->title, no_sub ? 26 : 10);
-    ui_set_hidden(s->subtitle, no_sub);
+    ui_header_set(s->title, s->subtitle, title, sub);
     ui_set_hidden(s->back_btn, 0);
 
     if (def && def->build)

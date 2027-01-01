@@ -18,127 +18,6 @@
 #include <string.h>
 
 /* ------------------------------------------------------------------ */
-/* shared widgets                                                      */
-/* ------------------------------------------------------------------ */
-
-lv_obj_t *eq_card(lv_obj_t *parent, int x, int y, int w, int h, int radius,
-                  lv_color_t bg, lv_color_t border) {
-    lv_obj_t *o = ui_obj_new(parent, x, y, w, h);
-    lv_obj_set_style_bg_color(o, bg, 0);
-    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(o, 1, 0);
-    lv_obj_set_style_border_color(o, border, 0);
-    lv_obj_set_style_border_opa(o, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(o, radius, 0);
-    return o;
-}
-
-lv_obj_t *eq_pill(lv_obj_t *parent, int x, int y, int w, int h,
-                  const char *text, const lv_font_t *font,
-                  lv_event_cb_t cb, void *user) {
-    lv_obj_t *pill = ui_obj_new(parent, x, y, w, h);
-    lv_obj_add_flag(pill, LV_OBJ_FLAG_CLICKABLE);
-    ui_mark_interactive(pill);
-    lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_border_width(pill, 1, 0);
-    ui_style_pressed(pill, C_HOVER);
-    if (cb) lv_obj_add_event_cb(pill, cb, LV_EVENT_CLICKED, user);
-    lv_obj_t *label = ui_label_new(pill, text, font, C_MUTED, 0, 0);
-    lv_obj_center(label);
-    return pill;
-}
-
-void eq_pill_style(lv_obj_t *pill, int mode) {
-    if (!pill) return;
-    lv_obj_t *label = lv_obj_get_child(pill, 0);
-    if (mode == 1) {
-        lv_obj_set_style_bg_color(pill, C_ACCENT, 0);
-        lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
-        lv_obj_set_style_border_color(pill, C_ACCENT, 0);
-        if (label) lv_obj_set_style_text_color(label, C_BG, 0);
-    } else if (mode == 2) {
-        lv_obj_set_style_bg_color(pill, C_ACCENT, 0);
-        lv_obj_set_style_bg_opa(pill, LV_OPA_10, 0);
-        lv_obj_set_style_border_color(pill, C_ACCENT_EDGE, 0);
-        if (label) lv_obj_set_style_text_color(label, C_ACCENT, 0);
-    } else {
-        lv_obj_set_style_bg_color(pill, C_PANEL, 0);
-        lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
-        lv_obj_set_style_border_color(pill, C_LINE, 0);
-        if (label) lv_obj_set_style_text_color(label, C_MUTED, 0);
-    }
-}
-
-lv_obj_t *eq_switch(lv_obj_t *parent, int x, int y, int checked,
-                    lv_event_cb_t cb, void *user) {
-    lv_obj_t *sw = lv_switch_create(parent);
-    lv_obj_set_pos(sw, x, y);
-    lv_obj_set_size(sw, 48, 26);
-    lv_obj_set_style_bg_color(sw, C_TRACK, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(sw, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(sw, C_ACCENT, LV_PART_INDICATOR | LV_STATE_CHECKED);
-    lv_obj_set_style_bg_opa(sw, LV_OPA_COVER,
-                            LV_PART_INDICATOR | LV_STATE_CHECKED);
-    lv_obj_set_style_bg_color(sw, C_TEXT, LV_PART_KNOB);
-    lv_obj_set_style_bg_opa(sw, LV_OPA_COVER, LV_PART_KNOB);
-    ui_mark_interactive(sw);
-    lv_obj_set_state(sw, LV_STATE_CHECKED, checked);
-    if (cb) lv_obj_add_event_cb(sw, cb, LV_EVENT_VALUE_CHANGED, user);
-    return sw;
-}
-
-lv_obj_t *eq_slider(lv_obj_t *parent, int x, int y, int w, int min, int max,
-                    int value) {
-    lv_obj_t *slider = lv_slider_create(parent);
-    lv_obj_set_pos(slider, x, y);
-    lv_obj_set_size(slider, w, 8);
-    lv_obj_set_ext_click_area(slider, ui_sz(12));
-    lv_slider_set_range(slider, min, max);
-    lv_slider_set_value(slider, value, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(slider, C_TRACK, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_radius(slider, 4, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(slider, C_ACCENT, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_set_style_radius(slider, 4, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(slider, C_ACCENT, LV_PART_KNOB);
-    lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, LV_PART_KNOB);
-    lv_obj_set_style_radius(slider, LV_RADIUS_CIRCLE, LV_PART_KNOB);
-    lv_obj_set_style_width(slider, ui_sz(18), LV_PART_KNOB);
-    lv_obj_set_style_height(slider, ui_sz(18), LV_PART_KNOB);
-    ui_mark_interactive(slider);
-    return slider;
-}
-
-void eq_slider_set_disabled(lv_obj_t *slider, int disabled) {
-    if (!slider) return;
-    lv_obj_set_state(slider, LV_STATE_DISABLED, disabled ? 1 : 0);
-    lv_obj_set_style_bg_color(slider, disabled ? C_LINE : C_TRACK,
-                              LV_PART_MAIN);
-    lv_obj_set_style_bg_color(slider, disabled ? C_LINE : C_ACCENT,
-                              LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(slider, disabled ? C_LINE : C_ACCENT,
-                              LV_PART_KNOB);
-    lv_obj_set_style_opa(slider, disabled ? LV_OPA_50 : LV_OPA_COVER,
-                         LV_PART_KNOB);
-}
-
-void eq_button_set(lv_obj_t *btn, const char *text, int disabled, int accent) {
-    if (!btn) return;
-    lv_obj_t *label = lv_obj_get_child(btn, 0);
-    if (label && text) lv_label_set_text(label, text);
-    lv_obj_set_state(btn, LV_STATE_DISABLED, disabled ? 1 : 0);
-    if (accent) {
-        lv_obj_set_style_bg_color(btn, disabled ? C_TRACK : C_ACCENT, 0);
-        lv_obj_set_style_border_color(btn, disabled ? C_LINE : C_ACCENT, 0);
-        if (label)
-            lv_obj_set_style_text_color(label, disabled ? C_DIM : C_BG, 0);
-    } else if (label) {
-        lv_obj_set_style_text_color(label, disabled ? C_DIM : C_TEXT, 0);
-    }
-}
-
-/* ------------------------------------------------------------------ */
 /* header / lifecycle                                                  */
 /* ------------------------------------------------------------------ */
 
@@ -364,18 +243,9 @@ void eq_ui_apply(EqUI *ui) {
 }
 
 static void seg_init(EqUI *ui, lv_obj_t *parent) {
-    ui->seg = ui_obj_new(parent, 306, 22, 160, 40);
-    lv_obj_set_style_bg_color(ui->seg, C_PANEL, 0);
-    lv_obj_set_style_bg_opa(ui->seg, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(ui->seg, 1, 0);
-    lv_obj_set_style_border_color(ui->seg, C_LINE, 0);
-    lv_obj_set_style_radius(ui->seg, LV_RADIUS_CIRCLE, 0);
-    for (int i = 0; i < 2; i++) {
-        ui->seg_btn[i] = eq_pill(ui->seg, i == 0 ? 2 : 80, 3, 76, 34,
-                                 i == 0 ? TR(STR_EQ_VIEW_SIMPLE) : TR(STR_EQ_VIEW_PRO),
-                                 ui->fonts->text_xs, eq_view_cb, ui);
-        lv_obj_set_user_data(ui->seg_btn[i], (void *)(intptr_t)i);
-    }
+    const char *names[2] = { TR(STR_EQ_VIEW_SIMPLE), TR(STR_EQ_VIEW_PRO) };
+    ui_segmented(&ui->seg, parent, 306, (UI_HEADER_H - UI_ROW_S) / 2, 150,
+                 UI_ROW_S, names, 2, ui->fonts->text_xs, eq_view_cb, ui);
 }
 
 static void eq_profile_btn_cb(lv_event_t *e) {
@@ -439,51 +309,32 @@ EqUI *eq_ui_create(lv_obj_t *parent, const UiFonts *fonts,
     lv_obj_set_style_bg_color(ui->header, C_BG, 0);
     lv_obj_set_style_bg_opa(ui->header, LV_OPA_COVER, 0);
 
-    lv_obj_t *back = ui_obj_new(ui->header, 6, 18, UI_HIT, UI_HIT);
-    lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
-    ui_mark_interactive(back);
-    lv_obj_set_style_radius(back, LV_RADIUS_CIRCLE, 0);
-    ui_style_pressed(back, C_HOVER);
-    lv_obj_add_event_cb(back, eq_back_cb, LV_EVENT_CLICKED, ui);
-    lv_obj_t *back_label = ui_label_new(back, LV_SYMBOL_LEFT,
-                                        ui->fonts->icon_xl, C_MUTED, 0, 0);
-    lv_obj_center(back_label);
+    UiShellParams hp = {
+        .title = TR(STR_EQ_TITLE), .fonts = ui->fonts,
+        .back_cb = eq_back_cb, .user = ui,
+    };
+    UiHeader h;
+    ui_header(&h, ui->header, &hp);
+    lv_obj_set_width(h.title, 92);
 
-    ui->title = ui_label_new(ui->header, TR(STR_EQ_TITLE), ui->fonts->text_lg,
-                             C_STRONG, 60, 22);
-    ui_label_dot(ui->title, 80, 34, LV_TEXT_ALIGN_LEFT);
-
-    ui->profile_btn = ui_obj_new(ui->header, 146, 22, 148, 40);
-    lv_obj_add_flag(ui->profile_btn, LV_OBJ_FLAG_CLICKABLE);
-    ui_mark_interactive(ui->profile_btn);
-    lv_obj_set_style_bg_color(ui->profile_btn, C_PANEL, 0);
-    lv_obj_set_style_bg_opa(ui->profile_btn, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(ui->profile_btn, 1, 0);
-    lv_obj_set_style_border_color(ui->profile_btn, C_LINE, 0);
-    lv_obj_set_style_border_opa(ui->profile_btn, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(ui->profile_btn, LV_RADIUS_CIRCLE, 0);
-    ui_style_pressed(ui->profile_btn, C_HOVER);
-    lv_obj_add_event_cb(ui->profile_btn, eq_profile_btn_cb, LV_EVENT_CLICKED,
-                        ui);
-    ui->profile_label = ui_label_new(ui->profile_btn, TR(STR_EQ_UNSAVED),
-                                     ui->fonts->text_sm, C_MUTED, 13, 7);
-    ui_label_dot(ui->profile_label, 108, 27, LV_TEXT_ALIGN_LEFT);
-    ui_label_new(ui->profile_btn, LV_SYMBOL_DOWN, ui_icon(14), C_CHEVRON,
-                 124, 11);
+    /* Which profile, and the way to change it: a tile with an arrow. */
+    ui->profile_btn = ui_segment(ui->header, 172, (UI_HEADER_H - UI_ROW_S) / 2,
+                                 128, UI_ROW_S, TR(STR_EQ_UNSAVED),
+                                 ui->fonts->text_xs, eq_profile_btn_cb, ui);
+    ui->profile_label = lv_obj_get_child(ui->profile_btn, 0);
+    lv_obj_align(ui->profile_label, LV_ALIGN_LEFT_MID, UI_GAP, 0);
+    ui_label_dot(ui->profile_label, 84, 24, LV_TEXT_ALIGN_LEFT);
+    ui_label_new(ui->profile_btn, LV_SYMBOL_DOWN, ui_icon(16), C_CHEVRON, 102, 20);
     seg_init(ui, ui->header);
-
-    lv_obj_t *line = ui_obj_new(ui->header, 0, UI_HEADER_H - 1, EQ_UI_W, 1);
-    lv_obj_set_style_bg_color(line, C_LINE_SOFT, 0);
-    lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
 
     ui->body = ui_obj_new(ui->overlay, 0, UI_HEADER_H, EQ_UI_W, UI_BODY_H);
     lv_obj_set_style_bg_opa(ui->body, LV_OPA_TRANSP, 0);
 
     ui->simple = eq_simple_create(ui, ui->body);
     ui->pro = eq_pro_create(ui, ui->body);
-    ui->numpad = ui_numpad_create(ui->body, fonts);
-    ui->textpad = ui_textpad_create(ui->body, fonts);
-    ui->profiles = eq_profiles_create(ui, ui->body);
+    ui->numpad = ui_numpad_create(ui->overlay, fonts);
+    ui->textpad = ui_textpad_create(ui->overlay, fonts);
+    ui->profiles = eq_profiles_create(ui, ui->overlay);
     eq_simple_show(ui->simple, ui->view == EQ_VIEW_SIMPLE);
     eq_pro_show(ui->pro, ui->view == EQ_VIEW_PRO);
     (void)eq_profile_store_active_load(ui->profile_dir, ui->active_id,
@@ -556,10 +407,7 @@ void eq_ui_refresh(EqUI *ui) {
     if (!ui) return;
     eq_profile_header_update(ui);
     ui->updating = 1;
-    for (int i = 0; i < 2; i++) {
-        if (!ui->seg_btn[i]) continue;
-        eq_pill_style(ui->seg_btn[i], i == (int)ui->view ? 1 : 0);
-    }
+    ui_segmented_select(&ui->seg, ui->view == EQ_VIEW_PRO ? 1 : 0);
     eq_simple_update(ui);
     eq_pro_update(ui);
     ui->updating = 0;

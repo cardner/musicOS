@@ -183,12 +183,10 @@ struct BrowserUI {
     int drawer_open;             /* m3u long-press action sheet */
     int folder_open;             /* directory action/stats sheet */
     uint32_t suppress_click;     /* long-press must not also activate a row */
-    lv_obj_t *drawer;            /* m3u long-press action sheet */
     lv_obj_t *drawer_scrim;
     int drawer_gpu;
     char drawer_path[512];
     char drawer_name[128];
-    lv_obj_t *folder_sheet;
     lv_obj_t *folder_scrim;
     lv_obj_t *folder_body;
     lv_obj_t *folder_confirm;

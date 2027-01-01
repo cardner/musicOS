@@ -66,11 +66,6 @@
 #define UI_RADIUS_S   4    /* covers below 100 px                           */
 #define UI_RADIUS_M   6    /* covers, tiles, buttons, cards                 */
 
-/* Round buttons (back / close / transport) and the close button's x.  Older
- * pages only; new code uses UI_TOUCH. */
-#define UI_HIT        48
-#define UI_CLOSE_X    420
-
 /* ------------------------------------------------------------------ */
 /* palette                                                             */
 /* ------------------------------------------------------------------ */

@@ -8,6 +8,8 @@
 #include "frontends/lvgl/visualizer/spectrum.h"
 
 #include "frontends/lvgl/ui/ui_theme.h"
+#include "frontends/lvgl/ui/ui_rows.h"
+#include "frontends/lvgl/ui/ui_sheet.h"
 #include "frontends/lvgl/ui/ui_widgets.h"
 
 #include <stdint.h>

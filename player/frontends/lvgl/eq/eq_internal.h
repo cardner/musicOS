@@ -18,6 +18,11 @@
 #include "shared/eq_profile.h"
 #include "frontends/lvgl/ui/ui_input.h"
 #include "frontends/lvgl/ui/ui_theme.h"
+#include "frontends/lvgl/ui/ui_controls.h"
+#include "frontends/lvgl/ui/ui_dialog.h"
+#include "frontends/lvgl/ui/ui_rows.h"
+#include "frontends/lvgl/ui/ui_sheet.h"
+#include "frontends/lvgl/ui/ui_shell.h"
 #include "frontends/lvgl/ui/ui_widgets.h"
 
 #include <stdint.h>
@@ -96,10 +101,8 @@ typedef struct {
 
 typedef struct {
     lv_obj_t *card;
-    lv_obj_t *head;
     lv_obj_t *dot;
     lv_obj_t *type;
-    lv_obj_t *chev;
 } EqBandRow;
 
 /* One shared modal for all five slots.  Opening a row fills it from
@@ -108,7 +111,6 @@ typedef struct {
     lv_obj_t *shade;
     lv_obj_t *card;
     lv_obj_t *title;
-    lv_obj_t *close_btn;
     lv_obj_t *type_btn;
     lv_obj_t *fc_slider;
     lv_obj_t *fc_val;
@@ -117,29 +119,23 @@ typedef struct {
     lv_obj_t *g_slider;
     lv_obj_t *g_val;
     lv_obj_t *sw;
-    lv_obj_t *done_btn;
 } EqBandDialog;
 
 typedef struct {
     lv_obj_t *shade;
     lv_obj_t *card;
     lv_obj_t *title;
-    lv_obj_t *close_btn;
     lv_obj_t *sw;
     lv_obj_t *slider;
     lv_obj_t *value;
-    lv_obj_t *done_btn;
 } EqPreampDialog;
 
 /* Sixth row in the same scrollable slot list; visually identical to a band
  * row but with a "P" marker and the current auto/manual read-out. */
 typedef struct {
     lv_obj_t *card;
-    lv_obj_t *head;
     lv_obj_t *dot;
-    lv_obj_t *label;
     lv_obj_t *state;
-    lv_obj_t *chev;
 } EqPreampRow;
 
 typedef enum {
@@ -176,8 +172,7 @@ struct EqUI {
     lv_obj_t *title;
     lv_obj_t *profile_btn;
     lv_obj_t *profile_label;
-    lv_obj_t *seg;
-    lv_obj_t *seg_btn[2];
+    UiSegmented seg;
     lv_obj_t *body;
 
     EqSimpleView *simple;
@@ -246,20 +241,6 @@ void eq_profiles_demo(EqUI *ui, int empty);
 void eq_profiles_open_save_as(EqUI *ui);
 void eq_profiles_open_delete_demo(EqUI *ui);
 
-/* Shared widget constructors.  `pill` is the rounded chip/segment button used
- * by the view switch and presets. */
-lv_obj_t *eq_pill(lv_obj_t *parent, int x, int y, int w, int h,
-                  const char *text, const lv_font_t *font,
-                  lv_event_cb_t cb, void *user);
-void eq_pill_style(lv_obj_t *pill, int mode);
-lv_obj_t *eq_switch(lv_obj_t *parent, int x, int y, int checked,
-                    lv_event_cb_t cb, void *user);
-lv_obj_t *eq_slider(lv_obj_t *parent, int x, int y, int w, int min, int max,
-                    int value);
-void eq_slider_set_disabled(lv_obj_t *slider, int disabled);
-void eq_button_set(lv_obj_t *btn, const char *text, int disabled, int accent);
-lv_obj_t *eq_card(lv_obj_t *parent, int x, int y, int w, int h, int radius,
-                  lv_color_t bg, lv_color_t border);
 
 /* ---- eq_curve.c ---------------------------------------------------- */
 EqCurve *eq_curve_create(EqUI *ui, lv_obj_t *parent, int x, int y,

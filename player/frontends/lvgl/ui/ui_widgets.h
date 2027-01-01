@@ -55,17 +55,7 @@ void ui_style_pressed(lv_obj_t *obj, lv_color_t bg);
  * the tree is shallow and the search stops at a small depth. */
 int ui_obj_pressed_deep(lv_obj_t *obj);
 
-/* Filled / outline action button with the 4 px radius used by the settings,
- * USB DAC and shutdown-dialog footers.  `kind` picks the palette; geometry and
- * the label font belong to the caller. */
-typedef enum {
-    UI_BTN_OUTLINE = 0,   /* 1 px C_LINE border, pressed C_HOVER, text C_TEXT */
-    UI_BTN_ACCENT  = 1,   /* C_ACCENT fill, pressed C_ACCENT_HI, text C_BG    */
-    UI_BTN_DANGER  = 2,   /* C_WARN fill, pressed C_PRESS, text C_BG          */
-} UiButtonKind;
-
-lv_obj_t *ui_button(lv_obj_t *parent, int x, int y, int w, int h,
-                    const char *text, const lv_font_t *font, UiButtonKind kind,
-                    lv_event_cb_t cb, void *user);
+/* ui_button() and the other controls. */
+#include "frontends/lvgl/ui/ui_controls.h"
 
 #endif /* PLAYER_UI_WIDGETS_H */

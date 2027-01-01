@@ -24,6 +24,7 @@
 struct PlaylistView {
     lv_obj_t *overlay;
     lv_obj_t *list;
+    lv_obj_t *title;
     lv_obj_t *sub;
     lv_obj_t *close_btn;
     lv_obj_t *origin_btn;
@@ -68,7 +69,9 @@ static void update_sub(PlaylistView *v) {
                     ? TR(STR_PAGE_QUEUE) : TR(STR_PAGE_LIBRARY);
     else
         label = i18n_localize(label, lloc, sizeof(lloc));
-    lv_label_set_text_fmt(v->sub, TR(STR_PAGE_PLAYLIST_SUB_FMT), label, n);
+    char sub[256];
+    snprintf(sub, sizeof(sub), TR(STR_PAGE_PLAYLIST_SUB_FMT), label, n);
+    ui_header_set(v->title, v->sub, TR(STR_PAGE_NOW_PLAYING), sub);
     if (v->origin_btn) {
         int has = v->hooks.has_origin && v->hooks.has_origin(v->hooks.ctx);
         ui_set_hidden(v->origin_btn, !has);
@@ -422,36 +425,20 @@ PlaylistView *playlist_view_create(lv_obj_t *parent, const UiFonts *fonts,
     ui_mark_interactive(ov);
     v->overlay = ov;
 
-    lv_obj_t *title = ui_label_new_overflow(ov, TR(STR_PAGE_NOW_PLAYING), fonts->text_lg,
-                                            C_TEXT_STRONG, 60, 10);
-    (void)title;
-    /* Same text column as the title; x=24 put this under the back button. */
-    v->sub = ui_label_new_overflow(ov, "", fonts->text_sm, C_MUTED, 60, 52);
-    /* Leave the right 48 px header button clear. */
-    thumb_dot(v->sub, 344, 24);
-
-    /* iOS-style back target: the title/subtitle block returns as well. */
-    (void)ui_back_hit_area(ov, 54, 0, 412 - 54, UI_HEADER_H, close_cb, v);
-
-    v->close_btn = ui_obj_new(ov, 6, 18, UI_HIT, UI_HIT);
-    lv_obj_add_flag(v->close_btn, LV_OBJ_FLAG_CLICKABLE);
-    ui_mark_interactive(v->close_btn);
-    lv_obj_set_style_radius(v->close_btn, LV_RADIUS_CIRCLE, 0);
-    ui_style_pressed(v->close_btn, C_HOVER);
-    lv_obj_add_event_cb(v->close_btn, close_cb, LV_EVENT_CLICKED, v);
-    lv_obj_t *x = ui_label_new_overflow(v->close_btn, LV_SYMBOL_LEFT,
-                                        fonts->icon_xl, C_MUTED, 0, 0);
-    lv_obj_center(x);
-
-    v->origin_btn = ui_obj_new(ov, 420, 18, UI_HIT, UI_HIT);
-    lv_obj_add_flag(v->origin_btn, LV_OBJ_FLAG_CLICKABLE);
-    ui_mark_interactive(v->origin_btn);
-    lv_obj_set_style_radius(v->origin_btn, LV_RADIUS_CIRCLE, 0);
-    ui_style_pressed(v->origin_btn, C_HOVER);
-    lv_obj_add_event_cb(v->origin_btn, origin_cb, LV_EVENT_CLICKED, v);
-    lv_obj_t *gps = ui_label_new_overflow(v->origin_btn, LV_SYMBOL_GPS,
-                                          fonts->icon_xl, C_MUTED, 0, 0);
-    lv_obj_center(gps);
+    UiShellParams hp = {
+        .title = TR(STR_PAGE_NOW_PLAYING),
+        .fonts = fonts,
+        .right_symbol = LV_SYMBOL_GPS,
+        .back_cb = close_cb,
+        .right_cb = origin_cb,
+        .user = v,
+    };
+    UiHeader head;
+    ui_header(&head, ov, &hp);
+    v->title = head.title;
+    v->sub = head.sub;
+    v->close_btn = head.back;
+    v->origin_btn = head.right;
     ui_set_hidden(v->origin_btn, 1);
 
     v->list = ui_obj_new(ov, 0, UI_HEADER_H, UI_SCREEN_W, UI_CONTENT_H - UI_HEADER_H);

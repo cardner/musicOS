@@ -13,18 +13,20 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define LIST_X 14
 #define LIST_Y 214
-#define LIST_W 452
-#define LIST_H 377
+#define FOOT_Y (UI_BODY_H - UI_GAP - UI_ROW_S)
+#define STATE_Y (FOOT_Y - 30)
+#define LIST_H (STATE_Y - UI_GAP / 2 - LIST_Y)
 
-#define ROW_H 58
-#define ROW_GAP 10
+#define ROW_DOT 8
 
-#define DLG_X 12
-#define DLG_Y (UI_BODY_H - 388)
-#define DLG_W 456
-#define DLG_H 380
+/* Field name, slider, value: one line each in both dialogs. */
+#define FIELD_H 56
+#define FIELD_X (UI_MODAL_PAD + 84)
+#define VALUE_W 92
+#define VALUE_X (UI_MODAL_W - UI_MODAL_PAD - VALUE_W)
+#define SLIDER_X (FIELD_X + UI_SLIDER_H / 2)
+#define SLIDER_W (VALUE_X - UI_GAP - UI_SLIDER_H / 2 - SLIDER_X)
 
 static void preamp_row_cb(lv_event_t *e);
 
@@ -82,64 +84,19 @@ static void band_head_cb(lv_event_t *e) {
     eq_pro_open_dialog(ui, band_index(e));
 }
 
-static void make_band_row(EqUI *ui, EqProView *v, int index, int y) {
-    EqBandRow *r = &v->row[index];
-    memset(r, 0, sizeof(*r));
-    r->card = eq_card(v->list, 0, y, LIST_W, ROW_H, 12, C_PANEL,
-                      index == ui->selected ? C_ACCENT_EDGE : C_LINE);
-
-    r->head = ui_obj_new(r->card, 0, 0, LIST_W, ROW_H);
-    lv_obj_add_flag(r->head, LV_OBJ_FLAG_CLICKABLE);
-    ui_mark_interactive(r->head);
-    ui_style_pressed(r->head, C_HOVER);
-    lv_obj_set_user_data(r->head, (void *)(intptr_t)index);
-    lv_obj_add_event_cb(r->head, band_head_cb, LV_EVENT_CLICKED, ui);
-
-    char idx[8];
-    snprintf(idx, sizeof(idx), "%d", index + 1);
-    lv_obj_t *num = ui_label_new(r->head, idx, ui->fonts->text_xs, C_CHEVRON,
-                                 14, 18);
-    lv_obj_set_size(num, 18, 26);
-
-    r->dot = ui_obj_new(r->head, 42, 25, 8, 8);
-    lv_obj_set_style_radius(r->dot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(r->dot, C_ACCENT, 0);
-    lv_obj_set_style_bg_opa(r->dot, LV_OPA_COVER, 0);
-
-    r->type = ui_label_new(r->head, "", ui->fonts->text_base, C_TEXT, 60, 14);
-    lv_obj_set_size(r->type, 200, 30);
-    r->chev = ui_label_new(r->head, LV_SYMBOL_RIGHT, ui->fonts->icon_sm,
-                           C_CHEVRON, 424, 18);
-    lv_obj_set_size(r->chev, 18, 20);
-}
-
-static void make_preamp_row(EqUI *ui, EqProView *v, int y) {
-    EqPreampRow *r = &v->preamp;
-    memset(r, 0, sizeof(*r));
-    r->card = eq_card(v->list, 0, y, LIST_W, ROW_H, 12, C_PANEL, C_LINE);
-    r->head = ui_obj_new(r->card, 0, 0, LIST_W, ROW_H);
-    lv_obj_add_flag(r->head, LV_OBJ_FLAG_CLICKABLE);
-    ui_mark_interactive(r->head);
-    ui_style_pressed(r->head, C_HOVER);
-    lv_obj_add_event_cb(r->head, preamp_row_cb, LV_EVENT_CLICKED, ui);
-
-    lv_obj_t *p = ui_label_new(r->head, "P", ui->fonts->text_xs, C_CHEVRON,
-                               14, 18);
-    lv_obj_set_size(p, 18, 26);
-    r->dot = ui_obj_new(r->head, 42, 25, 8, 8);
-    lv_obj_set_style_radius(r->dot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(r->dot, C_ACCENT, 0);
-    lv_obj_set_style_bg_opa(r->dot, LV_OPA_COVER, 0);
-    r->label = ui_label_new(r->head, "Preamp", ui->fonts->text_base, C_TEXT,
-                            60, 14);
-    lv_obj_set_size(r->label, 120, 30);
-    r->state = ui_label_new(r->head, "", ui->fonts->text_xs, C_MUTED,
-                            180, 18);
-    lv_obj_set_size(r->state, 230, 26);
-    lv_obj_set_style_text_align(r->state, LV_TEXT_ALIGN_RIGHT, 0);
-    r->chev = ui_label_new(r->head, LV_SYMBOL_RIGHT, ui->fonts->icon_sm,
-                           C_CHEVRON, 424, 18);
-    lv_obj_set_size(r->chev, 18, 20);
+/* A list row with a dot in front: lit while the band takes part. */
+static UiRow make_row(EqUI *ui, EqProView *v, int y, const char *title,
+                      const char *value, lv_event_cb_t cb, lv_obj_t **dot) {
+    UiRowParams p = {
+        .title = title, .value = value, .indent = UI_MARGIN, .chevron = 1,
+        .cb = cb, .user = ui,
+    };
+    UiRow r = ui_row(v->list, y, ui->fonts, &p);
+    *dot = ui_obj_new(r.row, UI_MARGIN, (r.h - ROW_DOT) / 2, ROW_DOT, ROW_DOT);
+    lv_obj_set_style_radius(*dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(*dot, C_ACCENT, 0);
+    lv_obj_set_style_bg_opa(*dot, LV_OPA_COVER, 0);
+    return r;
 }
 
 void eq_pro_rebuild_rows(EqUI *ui) {
@@ -147,9 +104,17 @@ void eq_pro_rebuild_rows(EqUI *ui) {
     EqProView *v = ui->pro;
     lv_obj_clean(v->list);
     memset(v->row, 0, sizeof(v->row));
-    for (int i = 0; i < EQ_BANDS; i++)
-        make_band_row(ui, v, i, i * (ROW_H + ROW_GAP));
-    make_preamp_row(ui, v, EQ_BANDS * (ROW_H + ROW_GAP));
+    int y = 0;
+    for (int i = 0; i < EQ_BANDS; i++) {
+        EqBandRow *b = &v->row[i];
+        UiRow r = make_row(ui, v, y, "", NULL, band_head_cb, &b->dot);
+        b->card = r.row;
+        b->type = r.title;
+        lv_obj_set_user_data(r.row, (void *)(intptr_t)i);
+        y += r.h;
+    }
+    UiRow r = make_row(ui, v, y, "Preamp", "", preamp_row_cb, &v->preamp.dot);
+    v->preamp.state = r.value;
 }
 
 /* ------------------------------------------------------------------ */
@@ -158,27 +123,45 @@ void eq_pro_rebuild_rows(EqUI *ui) {
 
 static void dialog_field_label(EqUI *ui, lv_obj_t *parent, const char *text,
                                int y) {
-    lv_obj_t *l = ui_label_new(parent, text, ui->fonts->text_xs, C_CHEVRON,
-                               20, y);
-    lv_obj_set_size(l, 64, 26);
+    lv_obj_t *l = ui_label_new(parent, text, ui->fonts->text_sm, C_MUTED,
+                               UI_MODAL_PAD, y + (FIELD_H - 28) / 2);
+    ui_label_dot(l, FIELD_X - UI_MODAL_PAD, 28, LV_TEXT_ALIGN_LEFT);
 }
 
-/* Value read-out doubles as the exact-entry button.  The slider stays for
- * coarse changes; this target is large enough for a finger (80x32). */
-static lv_obj_t *dialog_value_btn(EqUI *ui, lv_obj_t *parent, int x, int y,
-                                  int w, int h, EqNumField field,
-                                  lv_event_cb_t cb) {
-    lv_obj_t *o = eq_card(parent, x, y, w, h, 8, C_PANEL_DEEP, C_LINE);
-    lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
-    ui_mark_interactive(o);
-    ui_style_pressed(o, C_HOVER);
+static lv_obj_t *dialog_slider(lv_obj_t *card, int y, int min, int max,
+                               int value, lv_event_cb_t cb, EqUI *ui) {
+    lv_obj_t *s = ui_slider(card, SLIDER_X, y + (FIELD_H - UI_SLIDER_H) / 2,
+                            SLIDER_W, min, max, value);
+    lv_obj_add_event_cb(s, cb, LV_EVENT_VALUE_CHANGED, ui);
+    return s;
+}
+
+/* Value read-out doubles as the exact-entry button; the slider stays for
+ * coarse changes. */
+static lv_obj_t *dialog_value_btn(EqUI *ui, lv_obj_t *parent, int y,
+                                  EqNumField field, lv_event_cb_t cb) {
+    lv_obj_t *o = ui_segment(parent, VALUE_X, y + 4, VALUE_W, FIELD_H - 8, "",
+                             ui->fonts->text_xs, cb, ui);
+    ui_segment_set(o, 1);
     lv_obj_set_user_data(o, (void *)(intptr_t)field);
-    lv_obj_add_event_cb(o, cb, LV_EVENT_CLICKED, ui);
-    lv_obj_t *l = ui_label_new(o, "", ui->fonts->text_xs, C_TEXT, 0, 0);
-    lv_obj_set_size(l, w, h);
-    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_center(l);
     return o;
+}
+
+/* Both dialogs sit at the bottom edge, so the curve stays in view. */
+static lv_obj_t *dialog_card(EqUI *ui, int h, lv_event_cb_t close_cb,
+                             const char *title, lv_obj_t **card,
+                             lv_obj_t **title_out) {
+    lv_obj_t *shade = ui_modal(ui->overlay, h, close_cb, ui, card);
+    lv_obj_set_y(*card, UI_CONTENT_H - UI_GAP - h);
+    *title_out = ui_label_new(*card, title, ui->fonts->text_lg, C_STRONG,
+                              UI_MODAL_PAD, UI_MODAL_PAD);
+    ui_label_dot(*title_out, UI_MODAL_INNER_W - UI_SWITCH_W - UI_GAP, 38,
+                 LV_TEXT_ALIGN_LEFT);
+    ui_button(*card, UI_MODAL_PAD, h - UI_MODAL_PAD - UI_TOUCH, UI_MODAL_INNER_W,
+              UI_TOUCH, TR(STR_EQ_DONE), ui->fonts->text_md, UI_BTN_OUTLINE,
+              close_cb, ui);
+    ui_set_hidden(shade, 1);
+    return shade;
 }
 
 static void dialog_value_cb(lv_event_t *e) {
@@ -192,15 +175,6 @@ static void dialog_value_cb(lv_event_t *e) {
 static void dialog_close_cb(lv_event_t *e) {
     EqUI *ui = (EqUI *)lv_event_get_user_data(e);
     if (ui) eq_pro_close_dialog(ui);
-}
-
-static void dialog_shade_cb(lv_event_t *e) {
-    EqUI *ui = (EqUI *)lv_event_get_user_data(e);
-    if (!ui || !ui->pro) return;
-    /* Clicks on the card/children bubble up to the shade; only a click on the
-     * shade itself should dismiss the dialog. */
-    if (lv_event_get_target(e) != ui->pro->dlg.shade) return;
-    eq_pro_close_dialog(ui);
 }
 
 static void dlg_type_cb(lv_event_t *e) {
@@ -243,67 +217,34 @@ static void dlg_enable_cb(lv_event_t *e) {
     eq_ui_mark_dirty(ui);
 }
 
-static void make_dialog(EqUI *ui, EqProView *v, lv_obj_t *parent) {
+static void make_dialog(EqUI *ui, EqProView *v) {
     EqBandDialog *d = &v->dlg;
-    d->shade = ui_obj_new(parent, 0, 0, EQ_UI_W, UI_BODY_H);
-    lv_obj_set_style_bg_color(d->shade, C_SCRIM, 0);
-    lv_obj_set_style_bg_opa(d->shade, LV_OPA_70, 0);
-    lv_obj_add_flag(d->shade, LV_OBJ_FLAG_CLICKABLE);
-    ui_mark_interactive(d->shade);
-    lv_obj_add_event_cb(d->shade, dialog_shade_cb, LV_EVENT_CLICKED, ui);
-    ui_set_hidden(d->shade, 1);
+    int y = 76;
+    d->shade = dialog_card(ui, y + 4 * FIELD_H + UI_GAP + UI_TOUCH + UI_MODAL_PAD,
+                           dialog_close_cb, TR(STR_EQ_BAND_1), &d->card, &d->title);
+    d->sw = ui_switch(d->card, UI_MODAL_W - UI_MODAL_PAD - UI_SWITCH_W, 22, 1,
+                      dlg_enable_cb, ui);
 
-    d->card = eq_card(d->shade, DLG_X, DLG_Y, DLG_W, DLG_H, 18, C_PANEL,
-                      C_LINE);
-    lv_obj_add_flag(d->card, LV_OBJ_FLAG_CLICKABLE);
-    ui_mark_interactive(d->card);
+    dialog_field_label(ui, d->card, TR(STR_EQ_FIELD_TYPE), y);
+    d->type_btn = ui_segment(d->card, FIELD_X, y + 4,
+                             UI_MODAL_W - UI_MODAL_PAD - FIELD_X, FIELD_H - 8, "",
+                             ui->fonts->text_sm, dlg_type_cb, ui);
+    ui_segment_set(d->type_btn, 1);
+    y += FIELD_H;
 
-    d->title = ui_label_new(d->card, TR(STR_EQ_BAND_1), ui->fonts->text_lg, C_STRONG,
-                            20, 18);
-    lv_obj_set_size(d->title, 340, 38);
-    lv_label_set_long_mode(d->title, LV_LABEL_LONG_CLIP);
+    dialog_field_label(ui, d->card, TR(STR_EQ_FIELD_FREQ), y);
+    d->fc_slider = dialog_slider(d->card, y, 0, 1000, 0, dlg_fc_cb, ui);
+    d->fc_val = dialog_value_btn(ui, d->card, y, EQ_NUM_FC, dialog_value_cb);
+    y += FIELD_H;
 
-    d->close_btn = ui_obj_new(d->card, 398, 10, 44, 44);
-    lv_obj_add_flag(d->close_btn, LV_OBJ_FLAG_CLICKABLE);
-    ui_mark_interactive(d->close_btn);
-    lv_obj_set_style_radius(d->close_btn, LV_RADIUS_CIRCLE, 0);
-    ui_style_pressed(d->close_btn, C_HOVER);
-    lv_obj_add_event_cb(d->close_btn, dialog_close_cb, LV_EVENT_CLICKED, ui);
-    lv_obj_t *x = ui_label_new(d->close_btn, LV_SYMBOL_CLOSE,
-                               ui->fonts->icon_md, C_MUTED, 0, 0);
-    lv_obj_center(x);
+    dialog_field_label(ui, d->card, "Q", y);
+    d->q_slider = dialog_slider(d->card, y, 0, 1000, 0, dlg_q_cb, ui);
+    d->q_val = dialog_value_btn(ui, d->card, y, EQ_NUM_Q, dialog_value_cb);
+    y += FIELD_H;
 
-    dialog_field_label(ui, d->card, TR(STR_EQ_FIELD_TYPE), 70);
-    d->type_btn = eq_pill(d->card, 84, 62, 150, 40, "", ui->fonts->text_sm,
-                          NULL, ui);
-    eq_pill_style(d->type_btn, 0);
-    lv_obj_add_event_cb(d->type_btn, dlg_type_cb, LV_EVENT_CLICKED, ui);
-
-    dialog_field_label(ui, d->card, TR(STR_EQ_FIELD_FREQ), 120);
-    d->fc_slider = eq_slider(d->card, 84, 126, 264, 0, 1000, 0);
-    lv_obj_add_event_cb(d->fc_slider, dlg_fc_cb, LV_EVENT_VALUE_CHANGED, ui);
-    d->fc_val = dialog_value_btn(ui, d->card, 356, 120, 82, 32, EQ_NUM_FC,
-                                 dialog_value_cb);
-
-    dialog_field_label(ui, d->card, "Q", 164);
-    d->q_slider = eq_slider(d->card, 84, 170, 264, 0, 1000, 0);
-    lv_obj_add_event_cb(d->q_slider, dlg_q_cb, LV_EVENT_VALUE_CHANGED, ui);
-    d->q_val = dialog_value_btn(ui, d->card, 356, 164, 82, 32, EQ_NUM_Q,
-                                dialog_value_cb);
-
-    dialog_field_label(ui, d->card, TR(STR_EQ_FIELD_GAIN), 208);
-    d->g_slider = eq_slider(d->card, 84, 214, 264, -120, 120, 0);
-    lv_obj_add_event_cb(d->g_slider, dlg_gain_cb, LV_EVENT_VALUE_CHANGED, ui);
-    d->g_val = dialog_value_btn(ui, d->card, 356, 208, 82, 32, EQ_NUM_GAIN,
-                                dialog_value_cb);
-
-    dialog_field_label(ui, d->card, TR(STR_ENABLE), 252);
-    d->sw = eq_switch(d->card, 92, 248, 1, dlg_enable_cb, ui);
-
-    d->done_btn = ui_button(d->card, 20, 316, 416, 44, TR(STR_EQ_DONE),
-                            ui->fonts->text_base, UI_BTN_ACCENT,
-                            dialog_close_cb, ui);
-    lv_obj_set_style_radius(d->done_btn, 10, 0);
+    dialog_field_label(ui, d->card, TR(STR_EQ_FIELD_GAIN), y);
+    d->g_slider = dialog_slider(d->card, y, -120, 120, 0, dlg_gain_cb, ui);
+    d->g_val = dialog_value_btn(ui, d->card, y, EQ_NUM_GAIN, dialog_value_cb);
 }
 
 static void preamp_close_cb(lv_event_t *e) {
@@ -316,64 +257,24 @@ static void preamp_row_cb(lv_event_t *e) {
     if (ui) eq_pro_open_preamp_dialog(ui);
 }
 
-static void preamp_shade_cb(lv_event_t *e) {
-    EqUI *ui = (EqUI *)lv_event_get_user_data(e);
-    if (!ui || !ui->pro) return;
-    if (lv_event_get_target(e) != ui->pro->pdlg.shade) return;
-    eq_pro_close_preamp_dialog(ui);
-}
-
-static void make_preamp_dialog(EqUI *ui, EqProView *v, lv_obj_t *parent) {
+static void make_preamp_dialog(EqUI *ui, EqProView *v) {
     EqPreampDialog *d = &v->pdlg;
-    d->shade = ui_obj_new(parent, 0, 0, EQ_UI_W, UI_BODY_H);
-    lv_obj_set_style_bg_color(d->shade, C_SCRIM, 0);
-    lv_obj_set_style_bg_opa(d->shade, LV_OPA_70, 0);
-    lv_obj_add_flag(d->shade, LV_OBJ_FLAG_CLICKABLE);
-    ui_mark_interactive(d->shade);
-    lv_obj_add_event_cb(d->shade, preamp_shade_cb, LV_EVENT_CLICKED, ui);
-    ui_set_hidden(d->shade, 1);
+    int y = 76;
+    d->shade = dialog_card(ui, y + 2 * FIELD_H + UI_GAP + UI_TOUCH + UI_MODAL_PAD,
+                           preamp_close_cb, "Preamp", &d->card, &d->title);
 
-    d->card = eq_card(d->shade, DLG_X, UI_BODY_H - 236, DLG_W, 228, 18, C_PANEL,
-                      C_LINE);
-    lv_obj_add_flag(d->card, LV_OBJ_FLAG_CLICKABLE);
-    ui_mark_interactive(d->card);
+    dialog_field_label(ui, d->card, TR(STR_AUTO), y);
+    lv_obj_t *hint = ui_label_new(d->card, TR(STR_EQ_AUTO_HINT), ui->fonts->text_xs,
+                                  C_DIM, FIELD_X, y + 16);
+    ui_label_dot(hint, UI_MODAL_W - UI_MODAL_PAD - UI_SWITCH_W - UI_GAP - FIELD_X,
+                 24, LV_TEXT_ALIGN_LEFT);
+    d->sw = ui_switch(d->card, UI_MODAL_W - UI_MODAL_PAD - UI_SWITCH_W,
+                      y + (FIELD_H - UI_SWITCH_H) / 2, 1, preamp_sw_cb, ui);
+    y += FIELD_H;
 
-    d->title = ui_label_new(d->card, "Preamp", ui->fonts->text_lg, C_STRONG,
-                            20, 18);
-    lv_obj_set_size(d->title, 340, 38);
-
-    d->close_btn = ui_obj_new(d->card, 398, 10, 44, 44);
-    lv_obj_add_flag(d->close_btn, LV_OBJ_FLAG_CLICKABLE);
-    ui_mark_interactive(d->close_btn);
-    lv_obj_set_style_radius(d->close_btn, LV_RADIUS_CIRCLE, 0);
-    ui_style_pressed(d->close_btn, C_HOVER);
-    lv_obj_add_event_cb(d->close_btn, preamp_close_cb, LV_EVENT_CLICKED, ui);
-    lv_obj_t *x = ui_label_new(d->close_btn, LV_SYMBOL_CLOSE,
-                               ui->fonts->icon_md, C_MUTED, 0, 0);
-    lv_obj_center(x);
-
-    lv_obj_t *auto_l = ui_label_new(d->card, TR(STR_AUTO), ui->fonts->text_xs,
-                                    C_CHEVRON, 20, 68);
-    lv_obj_set_size(auto_l, 64, 26);
-    d->sw = eq_switch(d->card, 92, 64, 1, preamp_sw_cb, ui);
-    lv_obj_t *auto_hint = ui_label_new(d->card, TR(STR_EQ_AUTO_HINT),
-                                       ui->fonts->text_xs, C_CHEVRON,
-                                       156, 68);
-    lv_obj_set_size(auto_hint, 220, 26);
-
-    lv_obj_t *man_l = ui_label_new(d->card, TR(STR_EQ_MANUAL), ui->fonts->text_xs,
-                                   C_CHEVRON, 20, 112);
-    lv_obj_set_size(man_l, 68, 26);
-    d->slider = eq_slider(d->card, 84, 118, 236, -240, 0, -30);
-    lv_obj_add_event_cb(d->slider, preamp_slider_cb,
-                        LV_EVENT_VALUE_CHANGED, ui);
-    d->value = dialog_value_btn(ui, d->card, 330, 112, 108, 32, EQ_NUM_PREAMP,
-                                dialog_value_cb);
-
-    d->done_btn = ui_button(d->card, 20, 164, 416, 44, TR(STR_EQ_DONE),
-                            ui->fonts->text_base, UI_BTN_ACCENT,
-                            preamp_close_cb, ui);
-    lv_obj_set_style_radius(d->done_btn, 10, 0);
+    dialog_field_label(ui, d->card, TR(STR_EQ_MANUAL), y);
+    d->slider = dialog_slider(d->card, y, -240, 0, -30, preamp_slider_cb, ui);
+    d->value = dialog_value_btn(ui, d->card, y, EQ_NUM_PREAMP, dialog_value_cb);
 }
 
 void eq_pro_open_dialog(EqUI *ui, int index) {
@@ -442,40 +343,35 @@ EqProView *eq_pro_create(EqUI *ui, lv_obj_t *parent) {
     if (v->curve) v->curve->pro = 1;
 
     /* five compact slots */
-    v->list = ui_obj_new(v->root, LIST_X, LIST_Y, LIST_W, LIST_H + EQ_UI_EXTRA);
+    v->list = ui_obj_new(v->root, 0, LIST_Y, UI_SCREEN_W, LIST_H);
     lv_obj_add_flag(v->list, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(v->list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(v->list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_set_style_bg_opa(v->list, LV_OPA_TRANSP, 0);
 
     /* footer */
-    lv_obj_t *line = ui_obj_new(v->root, 0, 593 + EQ_UI_EXTRA, EQ_UI_W, 1);
-    lv_obj_set_style_bg_color(line, C_LINE_SOFT, 0);
-    lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
-
     v->apply_state = ui_label_new(v->root, TR(STR_EQ_APPLIED_PREVIEW),
-                                  ui->fonts->text_xs, C_DIM, 16, 595 + EQ_UI_EXTRA);
-    lv_obj_set_size(v->apply_state, 190, 26);
+                                  ui->fonts->text_xs, C_DIM, UI_MARGIN, STATE_Y);
+    lv_obj_set_size(v->apply_state, 180, 26);
     v->peak_label = ui_label_new(v->root, "", ui->fonts->text_xs, C_CHEVRON,
-                                 200, 595 + EQ_UI_EXTRA);
-    lv_obj_set_size(v->peak_label, 164, 26);
+                                 204, STATE_Y);
+    lv_obj_set_size(v->peak_label, 152, 26);
     lv_obj_set_style_text_align(v->peak_label, LV_TEXT_ALIGN_RIGHT, 0);
     v->seg_count = ui_label_new(v->root, "", ui->fonts->text_xs, C_CHEVRON,
-                                368, 595 + EQ_UI_EXTRA);
+                                360, STATE_Y);
     lv_obj_set_size(v->seg_count, 96, 26);
     lv_obj_set_style_text_align(v->seg_count, LV_TEXT_ALIGN_RIGHT, 0);
 
-    v->reset_btn = ui_button(v->root, 16, 620 + EQ_UI_EXTRA, 112, 42, TR(STR_EQ_RESET_FLAT),
-                             ui->fonts->text_sm, UI_BTN_OUTLINE, pro_reset_cb,
-                             ui);
-    v->apply_btn = ui_button(v->root, 136, 620 + EQ_UI_EXTRA, 328, 42, TR(STR_APPLY),
-                             ui->fonts->text_base, UI_BTN_ACCENT, pro_apply_cb,
-                             ui);
-    lv_obj_set_style_radius(v->reset_btn, 10, 0);
-    lv_obj_set_style_radius(v->apply_btn, 10, 0);
+    v->reset_btn = ui_button(v->root, UI_MARGIN, FOOT_Y, 132, UI_ROW_S,
+                             TR(STR_EQ_RESET_FLAT), ui->fonts->text_sm,
+                             UI_BTN_OUTLINE, pro_reset_cb, ui);
+    v->apply_btn = ui_button(v->root, UI_MARGIN + 132 + UI_GAP, FOOT_Y,
+                             UI_SCREEN_W - 2 * UI_MARGIN - 132 - UI_GAP, UI_ROW_S,
+                             TR(STR_APPLY), ui->fonts->text_base, UI_BTN_ACCENT,
+                             pro_apply_cb, ui);
 
-    make_dialog(ui, v, parent);
-    make_preamp_dialog(ui, v, parent);
+    make_dialog(ui, v);
+    make_preamp_dialog(ui, v);
     eq_pro_rebuild_rows(ui);
     return v;
 }
@@ -485,12 +381,11 @@ static void update_row(EqUI *ui, EqProView *v, int i) {
     const EqBand *b = &ui->st.band[i];
     if (!r->card) return;
     lv_obj_set_style_bg_color(r->dot, b->on ? C_ACCENT : C_TRACK, 0);
-    lv_obj_set_style_text_color(r->type, b->on ? C_TEXT : C_DIM, 0);
+    lv_obj_set_style_text_color(r->type, i == ui->selected ? C_ACCENT
+                                         : b->on ? C_TEXT : C_DIM, 0);
     char tloc[48];
-    lv_label_set_text(r->type, i18n_localize(eq_type_name(b->type), tloc, sizeof(tloc)));
-    lv_obj_set_style_border_color(r->card,
-                                  i == ui->selected ? C_ACCENT_EDGE : C_LINE,
-                                  0);
+    lv_label_set_text_fmt(r->type, "%d   %s", i + 1,
+                          i18n_localize(eq_type_name(b->type), tloc, sizeof(tloc)));
 }
 
 static void update_dialog(EqUI *ui, EqProView *v) {
@@ -535,7 +430,7 @@ static void update_dialog(EqUI *ui, EqProView *v) {
 
     lv_obj_set_state(d->sw, LV_STATE_CHECKED, b->on ? 1 : 0);
     int gain_off = !b->on || b->type == EQ_TYPE_NOTCH || b->type == EQ_TYPE_AP;
-    eq_slider_set_disabled(d->g_slider, gain_off);
+    ui_slider_set_disabled(d->g_slider, gain_off);
 }
 
 void eq_pro_update(EqUI *ui) {
@@ -558,7 +453,7 @@ void eq_pro_update(EqUI *ui) {
                      ui->st.preamp_auto ? 1 : 0);
     if (lv_slider_get_value(v->pdlg.slider) != pv_i)
         lv_slider_set_value(v->pdlg.slider, pv_i, LV_ANIM_OFF);
-    eq_slider_set_disabled(v->pdlg.slider, ui->st.preamp_auto);
+    ui_slider_set_disabled(v->pdlg.slider, ui->st.preamp_auto);
     if (v->pdlg.value) {
         lv_obj_set_state(v->pdlg.value, LV_STATE_DISABLED,
                          ui->st.preamp_auto ? 1 : 0);
@@ -596,9 +491,9 @@ void eq_pro_update(EqUI *ui) {
     lv_label_set_text(v->seg_count, cnt);
 
     int disabled = ui->applying || !ui->st.dirty;
-    eq_button_set(v->apply_btn, ui->applying ? TR(STR_EQ_APPLYING) : TR(STR_APPLY),
-                  disabled, 1);
-    eq_button_set(v->reset_btn, TR(STR_EQ_RESET_FLAT), ui->applying, 0);
+    ui_button_set(v->apply_btn, ui->applying ? TR(STR_EQ_APPLYING) : TR(STR_APPLY),
+                  UI_BTN_ACCENT, disabled);
+    ui_button_set(v->reset_btn, NULL, UI_BTN_OUTLINE, ui->applying);
 
     for (int i = 0; i < EQ_BANDS; i++) update_row(ui, v, i);
     if (ui->view == EQ_VIEW_PRO && ui->open_band >= 0)
