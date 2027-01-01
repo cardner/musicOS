@@ -1,4 +1,5 @@
 #include "frontends/lvgl/settings/internal.h"
+#include "frontends/lvgl/ui/ui_transition.h"
 #include "shared/fsutil.h"
 
 #include <stdio.h>
@@ -259,6 +260,21 @@ void format_usage(char *buf, size_t cap, unsigned long long used,
  * "scanning" optimistically, so a page that never reloads keeps those values
  * forever.  That is how the A2DP Source page ended up sitting on
  * "正在初始化蓝牙后端…" while the backend was long since up. */
+int settings_touch_down(void) {
+    for (lv_indev_t *i = lv_indev_get_next(NULL); i; i = lv_indev_get_next(i))
+        if (lv_indev_get_state(i) == LV_INDEV_STATE_PRESSED) return 1;
+    return 0;
+}
+
+void settings_ui_radio_changed(SettingsUI *s) {
+    if (!s || !s->visible || ui_transition_busy()) return;
+    if (!page_shows_bt(s->page) && s->page != PAGE_WIFI && s->page != PAGE_WEB)
+        return;
+    /* bt_power_pending counts seconds; this call is not one of them. */
+    if (s->bt_power_pending > 0) s->bt_power_pending++;
+    settings_ui_tick(s);
+}
+
 int page_shows_bt(SettingsPage page) {
     const SettingsPageDef *def = settings_page_def(page);
     return def && (def->flags & SETTINGS_PAGE_BT);

@@ -288,6 +288,7 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
         player_ui_set_bt_indicator(&g_ui, ev->u.bt.bt.powered ? 1 : 0,
                                    ev->u.bt.bt.source_connected ? 1 : 0);
         shell_sync_bt_addon_modal(&ev->u.bt.bt);
+        settings_ui_radio_changed(g_ui.settings);
         break;
     case MF_EV_POWER_DIALOG:
         player_ui_power_dialog(&g_ui, ev->u.dialog.open ? 1 : 0);
@@ -304,6 +305,7 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
             player_ui_set_wifi_indicator(&g_ui, v->wifi.powered ? 1 : 0,
                                          v->wifi.connected ? 1 : 0,
                                          v->wifi.rssi);
+            settings_ui_radio_changed(g_ui.settings);
         } else if (ev->u.ext.domain == MF_EXT_AIRPLAY && g_mf) {
             const MfView *v = mf_view(g_mf);
             player_ui_set_airplay_indicator(&g_ui, v->airplay.connected ? 1 : 0);
@@ -440,6 +442,7 @@ void shell_region_apply(void) {
     const MfView *v = ui_runtime_view();
     if (!v || !v->region.present) return;
     RegionConfig cfg;
+    memset(&cfg, 0, sizeof(cfg));   /* compared as bytes below */
     region_config_defaults(&cfg);
     if (v->region.timezone[0])
         snprintf(cfg.timezone, sizeof(cfg.timezone), "%s", v->region.timezone);
@@ -452,8 +455,14 @@ void shell_region_apply(void) {
     region_config_set_active(&cfg);
     region_config_apply_tz(cfg.timezone);
     if (g_ui.statusbar) statusbar_tick(g_ui.statusbar);
-    player_ui_statusbar_dirty();
-    gpu_home_mark_dirty(GPU_HOME_DIRTY_STATUS);
+    /* Every snapshot refresh repeats the same values; marking the page dirty
+     * for them would wake the settled GPU home page every few seconds. */
+    static RegionConfig applied;
+    if (memcmp(&applied, &cfg, sizeof(cfg)) != 0) {
+        applied = cfg;
+        player_ui_statusbar_dirty();
+        gpu_home_mark_dirty(GPU_HOME_DIRTY_STATUS);
+    }
     if (!i18n_has_override()) {
         I18nLang want = I18N_LANG_ZH_CN;
         if (i18n_parse_lang(cfg.locale, &want) == 0 && want != i18n_lang()) {

@@ -172,8 +172,6 @@ typedef struct {
 
     /* Bluetooth enable prompt & Sync Wi-Fi-required prompt. */
     lv_obj_t *bt_prompt;
-    int bt_prompt_target;
-    lv_obj_t *wifi_prompt;
 
     /* Lazy Bluetooth receiver (A2DP sink) mode page. */
     struct BtSinkUI *btsink;

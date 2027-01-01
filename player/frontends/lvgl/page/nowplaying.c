@@ -58,7 +58,11 @@ struct NowPlaying {
     lv_obj_t *repeat_icon;
     lv_obj_t *repeat_badge;
 
-    int playing_cache;   /* marquee masks depend on it */
+    /* A long title only scrolls while playing on a lit screen. */
+    int playing_cache;
+    int dimmed;
+    int marquee_total[2];   /* px per loop, compact/expanded; 0 = title fits */
+    int marquee_running[2];
 
     const UiFonts *fonts;
     NowPlayingHooks hooks;
@@ -112,6 +116,37 @@ static void make_marquee(const UiFonts *fonts, lv_obj_t *parent, int x, int y,
     if (masks) { masks[0] = ml; masks[1] = mr; }
 }
 
+/* An endless animation keeps the GPU home page drawing at 60 fps, so stop it
+ * while nobody is following the title.  Stopped, the title rests at its start,
+ * where a left edge fade would only hide the first letters. */
+static void marquee_apply(NowPlaying *v, int expanded) {
+    lv_obj_t *strip = expanded ? v->me_title_strip : v->mc_title_strip;
+    lv_obj_t **masks = expanded ? v->me_mask : v->mc_mask;
+    int total = v->marquee_total[expanded];
+    int run = total > 0 && v->playing_cache && !v->dimmed;
+    if (!strip || run == v->marquee_running[expanded]) return;
+    v->marquee_running[expanded] = run;
+    ui_set_hidden(masks[0], !run);
+    if (!run) {
+        lv_anim_delete(strip, marquee_x_cb);
+        lv_obj_set_x(strip, 0);
+        return;
+    }
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, strip);
+    lv_anim_set_exec_cb(&a, marquee_x_cb);
+    lv_anim_set_values(&a, 0, -total);
+    int duration = total * 1000 / 40; /* 40 px/s */
+    if (duration < 2500) duration = 2500;
+    lv_anim_set_duration(&a, duration);
+    lv_anim_set_delay(&a, 1000);
+    lv_anim_set_repeat_delay(&a, 1000);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_set_path_cb(&a, lv_anim_path_linear);
+    lv_anim_start(&a);
+}
+
 static void set_marquee_title(NowPlaying *v, int expanded, const char *text) {
     lv_obj_t *view = expanded ? v->me_title_view : v->mc_title_view;
     lv_obj_t *strip = expanded ? v->me_title_strip : v->mc_title_strip;
@@ -121,6 +156,8 @@ static void set_marquee_title(NowPlaying *v, int expanded, const char *text) {
     if (!view || !strip || !l1 || !l2 || !text) return;
 
     lv_anim_delete(strip, marquee_x_cb);
+    v->marquee_running[expanded] = 0;
+    v->marquee_total[expanded] = 0;
     lv_obj_set_pos(strip, 0, 2);
     lv_label_set_text(l1, text);
     lv_label_set_text(l2, text);
@@ -148,25 +185,10 @@ static void set_marquee_title(NowPlaying *v, int expanded, const char *text) {
     lv_obj_set_pos(l1, 0, 0);
     lv_obj_set_pos(l2, total, 0);
     ui_set_hidden(l2, 0);
-    /* Both edges fade whenever the title overflows.  The left mask used to
-     * follow the play state, which left a hard left edge while paused (the
-     * marquee still animates then). */
-    ui_set_hidden(masks[0], 0);
+    ui_set_hidden(masks[0], 1);
     ui_set_hidden(masks[1], 0);
-
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, strip);
-    lv_anim_set_exec_cb(&a, marquee_x_cb);
-    lv_anim_set_values(&a, 0, -total);
-    int duration = total * 1000 / 40; /* 40 px/s */
-    if (duration < 2500) duration = 2500;
-    lv_anim_set_duration(&a, duration);
-    lv_anim_set_delay(&a, 1000);
-    lv_anim_set_repeat_delay(&a, 1000);
-    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-    lv_anim_set_path_cb(&a, lv_anim_path_linear);
-    lv_anim_start(&a);
+    v->marquee_total[expanded] = total;
+    marquee_apply(v, expanded);
 }
 
 /* ------------------------------------------------------------------ */
@@ -398,18 +420,15 @@ void nowplaying_set_playing(NowPlaying *v, int playing) {
     if (!v) return;
     v->playing_cache = playing;
     lv_label_set_text(v->play_icon, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-    /* Both edge fades stay on while the title overflows, independent of the
-     * play state: the marquee keeps moving while paused. */
-    if (v->mc_mask[0]) {
-        int long_t = v->mc_title_dup &&
-                     !lv_obj_is_hidden(v->mc_title_dup);
-        ui_set_hidden(v->mc_mask[0], !long_t);
-    }
-    if (v->me_mask[0]) {
-        int long_t = v->me_title_dup &&
-                     !lv_obj_is_hidden(v->me_title_dup);
-        ui_set_hidden(v->me_mask[0], !long_t);
-    }
+    marquee_apply(v, 0);
+    marquee_apply(v, 1);
+}
+
+void nowplaying_set_dimmed(NowPlaying *v, int dimmed) {
+    if (!v || v->dimmed == dimmed) return;
+    v->dimmed = dimmed;
+    marquee_apply(v, 0);
+    marquee_apply(v, 1);
 }
 
 void nowplaying_set_progress(NowPlaying *v, int elapsed_s, int duration_s) {

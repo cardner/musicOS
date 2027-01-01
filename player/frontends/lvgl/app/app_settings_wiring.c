@@ -246,7 +246,6 @@ static void settings_get_status_cb(void *ctx, SettingsStatus *st) {
 }
 
 static void settings_get_bt_cb(void *ctx, SettingsBtStatus *st) { periph_bt_status((PlayerUI *)ctx, st); }
-static int settings_bt_start_cb(void *ctx) { return periph_bt_cmd((PlayerUI *)ctx, 0, NULL, 0); }
 static int settings_bt_scan_cb(void *ctx) { return periph_bt_cmd((PlayerUI *)ctx, 2, NULL, 12); }
 static int settings_bt_scan_stop_cb(void *ctx) { return periph_bt_cmd((PlayerUI *)ctx, 2, NULL, 0); }
 static int settings_bt_pair_cb(void *ctx, const char *address) { return periph_bt_cmd((PlayerUI *)ctx, 3, address, 0); }
@@ -421,7 +420,6 @@ void player_ui_open_settings(PlayerUI *ui, const char *page) {
             .set_usbdac_latency = app_settings_set_usbdac_latency,
             .ums_start = settings_ums_start_cb,
             .ums_stop = settings_ums_stop_cb,
-            .bt_start = settings_bt_start_cb,
             .bt_scan = settings_bt_scan_cb,
             .bt_scan_stop = settings_bt_scan_stop_cb,
             .bt_pair = settings_bt_pair_cb,

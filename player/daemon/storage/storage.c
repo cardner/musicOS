@@ -296,11 +296,23 @@ static int ums_umount_retry(const char *target, const char *dev) {
     "/sbin/losetup /dev/loop1 /contents/musicOS/data.ext4 2>/dev/null; " \
     "/bin/mount -t ext4 /dev/loop1 /data 2>/dev/null"
 
+/* p29 never really leaves the kernel: the initramfs mounted it, the root image
+ * is a file on it, and /contents is only a second path to that mount.  Files
+ * read before the session would keep their old size and clusters, so the player
+ * would show stale contents and its next write could damage the volume.  Call
+ * after the host let go and before /contents is back.  "3" and not "2": inodes
+ * that still have cached pages survive "2". */
+static void ums_forget_cached_files(void) {
+    if (ums_write("/proc/sys/vm/drop_caches", "3") != 0)
+        ums_log("cannot drop cached files: %s", strerror(errno));
+}
+
 static void ums_remount_state_volumes(void) {
     /* Decide from the mount table, never a process-local flag: the player that
      * dropped the mounts may have died and restarted (REV-03).  S00musicos
      * always mounts both at boot, so "absent" means "we dropped it". */
     if (!fsutil_mount_present("/contents")) {
+        ums_forget_cached_files();
         if (run_cmd(UMS_CONTENTS_MOUNT) != 0)   /* same options as S00musicos */
             run_cmd("/bin/mount -t vfat -o rw,umask=0000 " UMS_INTERNAL_DEV
                     " /contents 2>/dev/null");
@@ -338,6 +350,8 @@ static int ums_free_contents(char *err, size_t errn) {
         ums_remount_state_volumes();   /* give /data back, it was dropped for nothing */
         return -1;
     }
+    /* The volume stays mounted underneath, so umount wrote nothing back. */
+    sync();
     return 0;
 }
 

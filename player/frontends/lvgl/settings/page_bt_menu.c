@@ -21,18 +21,37 @@ const char *bt_auto_off_label(int seconds) {
 }
 
 int bt_power_display_on(const SettingsUI *s) {
-    return s->bt.powered || s->bt_power_pending > 0;
+    return s->bt_power_pending > 0 ? s->bt_power_want : s->bt.powered;
 }
 
 const char *bt_power_display_text(const SettingsUI *s) {
-    if (s->bt_power_pending > 0 && !s->bt.powered) return TR(STR_BT_TURNING_ON);
+    if (s->bt_power_pending > 0)
+        return TR(s->bt_power_want ? STR_BT_TURNING_ON : STR_BT_TURNING_OFF);
     return s->bt.powered ? TR(STR_ENABLED) : TR(STR_DISABLED);
 }
 
-static void bt_power_switch_cb(lv_event_t *e) {
+static void switch_row_cb(lv_event_t *e) {
+    lv_obj_t *sw = (lv_obj_t *)lv_event_get_user_data(e);
+    if (lv_obj_has_state(sw, LV_STATE_DISABLED)) return;
+    lv_obj_set_state(sw, LV_STATE_CHECKED,
+                     !lv_obj_has_state(sw, LV_STATE_CHECKED));
+    /* May rebuild the page, which deletes the row and the switch. */
+    lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, NULL);
+}
+
+void settings_switch_whole_row(SettingsRow *r, lv_obj_t *sw) {
+    lv_obj_remove_flag(sw, LV_OBJ_FLAG_CLICKABLE);   /* the row takes it */
+    lv_obj_add_flag(r->row, LV_OBJ_FLAG_CLICKABLE);
+    ui_mark_interactive(r->row);
+    ui_style_pressed(r->row, C_HOVER);
+    lv_obj_add_event_cb(r->row, switch_row_cb, LV_EVENT_CLICKED, sw);
+}
+
+void bt_power_switch_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
     if (!s || !s->pg.bt.power_switch || s->pg.bt.power_updating) return;
     int on = lv_obj_has_state(s->pg.bt.power_switch, LV_STATE_CHECKED);
+    if (s->hooks.pause_gpu) s->hooks.pause_gpu(s->hooks.ctx, 300.0);
     if (!s->hooks.bt_set_powered) {
         show_toast(s, TR(STR_BT_BACKEND_NA));
         s->pg.bt.power_updating = 1;
@@ -47,17 +66,12 @@ static void bt_power_switch_cb(lv_event_t *e) {
         lv_obj_set_state(s->pg.bt.power_switch, LV_STATE_CHECKED, !on);
         s->pg.bt.power_updating = 0;
     } else {
-        /* Read the state back instead of trusting the requested value.  An
-         * on request can take seconds in BlueZ/controller init; keep the
-         * switch and the label in a shared "turning on" state meanwhile. */
+        /* The command is asynchronous and the radio can take seconds, so keep
+         * the switch and the label at the requested state until the status
+         * reports it or the wait runs out. */
         if (s->hooks.get_bt) s->hooks.get_bt(s->hooks.ctx, &s->bt);
-        if (on && !s->bt.powered) {
-            s->bt_power_pending = 8;
-            show_toast(s, TR(STR_BT_TOAST_TURNING_ON));
-        } else {
-            s->bt_power_pending = 0;
-            show_toast(s, s->bt.powered ? TR(STR_BT_TURNED_ON) : TR(STR_BT_TURNED_OFF));
-        }
+        s->bt_power_want = on ? 1 : 0;
+        s->bt_power_pending = s->bt.powered != s->bt_power_want ? 8 : 0;
         settings_build_page(s);
     }
 }
@@ -105,6 +119,7 @@ void build_bluetooth(SettingsUI *s) {
     s->pg.bt.menu_power = r;
     s->pg.bt.power_switch = settings_make_switch(s, &r, bt_power_display_on(s),
                                                  bt_power_switch_cb);
+    settings_switch_whole_row(&r, s->pg.bt.power_switch);
     y += 92;
 
     r = add_row(s, y, rh, NULL, TR(STR_BT_SOURCE),

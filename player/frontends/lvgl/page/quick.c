@@ -15,6 +15,7 @@
  * and page/pull.c uses the same macros. */
 
 #define TILE_COUNT QUICK_TILE_SLOTS
+#define QUICK_SUB_LEN 128
 
 struct QuickMenu {
     lv_obj_t *layer;
@@ -26,6 +27,10 @@ struct QuickMenu {
     lv_obj_t *tile_icon[TILE_COUNT];
     lv_obj_t *tile_label[TILE_COUNT];
     lv_obj_t *tile_sub[TILE_COUNT];
+    /* Last status line requested per tile.  LV_LABEL_LONG_DOT rewrites the
+     * label's own text in place ("On · Not conne..."), so comparing against
+     * lv_label_get_text() never matches a shortened line. */
+    char tile_sub_text[TILE_COUNT][QUICK_SUB_LEN];
 
     HomeTiles layout;
     int more;               /* the hidden tiles are on screen */
@@ -40,20 +45,20 @@ static const UiStrId TILE_NAME_IDS[TILE_COUNT] = {
     STR_HOME_TILE_BT, STR_HOME_TILE_VIS, STR_HOME_TILE_SETTINGS,
     STR_HOME_TILE_USBDAC, STR_HOME_TILE_BTSINK, STR_POWER_TITLE,
     STR_HOME_TILE_EQ, STR_HOME_TILE_AIRPLAY, STR_HOME_TILE_SYNC,
-    STR_HOME_TILE_BACK, STR_HOME_TILE_MORE, STR_HOME_MAIN_MENU
+    STR_HOME_TILE_BACK, STR_SET_STOR_UMS, STR_HOME_TILE_MORE, STR_HOME_MAIN_MENU
 };
 static const UiStrId TILE_SUB_IDS[TILE_COUNT] = {
     STR_EMPTY, STR_HOME_ZERO_TRACKS, STR_EMPTY, STR_DISCONNECTED, STR_EMPTY,
     STR_EMPTY, STR_HOME_NOT_ENABLED, STR_HOME_STATUS_OFF, STR_EMPTY,
     STR_EMPTY, STR_HOME_STATUS_OFF, STR_HOME_STATUS_OFF,
-    STR_HOME_NOTHING_PLAYING, STR_EMPTY, STR_EMPTY
+    STR_HOME_NOTHING_PLAYING, STR_HOME_STATUS_OFF, STR_EMPTY, STR_EMPTY
 };
 static const char *const TILE_SYMBOLS[TILE_COUNT] = {
     LV_SYMBOL_LIST, LV_SYMBOL_AUDIO, LV_SYMBOL_DIRECTORY,
     LV_SYMBOL_BLUETOOTH, LV_SYMBOL_VIDEO, LV_SYMBOL_SETTINGS,
     LV_SYMBOL_USB, LV_SYMBOL_BLUETOOTH, LV_SYMBOL_POWER, LV_SYMBOL_VOLUME_MID,
     UI_ICON_AIRPLAY, LV_SYMBOL_REFRESH, LV_SYMBOL_LEFT,
-    LV_SYMBOL_BARS, LV_SYMBOL_LEFT
+    LV_SYMBOL_DRIVE, LV_SYMBOL_BARS, LV_SYMBOL_LEFT
 };
 
 static void tile_cb(lv_event_t *e) {
@@ -257,9 +262,13 @@ void quick_menu_set_tile_sub(QuickMenu *m, int index, const char *text) {
     if (!m || index < 0 || index >= TILE_COUNT || !m->tile_sub[index]) return;
     const char *val = text ? text : "";
     int has_sub = val[0] != 0;
-    const char *cur = lv_label_get_text(m->tile_sub[index]);
-    if (!cur || strcmp(cur, val) != 0)
+    char *last = m->tile_sub_text[index];
+    /* The status tick runs every second and lv_label_set_text() invalidates
+     * even for identical text, which would wake the settled GPU home page. */
+    if (strncmp(last, val, QUICK_SUB_LEN - 1) != 0) {
+        snprintf(last, QUICK_SUB_LEN, "%s", val);
         lv_label_set_text(m->tile_sub[index], val);
+    }
     if (m->tile_label[index])
         lv_obj_set_y(m->tile_label[index], has_sub ? 22 : 36);
     ui_set_hidden(m->tile_sub[index], !has_sub);

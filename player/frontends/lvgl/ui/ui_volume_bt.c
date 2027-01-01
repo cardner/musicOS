@@ -211,18 +211,9 @@ void bt_prompt_close(PlayerUI *ui) {
     }
 }
 
-void bt_open_target(PlayerUI *ui, int target) {
-    if (target == BT_TARGET_SOURCE) {
-        player_ui_open_settings(ui, "bt-pair");
-    } else {
-        player_ui_open_bt_sink(ui);
-    }
-}
-
 void bt_prompt_confirm_cb(lv_event_t *e) {
     PlayerUI *ui = (PlayerUI *)lv_event_get_user_data(e);
     if (!ui) return;
-    int target = ui->bt_prompt_target;
     bt_prompt_close(ui);
     if (ui->mf) {
         MfOpId op = 0;
@@ -230,7 +221,7 @@ void bt_prompt_confirm_cb(lv_event_t *e) {
             ui_show_toast(ui, TR(STR_UI_BT_ENABLE_ERR));
             return;
         }
-        bt_open_target(ui, target);
+        player_ui_open_bt_sink(ui);
         return;
     }
     ui_show_toast(ui, TR(STR_UI_BT_ENABLE_ERR));
@@ -241,13 +232,12 @@ void bt_prompt_cancel_cb(lv_event_t *e) {
     if (ui) bt_prompt_close(ui);
 }
 
-void bt_prompt_show(PlayerUI *ui, int target) {
+void bt_prompt_show(PlayerUI *ui) {
     bt_prompt_close(ui);
     /* Stop the GPU home before adding the modal overlay.  Waiting for the
      * next poll is too late: one more GPU frame can wedge the MTK overlay
      * engine, leaving the prompt invisible and the UI apparently frozen. */
     if (gpu_home_active()) home_gpu_stop(ui);
-    ui->bt_prompt_target = target;
     lv_obj_t *ov = ui->bt_prompt = ui_obj_new(ui->content, 0, 0, UI_SCREEN_W, UI_CONTENT_H);
     lv_obj_set_style_bg_color(ov, C_SCRIM, 0);
     lv_obj_set_style_bg_opa(ov, LV_OPA_70, 0);
@@ -263,9 +253,7 @@ void bt_prompt_show(PlayerUI *ui, int target) {
 
     ui_label_new(card, TR(STR_UI_BT_OFF_TITLE), ui->fonts.text_lg, C_STRONG, 24, 22);
     lv_obj_t *body = ui_label_new(card,
-        TR(target == BT_TARGET_SINK
-               ? STR_UI_BT_ENABLE_SINK_Q
-               : STR_UI_BT_ENABLE_PAIR_Q),
+        TR(STR_UI_BT_ENABLE_SINK_Q),
         ui->fonts.text_base, C_DIM, 24, 70);
     lv_obj_set_width(body, 352);
     lv_label_set_long_mode(body, LV_LABEL_LONG_WRAP);
@@ -278,74 +266,14 @@ void bt_prompt_show(PlayerUI *ui, int target) {
 }
 
 void bt_open_flow(PlayerUI *ui, int target) {
-    const MfView *v = ui_view(ui);
-    if (!v || !v->bt.powered) {
-        bt_prompt_show(ui, target);
+    /* The pairing page carries its own power switch; the receiver does not. */
+    if (target == BT_TARGET_SOURCE) {
+        player_ui_open_settings(ui, "bt-pair");
         return;
     }
-    bt_open_target(ui, target);
-}
-
-/* Sync tile: prompt to connect Wi-Fi when offline, matching bt_prompt_show(). */
-void sync_wifi_prompt_close(PlayerUI *ui) {
-    if (ui && ui->wifi_prompt) {
-        lv_obj_delete(ui->wifi_prompt);
-        ui->wifi_prompt = NULL;
-    }
-}
-
-static void sync_wifi_prompt_cancel_cb(lv_event_t *e) {
-    PlayerUI *ui = (PlayerUI *)lv_event_get_user_data(e);
-    if (ui) sync_wifi_prompt_close(ui);
-}
-
-static void sync_wifi_prompt_open_wifi_cb(lv_event_t *e) {
-    PlayerUI *ui = (PlayerUI *)lv_event_get_user_data(e);
-    if (!ui) return;
-    sync_wifi_prompt_close(ui);
-    player_ui_open_settings(ui, "wifi");
-}
-
-void sync_wifi_prompt_show(PlayerUI *ui) {
-    if (!ui) return;
-    sync_wifi_prompt_close(ui);
-    if (gpu_home_active()) home_gpu_stop(ui);
-    lv_obj_t *ov = ui->wifi_prompt =
-        ui_obj_new(ui->content, 0, 0, UI_SCREEN_W, UI_CONTENT_H);
-    lv_obj_set_style_bg_color(ov, C_SCRIM, 0);
-    lv_obj_set_style_bg_opa(ov, LV_OPA_70, 0);
-    lv_obj_add_flag(ov, LV_OBJ_FLAG_CLICKABLE);
-
-    lv_obj_t *card = ui_obj_new(ov, 40, 248 + UI_PANEL_EXTRA / 2, 400, 238);
-    lv_obj_set_style_bg_color(card, C_ELEV, 0);
-    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(card, 18, 0);
-    lv_obj_set_style_border_width(card, 1, 0);
-    lv_obj_set_style_border_color(card, C_LINE, 0);
-    lv_obj_set_style_border_opa(card, LV_OPA_COVER, 0);
-
-    ui_label_new(card, TR(STR_UI_WIFI_OFF_TITLE), ui->fonts.text_lg, C_STRONG,
-                 24, 22);
-    lv_obj_t *body = ui_label_new(card, TR(STR_UI_SYNC_NEED_WIFI_Q),
-                                  ui->fonts.text_base, C_DIM, 24, 70);
-    lv_obj_set_width(body, 352);
-    lv_label_set_long_mode(body, LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_text_line_space(body, 6, 0);
-
-    ui_button(card, 24, 164, 148, 48, TR(STR_CANCEL), ui->fonts.text_base,
-              UI_BTN_OUTLINE, sync_wifi_prompt_cancel_cb, ui);
-    ui_button(card, 184, 164, 192, 48, TR(STR_UI_WIFI_SETTINGS_BTN),
-              ui->fonts.text_base, UI_BTN_ACCENT,
-              sync_wifi_prompt_open_wifi_cb, ui);
-}
-
-void sync_open_flow(PlayerUI *ui) {
     const MfView *v = ui_view(ui);
-    if (!v || !v->wifi.connected) {
-        sync_wifi_prompt_show(ui);
-        return;
-    }
-    player_ui_open_settings(ui, "web");
+    if (!v || !v->bt.powered) bt_prompt_show(ui);
+    else player_ui_open_bt_sink(ui);
 }
 
 /* Status-bar Bluetooth glyph policy: hidden while BT is off, glyph only while

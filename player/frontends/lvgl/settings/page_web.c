@@ -1,6 +1,7 @@
 /* settings/page_web.c - Web / REST / MCP sync service settings page (ADR-0103).
  *
  * Exposes:
+ *   - Wi-Fi switch and a link to the networks: nothing here works without it
  *   - 3-mode selector: Off / LAN (plain HTTP, trusted LAN only) / Tunnel (loopback)
  *   - Live URL, mDNS .local URL, running/quiescing/lease status & warnings
  *   - Browser pairing flow: 8-digit code, countdown, URL, and native lv_qrcode
@@ -189,6 +190,8 @@ void build_web(SettingsUI *s) {
     s->web_rendered = *w;
     int y = 12;
 
+    y = wifi_add_quick_rows(s, y) + 12;
+
     if (!w->available) {
         lv_obj_t *c = web_card(s->host, 24, y, UI_SCREEN_W - 48, 84);
         lv_obj_t *l = ui_label_new(c, TR(STR_WEB_WEBD_MISSING),
@@ -330,7 +333,9 @@ void build_web(SettingsUI *s) {
 
 void refresh_web(SettingsUI *s) {
     if (!s || s->page != PAGE_WEB) return;
-    if (!web_status_struct_equal(&s->web, &s->web_rendered)) {
+    if (!web_status_struct_equal(&s->web, &s->web_rendered) ||
+        (wifi_quick_changed(s) && !web_modal_active(s))) {
+        if (settings_touch_down()) return;   /* the next tick catches up */
         settings_build_page(s);
         return;
     }

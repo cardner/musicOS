@@ -119,6 +119,11 @@ MfError mf_cmd_storage_ums(MfClient *mf, bool on, MfOpId *op_out);
 /* On-demand /opt3 partition usage breakdown and selective reset
  * (system.opt_usage / system.opt_reset). */
 MfError mf_opt_usage_refresh(MfClient *mf);
+
+/* Ask for the Bluetooth (or Wi-Fi) status now instead of waiting for the
+ * daemon's next 1 s report.  For the seconds after a power switch. */
+MfError mf_radio_refresh(MfClient *mf, bool wifi);
+
 MfError mf_cmd_opt_reset(MfClient *mf, uint32_t mask, bool reboot,
                          MfOpId *op_out);
 

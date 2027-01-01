@@ -291,6 +291,23 @@ static void enable_event_bubble(lv_obj_t *o) {
     for (uint32_t i = 0; i < n; i++) enable_event_bubble(lv_obj_get_child(o, (int32_t)i));
 }
 
+static void open_usb_storage(PlayerUI *ui) {
+    const MfView *v = ui_view(ui);
+    const MfStorageView *st = v ? &v->storage : NULL;
+    if (!st) return;
+    /* Only starting has conditions; a running session can always be stopped. */
+    if (!st->ums_active && (!st->ums_supported || !st->usb_present ||
+                            !st->sd_present || ui_lib_scanning())) {
+        ui_show_toast(ui, TR(!st->ums_supported ? STR_SET_STOR_UMS_UNSUP
+                             : !st->usb_present ? STR_SET_STOR_UMS_NO_USB
+                             : !st->sd_present ? STR_SET_STOR_NO_SD
+                                               : STR_SET_STOR_SCAN_BUSY));
+        return;
+    }
+    player_ui_open_settings(ui, "usb");
+    settings_ui_ums_from_home(ui->settings);
+}
+
 static void quick_tile_cb(void *ctx, int idx) {
     PlayerUI *ui = (PlayerUI *)ctx;
     if (!ui) return;
@@ -306,6 +323,10 @@ static void quick_tile_cb(void *ctx, int idx) {
     if (gpu_home_active()) home_gpu_stop(ui);
     if (idx == QUICK_TILE_BACK) {
         player_ui_open_queue_origin(ui);
+        return;
+    }
+    if (idx == QUICK_TILE_UMS) {
+        open_usb_storage(ui);
         return;
     }
     if (idx == 5) {
@@ -354,7 +375,7 @@ static void quick_tile_cb(void *ctx, int idx) {
     }
     if (idx == 11) {
         if (ui_sync_reopen(ui)) return;
-        sync_open_flow(ui);
+        player_ui_open_settings(ui, "web");
         return;
     }
     char buf[64];
@@ -663,6 +684,10 @@ static void quick_tiles_refresh(PlayerUI *ui) {
     else
         snprintf(sub, sizeof(sub), "%s", TR(STR_HOME_STATUS_OFF));
     quick_menu_set_tile_sub(ui->quick, 11, sub);
+
+    quick_menu_set_tile_sub(ui->quick, QUICK_TILE_UMS,
+                            TR(v->storage.ums_active ? STR_HOME_STATUS_ON
+                                                     : STR_HOME_STATUS_OFF));
 }
 
 static void tick_cb(lv_timer_t *t) {

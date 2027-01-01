@@ -40,6 +40,8 @@ restore() {
 	pidof adbd >/dev/null 2>&1 || /etc/init.d/S91adbd start >/dev/null 2>&1
 	/etc/init.d/S92usb start >/dev/null 2>&1
 	if ! mountpoint -q /contents; then
+		# The volume stays mounted underneath: forget what the host changed.
+		echo 3 >/proc/sys/vm/drop_caches 2>/dev/null
 		/bin/mount -t vfat -o rw,fmask=0022,dmask=0022,codepage=437,\
 iocharset=iso8859-1,shortname=mixed,utf8,errors=remount-ro \
 			/dev/block/mmcblk0p29 /contents 2>/dev/null ||

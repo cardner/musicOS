@@ -68,6 +68,34 @@ void periph_bt_status(PlayerUI *ui, SettingsBtStatus *st) {
         snprintf(st->current_name, sizeof(st->current_name), "%s", st->current);
 }
 
+/* The daemon reports radio changes once a second.  After a power switch, ask
+ * ten times a second instead, until the radio settles or 8 s have passed. */
+#define RADIO_WATCH_MS 100
+static struct { lv_timer_t *timer; int left; bool wifi, on; } g_watch;
+
+static void radio_watch_cb(lv_timer_t *t) {
+    PlayerUI *ui = (PlayerUI *)lv_timer_get_user_data(t);
+    const MfView *v = view_of(ui);
+    bool done = !v || (g_watch.wifi
+        ? v->wifi.powered == g_watch.on && (!g_watch.on || v->wifi.connected)
+        : v->bt.powered == g_watch.on && !v->bt.error[0] &&
+          (!g_watch.on || strcmp(v->bt.state, "off") != 0));
+    if (done || --g_watch.left <= 0) {
+        lv_timer_delete(t);
+        g_watch.timer = NULL;
+        return;
+    }
+    (void)mf_radio_refresh(ui->mf, g_watch.wifi);
+}
+
+static void radio_watch(PlayerUI *ui, bool wifi, bool on) {
+    g_watch.wifi = wifi;
+    g_watch.on = on;
+    g_watch.left = 8000 / RADIO_WATCH_MS;
+    if (!g_watch.timer)
+        g_watch.timer = lv_timer_create(radio_watch_cb, RADIO_WATCH_MS, ui);
+}
+
 int periph_bt_cmd(PlayerUI *ui, int kind, const char *address,
                   int seconds) {
     if (!ui || !ui->mf) return -1;
@@ -84,6 +112,7 @@ int periph_bt_cmd(PlayerUI *ui, int kind, const char *address,
     case 7: rc = mf_cmd_bt_set_auto_off(ui->mf, seconds, &op); break;
     default: return -1;
     }
+    if (rc == MF_OK && kind <= 1) radio_watch(ui, false, kind == 0);
     return rc == MF_OK ? 1 : -1;
 }
 
@@ -142,6 +171,7 @@ int periph_wifi_cmd(PlayerUI *ui, int kind, const char *ssid, const char *psk,
     case 6: rc = mf_cmd_wifi_set_ssh(ui->mf, flag != 0, &op); break;
     default: return -1;
     }
+    if (rc == MF_OK && kind == 0) radio_watch(ui, true, flag != 0);
     return rc == MF_OK ? 1 : -1;
 }
 
