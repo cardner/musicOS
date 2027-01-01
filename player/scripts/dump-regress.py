@@ -94,6 +94,9 @@ STATES = [
     "eq", "eq-pro", "eq-pro-detail", "eq-pro-preamp",
     "eq-pro-numpad", "eq-pro-preamp-numpad",
     "eq-profiles", "eq-profiles-empty", "eq-profile-name", "eq-profile-delete",
+    # Every shared element in every state (app/debug_elements.c).
+    "elements-controls", "elements-rows", "elements-cards", "elements-sheet",
+    "elements-dialog", "elements-state", "elements-steps",
 ]
 
 # The states that have a real GLES2 scene (--dump-gpu).  They are a subset of

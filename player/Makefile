@@ -336,7 +336,7 @@ HOST_CORE_CFLAGS := $(filter-out -I$(LVGL_DIR) -I$(LVGL_DIR)/include -I$(LVGL_DI
 HOST_CORE_OBJS   := $(addprefix $(HOST_BUILD)/hcore/,$(HOST_CORE_SRCS:.c=.o))
 HOST_CORE_ARCHIVE := $(HOST_BUILD)/libmusicos_core.a
 SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/shell_ui_events.c \
-                 frontends/lvgl/app/debug_state.c frontends/lvgl/app/shell_dump.c \
+                 frontends/lvgl/app/debug_state.c frontends/lvgl/app/debug_elements.c frontends/lvgl/app/shell_dump.c \
                  frontends/lvgl/app/app_peripherals.c frontends/lvgl/app/app_shell_prefs.c frontends/lvgl/app/app_runtime.c \
                  frontends/lvgl/app/shell_restore.c frontends/lvgl/app/app_ports.c \
                  frontends/lvgl/app/app_settings_wiring.c frontends/lvgl/app/app_browser_wiring.c \

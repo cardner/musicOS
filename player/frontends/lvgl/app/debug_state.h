@@ -34,6 +34,7 @@ typedef struct {
     int trackinfo;
     int lockscreen;
     const char *sync_state;
+    const char *elements;        /* host builds only, see debug_elements.h */
     /* --audio-file; the in-process dump can substitute one track. */
     const char *audio_file;
 } DebugState;

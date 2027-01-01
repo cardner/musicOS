@@ -3,6 +3,7 @@
 
 #include <string.h>
 
+#include "frontends/lvgl/app/debug_elements.h"
 #include "frontends/lvgl/browser/browser.h"
 #include "frontends/lvgl/page/playlist.h"
 
@@ -36,6 +37,7 @@ void debug_state_parse(const char *name, DebugState *st) {
     else if (!strcmp(name, "trackinfo") || !strcmp(name, "metadata")) st->trackinfo = 1;
     else if (!strcmp(name, "lockscreen")) st->lockscreen = 1;
     else if (!strncmp(name, "sync-", 5)) st->sync_state = name + 5;
+    else if (!strncmp(name, "elements-", 9)) st->elements = name + 9;
     else if (!strcmp(name, "usbdac")) st->usbdac_state = "streaming";
     else if (!strncmp(name, "usbdac-", 7)) st->usbdac_state = name + 7;
     else if (!strcmp(name, "btsink")) st->btsink_state = "waiting";
@@ -77,6 +79,7 @@ void debug_state_apply(PlayerUI *ui, const DebugState *st, int gpu) {
     if (st->trackinfo) player_ui_open_trackinfo(ui);
     if (st->sync_state) player_ui_debug_sync(ui, st->sync_state);
     if (st->lockscreen) player_ui_lock(ui);
+    if (st->elements) debug_elements_open(ui, st->elements);
 }
 
 GpuScene debug_state_want_scene(const DebugState *st) {
