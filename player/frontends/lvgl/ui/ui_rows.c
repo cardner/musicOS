@@ -24,6 +24,7 @@ static int line_h(const lv_font_t *font) {
 
 lv_obj_t *ui_line(lv_obj_t *parent, int x, int y, int w) {
     lv_obj_t *line = ui_obj_new(parent, x, y, w, 1);
+    lv_obj_remove_flag(line, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_bg_color(line, C_LINE_SOFT, 0);
     lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
     return line;

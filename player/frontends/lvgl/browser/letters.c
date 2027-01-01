@@ -259,9 +259,16 @@ void letters_tick(BrowserUI *b) {
     set_mark(b, section_at_top(b));
 }
 
+/* A part that is only looked at: the touch belongs to what is below it. */
+static lv_obj_t *part_new(lv_obj_t *parent, int x, int y, int w, int h) {
+    lv_obj_t *o = ui_obj_new(parent, x, y, w, h);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    return o;
+}
+
 static lv_obj_t *dot_new(lv_obj_t *parent, int section) {
-    lv_obj_t *d = ui_obj_new(parent, RAIL_X - DOT / 2,
-                             letter_y(section) - DOT / 2, DOT, DOT);
+    lv_obj_t *d = part_new(parent, RAIL_X - DOT / 2,
+                           letter_y(section) - DOT / 2, DOT, DOT);
     lv_obj_set_style_radius(d, DOT / 2, 0);
     lv_obj_set_style_bg_color(d, C_DISABLED, 0);
     lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
@@ -293,7 +300,7 @@ static void rail_create(BrowserUI *b) {
         lv_obj_set_width(l, 2 * RAIL_X);
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     }
-    x->mark = ui_obj_new(x->rail, RAIL_X - MARK / 2, 0, MARK, MARK);
+    x->mark = part_new(x->rail, RAIL_X - MARK / 2, 0, MARK, MARK);
     lv_obj_set_style_radius(x->mark, MARK / 2, 0);
     lv_obj_set_style_bg_color(x->mark, C_STRONG, 0);
     lv_obj_set_style_bg_opa(x->mark, LV_OPA_COVER, 0);
@@ -305,14 +312,14 @@ static void rail_create(BrowserUI *b) {
 void letters_create(BrowserUI *b) {
     LetterIndex *x = &b->letters;
     /* Leaves the rows at 35 % without the GPU scene. */
-    x->scrim = ui_obj_new(b->host, 0, 0, UI_SCREEN_W, UI_BODY_H);
+    x->scrim = part_new(b->host, 0, 0, UI_SCREEN_W, UI_BODY_H);
     lv_obj_add_flag(x->scrim, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_style_bg_color(x->scrim, C_BG, 0);
     lv_obj_set_style_bg_opa(x->scrim, 166, 0);
     ui_set_hidden(x->scrim, 1);
     rail_create(b);
 
-    x->bubble = ui_obj_new(b->host, BUBBLE_X, 0, BUBBLE, BUBBLE);
+    x->bubble = part_new(b->host, BUBBLE_X, 0, BUBBLE, BUBBLE);
     lv_obj_add_flag(x->bubble, LV_OBJ_FLAG_FLOATING);
     lv_obj_set_style_bg_color(x->bubble, C_ELEV, 0);
     lv_obj_set_style_bg_opa(x->bubble, LV_OPA_COVER, 0);

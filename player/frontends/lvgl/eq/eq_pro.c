@@ -93,6 +93,7 @@ static UiRow make_row(EqUI *ui, EqProView *v, int y, const char *title,
     };
     UiRow r = ui_row(v->list, y, ui->fonts, &p);
     *dot = ui_obj_new(r.row, UI_MARGIN, (r.h - ROW_DOT) / 2, ROW_DOT, ROW_DOT);
+    lv_obj_remove_flag(*dot, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_radius(*dot, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(*dot, C_ACCENT, 0);
     lv_obj_set_style_bg_opa(*dot, LV_OPA_COVER, 0);

@@ -145,6 +145,7 @@ void ui_list_row_create(UiListRowView *v, lv_obj_t *row, const UiFonts *f) {
     for (int i = 0; i < UI_LROW_TEXTS; i++)
         v->text[i] = ui_label_new(row, "", f->text_md, C_TEXT, 0, 0);
     v->line = ui_obj_new(row, 0, 0, 1, 1);
+    lv_obj_remove_flag(v->line, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_bg_opa(v->line, LV_OPA_COVER, 0);
 }
 

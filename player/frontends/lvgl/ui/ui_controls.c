@@ -130,6 +130,7 @@ void ui_slider_set_disabled(lv_obj_t *slider, int disabled) {
 
 lv_obj_t *ui_progress(lv_obj_t *parent, int x, int y, int w, int muted) {
     lv_obj_t *bar = lv_bar_create(parent);
+    lv_obj_remove_flag(bar, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_pos(bar, x, y);
     lv_obj_set_size(bar, w, muted ? 4 : 5);
     lv_bar_set_range(bar, 0, 1000);
