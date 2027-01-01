@@ -86,42 +86,58 @@ static void sd_row_cb(lv_event_t *e) {
 }
 #endif
 
+#define UMS_START_MS 12000   /* longest wait for the daemon to report it */
+
+/* The session screen is gone: back to where the user started it. */
+static void ums_ended(SettingsUI *s) {
+    s->ums_starting = 0;
+    if (s->ums_from_home) {
+        s->ums_from_home = 0;
+        settings_ui_back(s);
+    } else {
+        settings_ui_tick(s);
+    }
+}
+
+/* The daemon refuses to stop a session it is still setting up. */
+static int ums_still_starting(SettingsUI *s) {
+    if (s->ums_starting) show_toast(s, TR(STR_SET_STOR_UMS_PREPARING));
+    return s->ums_starting;
+}
+
 static void ums_stop_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
-    if (!s) return;
+    if (!s || ums_still_starting(s)) return;
     if (s->hooks.ums_stop && s->hooks.ums_stop(s->hooks.ctx) < 0) {
         show_toast(s, TR(STR_SET_STOR_UMS_STOP_ERR));
         return;
     }
     settings_ums_close_modal(s);
     show_toast(s, TR(STR_SET_STOR_UMS_STOPPED));
-    settings_ui_tick(s);
+    ums_ended(s);
 }
 
-static void ums_row_cb(lv_event_t *e) {
-    SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
-    if (!s) return;
+static void ums_open(SettingsUI *s) {
     SettingsStatus *st = &s->status;
     /* Only starting needs a cable; a running session can always be stopped. */
     if (st->ums_active) {
         settings_ums_show_modal(s);
         return;
     }
-    if (!st->usb_present) {
-        show_toast(s, TR(STR_SET_STOR_UMS_NO_USB));
-        return;
-    }
-    if (!st->ums_supported) {
-        show_toast(s, TR(STR_SET_STOR_UMS_UNSUP));
-        return;
-    }
-    if (!s->hooks.ums_start) {
-        show_toast(s, TR(STR_UNAVAILABLE));
+    if (!st->usb_present || !st->ums_supported || st->scanning ||
+        !s->hooks.ums_start) {
+        show_toast(s, TR(!st->usb_present ? STR_SET_STOR_UMS_NO_USB
+                         : !st->ums_supported ? STR_SET_STOR_UMS_UNSUP
+                         : st->scanning ? STR_SET_STOR_SCAN_BUSY
+                                        : STR_UNAVAILABLE));
         return;
     }
     char note[160] = "";
     int rc = s->hooks.ums_start(s->hooks.ctx, note, sizeof note);
     if (rc == 1) {
+        /* The daemon accepted it and needs a few seconds; until it reports the
+         * session, "not active" must not close the screen again. */
+        s->ums_starting = 1;
         st->ums_active = 1;
         settings_ums_show_modal(s);
         /* A degraded session (internal LUN read-only) must say so: the plain
@@ -130,7 +146,7 @@ static void ums_row_cb(lv_event_t *e) {
             char loc[160];
             show_toast(s, i18n_localize(note, loc, sizeof(loc)));
         } else {
-            show_toast(s, TR(STR_SET_STOR_UMS_SHARED));
+            show_toast(s, TR(STR_SET_STOR_UMS_PREPARING));
         }
     } else if (rc == 0) {
         show_toast(s, TR(STR_SET_STOR_UMS_PREPARING));
@@ -138,6 +154,20 @@ static void ums_row_cb(lv_event_t *e) {
         show_toast(s, TR(STR_SET_STOR_UMS_START_ERR));
     }
     settings_ui_tick(s);
+}
+
+static void ums_row_cb(lv_event_t *e) {
+    SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
+    if (!s) return;
+    s->ums_from_home = 0;
+    ums_open(s);
+}
+
+void settings_ui_ums_from_home(SettingsUI *s) {
+    if (!s || !s->visible) return;
+    s->ums_from_home = 1;
+    ums_open(s);
+    if (!s->ums_modal && s->ums_from_home) ums_ended(s);   /* refused */
 }
 
 void settings_ums_show_modal(SettingsUI *s) {
@@ -192,13 +222,14 @@ int settings_ui_ums_modal_active(const SettingsUI *s) {
 
 int settings_ums_back(SettingsUI *s) {
     if (!s || !s->ums_modal) return 0;
+    if (ums_still_starting(s)) return 1;
     if (s->hooks.ums_stop && s->hooks.ums_stop(s->hooks.ctx) < 0) {
         show_toast(s, TR(STR_SET_STOR_UMS_STOP_ERR));
         return 1;
     }
     settings_ums_close_modal(s);
     show_toast(s, TR(STR_SET_STOR_UMS_STOPPED));
-    settings_ui_tick(s);
+    ums_ended(s);
     return 1;
 }
 
@@ -783,8 +814,20 @@ void refresh_usb(SettingsUI *s) {
                                     disabled ? C_DIM : C_DIM, 0);
         lv_obj_set_state(s->pg.storage.ums.row, LV_STATE_DISABLED, disabled);
     }
-    if (s->ums_modal && !s->ums_preview && !st->ums_active)
+    if (s->ums_starting && st->ums_active) {
+        s->ums_starting = 0;
+        show_toast(s, TR(STR_SET_STOR_UMS_SHARED));
+    } else if (s->ums_starting && lv_tick_elaps(s->ums_modal_ms) > UMS_START_MS) {
         settings_ums_close_modal(s);
+        show_toast(s, TR(STR_SET_STOR_UMS_START_ERR));
+        ums_ended(s);
+        return;
+    }
+    if (s->ums_modal && !s->ums_preview && !st->ums_active && !s->ums_starting) {
+        settings_ums_close_modal(s);
+        ums_ended(s);
+        return;
+    }
     /* A cable pull leaves the card unmounted; put the player back into its
      * normal adb + SD state instead of waiting for a button on a dead link. */
     if (s->ums_modal && !s->ums_preview && !st->usb_present &&
@@ -792,5 +835,6 @@ void refresh_usb(SettingsUI *s) {
         if (s->hooks.ums_stop) (void)s->hooks.ums_stop(s->hooks.ctx);
         settings_ums_close_modal(s);
         show_toast(s, TR(STR_SET_STOR_UMS_UNPLUGGED));
+        ums_ended(s);
     }
 }
