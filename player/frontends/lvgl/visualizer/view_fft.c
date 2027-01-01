@@ -58,11 +58,11 @@ void vis_fft_build(Visualizer *v) {
 }
 
 void vis_fft_draw(Visualizer *v, const int16_t *pcm, int frames,
-                  int channels, int rate) {
+                  int channels, int rate, double dt) {
     if (!v || !v->full_open) return;
     VisCanvas *c = &v->canvas;
     vis_spectrum_set_rate(&v->spectrum, rate);
-    vis_spectrum_process(&v->spectrum, pcm, frames, channels);
+    vis_spectrum_process(&v->spectrum, pcm, frames, channels, dt);
 
     vis_canvas_fill_vgradient(c, 0, 0, UI_SCREEN_W, UI_SCREEN_H, C_ELEV_RGB,
                               C_BG_RGB);

@@ -410,7 +410,7 @@ static void vis_frame(Visualizer *v, double dt) {
 
     switch (v->mode) {
     case VIS_MODE_FFT:
-        vis_fft_draw(v, v->pcm, frames, channels, rate);
+        vis_fft_draw(v, v->pcm, frames, channels, rate, dt);
         break;
     case VIS_MODE_TAPE:
         vis_tape_draw(v, v->pcm, frames, channels, rate, dt);

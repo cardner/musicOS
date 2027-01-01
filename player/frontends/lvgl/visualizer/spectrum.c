@@ -11,6 +11,13 @@
 
 #define VIS_PI 3.14159265358979323846
 
+/* How the bars follow the sound: time constants in seconds, and the fall of a
+ * peak mark in dB per second. */
+#define RISE_S 0.030
+#define FALL_S 0.260
+#define PEAK_DROP_DB_S 24.0
+#define FIRST_FRAME_S 0.033
+
 static double amp_to_db(double amp) {
     if (amp < 1e-7) amp = 1e-7;
     double db = 20.0 * log10(amp);
@@ -101,8 +108,12 @@ static void fft(float *re, float *im, int n) {
 }
 
 void vis_spectrum_process(VisSpectrum *s, const int16_t *pcm, int frames,
-                          int channels) {
+                          int channels, double dt) {
     if (!s) return;
+    if (dt <= 0.0) dt = FIRST_FRAME_S;
+    const float rise = (float)(1.0 - exp(-dt / RISE_S));
+    const float fall = (float)(1.0 - exp(-dt / FALL_S));
+    const float drop = (float)(dt * PEAK_DROP_DB_S);
     if (!s->ready) build_bins(s);
     if (channels < 1) channels = 1;
 
@@ -159,14 +170,12 @@ void vis_spectrum_process(VisSpectrum *s, const int16_t *pcm, int frames,
                 best = s->mag[b] + (s->mag[b + 1] - s->mag[b]) * frac;
             }
             double amp = best * norm;
-            if (amp > s->band_amp[i])
-                s->band_amp[i] = (float)(amp * 0.65 + s->band_amp[i] * 0.35);
-            else
-                s->band_amp[i] = (float)(s->band_amp[i] * 0.88 + amp * 0.12);
+            s->band_amp[i] += ((float)amp - s->band_amp[i]) *
+                              (amp > s->band_amp[i] ? rise : fall);
             double db = amp_to_db(s->band_amp[i]);
             if (db > s->band_peak_db[i]) s->band_peak_db[i] = (float)db;
             else {
-                s->band_peak_db[i] -= 0.8f;
+                s->band_peak_db[i] -= drop;
                 if (s->band_peak_db[i] < -60.0f) s->band_peak_db[i] = -60.0f;
             }
         }
@@ -182,8 +191,8 @@ void vis_spectrum_process(VisSpectrum *s, const int16_t *pcm, int frames,
         }
     } else {
         for (int i = 0; i < VIS_FFT_BANDS; i++) {
-            s->band_amp[i] *= 0.88f;
-            s->band_peak_db[i] -= 0.8f;
+            s->band_amp[i] -= s->band_amp[i] * fall;
+            s->band_peak_db[i] -= drop;
             if (s->band_peak_db[i] < -60.0f) s->band_peak_db[i] = -60.0f;
         }
         s->peak_hz = 0.0;

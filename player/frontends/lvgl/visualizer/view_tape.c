@@ -140,18 +140,21 @@ void vis_tape_draw(Visualizer *v, const int16_t *pcm, int frames,
 
     VisLevels lv;
     vis_pcm_levels(pcm, frames, channels, &lv);
+    /* By time, not by frame, so 30 and 60 fps look the same. */
+    const double step = dt > 0.0 ? dt : 0.033;
+    const double rise = 1.0 - exp(-step / 0.048);
     for (int ch = 0; ch < 2; ch++) {
         double target = v->info.playing ? vis_lin_to_db(lv.rms[ch]) : -60.0;
         if (target > v->tape.level_db[ch])
-            v->tape.level_db[ch] += (float)((target - v->tape.level_db[ch]) * 0.5);
+            v->tape.level_db[ch] += (float)((target - v->tape.level_db[ch]) * rise);
         else {
-            v->tape.level_db[ch] -= 1.2f;
+            v->tape.level_db[ch] -= (float)(step * 36.0);
             if (v->tape.level_db[ch] < -60.0f) v->tape.level_db[ch] = -60.0f;
         }
         double tp = v->info.playing ? vis_lin_to_db(lv.peak[ch]) : -60.0;
         if (tp > v->tape.peak_hold_db[ch]) v->tape.peak_hold_db[ch] = (float)tp;
         else {
-            v->tape.peak_hold_db[ch] -= 0.7f;
+            v->tape.peak_hold_db[ch] -= (float)(step * 21.0);
             if (v->tape.peak_hold_db[ch] < -60.0f)
                 v->tape.peak_hold_db[ch] = -60.0f;
         }

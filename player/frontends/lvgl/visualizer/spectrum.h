@@ -42,9 +42,13 @@ void vis_spectrum_init(VisSpectrum *s, int sample_rate);
 void vis_spectrum_reset(VisSpectrum *s);
 void vis_spectrum_set_rate(VisSpectrum *s, int sample_rate);
 /* Consumes the newest window of interleaved PCM.  `frames` may be 0: the bars
- * then decay and the peak readout clears, which is what pause/stop uses. */
+ * then decay and the peak readout clears, which is what pause/stop uses.
+ *
+ * `dt` is the time since the previous call, in seconds.  Bars and peak marks
+ * move by time, so they look the same at 30 and 60 fps.  dt <= 0 (the first
+ * frame) counts as one 30 fps frame. */
 void vis_spectrum_process(VisSpectrum *s, const int16_t *pcm, int frames,
-                          int channels);
+                          int channels, double dt);
 
 double vis_spectrum_band_db(const VisSpectrum *s, int band);
 double vis_spectrum_band_peak_db(const VisSpectrum *s, int band);

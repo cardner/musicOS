@@ -404,6 +404,8 @@ int vis_gpu_fft_frame(Visualizer *v, double now)
      * 60 Hz; 33 ms is the same 30 fps cap as the software path. */
     double period = v->options.high_fps ? 16.0 : 33.0;
     if (now - g_last_draw < period) return 0;
+    double dt = g_last_draw > 0.0 ? (now - g_last_draw) / 1000.0 : 0.0;
+    if (dt > 0.12) dt = 0.12;
     g_last_draw = now;
 
     int frames = 0;
@@ -422,7 +424,7 @@ int vis_gpu_fft_frame(Visualizer *v, double now)
     }
     hist_append(v->pcm, frames, channels);
     vis_spectrum_set_rate(&v->spectrum, rate);
-    vis_spectrum_process(&v->spectrum, g_hist, HIST_FRAMES, 2);
+    vis_spectrum_process(&v->spectrum, g_hist, HIST_FRAMES, 2, dt);
 
     char stat[96];
     if (!v->info.playing) {

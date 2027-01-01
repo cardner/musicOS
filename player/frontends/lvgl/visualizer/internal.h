@@ -123,7 +123,7 @@ void vis_scope_draw(Visualizer *v, const int16_t *pcm, int frames,
 /* ---- view_fft.c ---- */
 void vis_fft_build(Visualizer *v);
 void vis_fft_draw(Visualizer *v, const int16_t *pcm, int frames,
-                  int channels, int rate);
+                  int channels, int rate, double dt);
 
 /* ---- gpu_fft.c ---- */
 int  vis_gpu_fft_init(Visualizer *v);
