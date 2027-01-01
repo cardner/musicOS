@@ -161,7 +161,7 @@ Request parameters: `protocol_version: 2` (integer, must equal `2`), `client` (s
 | `airplay.scan` | W | Trigger mDNS `_airplay._tcp.local.` discovery |
 | `airplay.connect` | W | Connect to AirPlay receiver (`id`, optional `pin` never echoed or logged) |
 | `airplay.disconnect` | W | Disconnect AirPlay session and restore onboard output |
-| `web.get` | R | Web/MCP service status (mode, running state, URLs, pairing code, pending confirm, active lease) |
+| `web.get` | R | Web/MCP service status (mode, running state, URLs, pairing code, pending confirm, active lease, `sync_progress`) |
 | `web.set_mode` | W | Set exposure mode (`off` / `lan` / `tunnel`; `primary` / `controller` only) |
 | `web.set_high_security` | W | Toggle High Security confirmation mode (`on: 0\|1`, default `1`; `primary` / `controller` only) |
 | `web.pair_start` | W | Generate 8-digit one-time browser pairing code (5 min TTL; `primary` / `controller` only) |
@@ -171,6 +171,7 @@ Request parameters: `protocol_version: 2` (integer, must equal `2`), `client` (s
 | `web.revoke_all` | W | Revoke all browser sessions and agent tokens, also while the web service is off or starting (`primary` / `controller` only) |
 | `web.lease` | R* | Renew or release temporary `power_inhibit_mem` lease (`ttl_s: 0..600`; `webd` role only) |
 | `web.quiesce_ack` | R* | Acknowledge storage quiesce and handle release (`quiesce_id`; `webd` role only) |
+| `web.sync_progress` | R* | Replace the progress of the current sync session: `state` (`""` / `syncing` / `done` / `stopped`), `name`, `quiet`, `files`, `files_total`, `bytes`, `bytes_total`, `file`, `folder`, `file_bytes`, `file_size` (`webd` role only; [RFC-0009](rfcs/0009-sync-progress-screen.md)) |
 | `btsink.get` | R | Bluetooth A2DP Receiver status |
 | `btsink.set` | W | Toggle Bluetooth Receiver or select codec |
 | `btsink.forget` | W | Remove paired receiver peer (`address`) |

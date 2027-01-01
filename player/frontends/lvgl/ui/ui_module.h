@@ -16,6 +16,11 @@
 enum { BT_TARGET_SOURCE = 0, BT_TARGET_SINK = 1 };
 
 void apply_track(PlayerUI *ui);
+/* Hands the screen back to LVGL before a full-screen overlay opens. */
+void ui_release_scenes(PlayerUI *ui);
+/* ui_sync.c */
+int ui_sync_reopen(PlayerUI *ui);
+void ui_sync_tick(PlayerUI *ui);
 void ui_core_bind(PlayerUI *ui);
 int volume_get_cb(void *ctx);
 void volume_set_cb(void *ctx, int value);

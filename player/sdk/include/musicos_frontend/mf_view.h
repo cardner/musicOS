@@ -319,6 +319,22 @@ typedef struct MfAirplayView {
     char error[MF_MAX_EXT_ERROR];
 } MfAirplayView;
 
+/* What a sync app copies to this device now, or did last (RFC-0009).
+ * state: "" (none) | "syncing" | "done" | "stopped" (ended early). */
+typedef struct MfSyncProgress {
+    char state[16];
+    char name[128];
+    bool quiet;                     /* nothing arrived for a while */
+    int32_t files;
+    int32_t files_total;            /* 0 = the app did not say */
+    int64_t bytes;                  /* with the received part of the files */
+    int64_t bytes_total;            /* 0 = the app did not say */
+    char file[128];                 /* arriving now; "" between files */
+    char folder[128];
+    int64_t file_bytes;
+    int64_t file_size;
+} MfSyncProgress;
+
 /* Web / MCP HTTP service state (web.get + web.changed, ADR-0103). */
 typedef struct MfWebView {
     bool present;
@@ -347,6 +363,7 @@ typedef struct MfWebView {
     int32_t lease_remaining_s;
     bool quiescing;
     char error[128];
+    MfSyncProgress sync_progress;
 } MfWebView;
 
 typedef struct MfBtSinkPeer {

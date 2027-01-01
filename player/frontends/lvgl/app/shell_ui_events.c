@@ -209,6 +209,7 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
         player_ui_sync_view(&g_ui);
         if (g_mf) {
             sync_web_confirm_modal(&mf_view(g_mf)->web);
+            player_ui_sync_progress(&g_ui);
             shell_sync_bt_addon_modal(&mf_view(g_mf)->bt);
             shell_sync_dsp_addon_modal(mf_dsp_view(g_mf));
             periph_shell_prefs_register(&g_ui);
@@ -310,6 +311,7 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
             player_ui_set_airplay_indicator(&g_ui, v->airplay.connected ? 1 : 0);
         } else if (ev->u.ext.domain == MF_EXT_WEB && g_mf) {
             sync_web_confirm_modal(&mf_view(g_mf)->web);
+            player_ui_sync_progress(&g_ui);
         } else if (ev->u.ext.domain == MF_EXT_REGION) {
             shell_region_apply();
         } else if (ev->u.ext.domain == MF_EXT_OPT_USAGE && g_ui.settings) {

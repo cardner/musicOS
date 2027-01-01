@@ -14,12 +14,13 @@ mod rpc_bridge;
 mod rpc_client;
 mod smoke;
 mod sync;
+mod sync_progress;
 mod uploads;
 mod webui;
 
 use std::net::SocketAddr;
 use std::process::ExitCode;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -34,6 +35,7 @@ use crate::media::MediaService;
 use crate::ratelimit::RateLimiter;
 use crate::rpc_bridge::RpcHandle;
 use crate::sync::SyncCoordinator;
+use crate::sync_progress::SyncProgress;
 use crate::uploads::UploadManager;
 
 fn main() -> ExitCode {
@@ -129,6 +131,8 @@ async fn async_main(cfg: Config) -> ExitCode {
         media,
         uploads: Mutex::new(UploadManager::default()),
         sync: Mutex::new(SyncCoordinator::default()),
+        sync_progress: Mutex::new(SyncProgress::default()),
+        rpc_link: AtomicU64::new(0),
         web_root: cfg.web_root.clone(),
     });
 
@@ -171,6 +175,11 @@ async fn async_main(cfg: Config) -> ExitCode {
             }
         });
     }
+
+    tokio::spawn(sync_progress::publish_loop(
+        Arc::clone(&state),
+        shutdown_rx.clone(),
+    ));
 
     let router = build_router(state);
 
@@ -231,6 +240,7 @@ async fn wait_for_shutdown_signal() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     use axum::body::Body;
     use axum::http::{Method, Request, StatusCode, header};
     use http_body_util::BodyExt;
@@ -265,6 +275,8 @@ mod tests {
             media: MediaService::new(internal_root, sd_root),
             uploads: Mutex::new(UploadManager::default()),
             sync: Mutex::new(SyncCoordinator::default()),
+            sync_progress: Mutex::new(SyncProgress::default()),
+            rpc_link: AtomicU64::new(0),
             web_root: dir.join("web"),
         })
     }
@@ -1589,7 +1601,7 @@ mod tests {
                         .header(header::HOST, "127.0.0.1:8080")
                         .header(header::AUTHORIZATION, &authz)
                         .header(header::CONTENT_TYPE, "application/json")
-                        .body(Body::from(r#"{"root":"sd","label":"beets"}"#))
+                        .body(Body::from(r#"{"root":"sd","label":"beets","total_files":1,"total_bytes":10}"#))
                         .unwrap(),
                 )
                 .await
@@ -1615,6 +1627,10 @@ mod tests {
                 .unwrap();
             assert_eq!(up.status(), StatusCode::CREATED);
             assert_eq!(scan_calls.load(Ordering::SeqCst), 0);
+            let shown = sync_progress::current(&state).0;
+            assert_eq!(shown["state"], "syncing");
+            assert_eq!((&shown["files"], &shown["files_total"]), (&json!(1), &json!(1)));
+            assert_eq!((&shown["bytes"], &shown["bytes_total"]), (&json!(10), &json!(10)));
 
             let commit = app
                 .clone()
@@ -1633,6 +1649,7 @@ mod tests {
             let cj = body_json(commit).await;
             assert_eq!(cj["mutated_files"], 1);
             assert_eq!(cj["scan_triggered"], true);
+            assert_eq!(sync_progress::current(&state).0["state"], "done");
             assert_eq!(scan_calls.load(Ordering::SeqCst), 1);
 
             // 3. Playlists CRUD + musicosd library.playlist_refresh.

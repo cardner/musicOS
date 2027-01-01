@@ -239,6 +239,8 @@ async fn run_session(
     if let Some(res) = init_resp.get("result") {
         apply_web_snapshot(state, res);
     }
+    // A new connection: musicosd has to be told about a running sync again.
+    state.rpc_link.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 
     let mut pending_confirm: HashMap<u64, oneshot::Sender<Result<(), RpcBridgeError>>> =
         HashMap::new();

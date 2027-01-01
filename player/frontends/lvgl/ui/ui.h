@@ -11,6 +11,7 @@
 #include "shared/power.h"
 #include "shared/display_config.h"
 #include "musicos_frontend/mf_types.h"
+#include "musicos_frontend/mf_view.h"
 
 
 struct SettingsUI;
@@ -114,6 +115,19 @@ typedef struct {
     /* Minimalist wake lock screen overlay (page/lockscreen.c). */
     struct LockScreen *lockscreen;
     int lockscreen_enabled;
+
+    /* Progress of a wireless sync (ui_sync.c, page/sync_screen.c). */
+    struct {
+        struct SyncScreen *screen;  /* NULL until the first sync */
+        int stage;                  /* UiSyncStage */
+        int hidden;                 /* closed by the user for this sync */
+        int part;                   /* permille of the running copy; -1 = not known */
+        int ended;                  /* end the user has not closed yet, or 0 */
+        int end_part;
+        MfSyncProgress end;         /* its numbers; the player may forget them */
+        int scan_wait_s;            /* seconds since the copy ended */
+        int scan_seen;
+    } sync;
     int battery_pct_visible;
 
     /* Lazy full-screen settings overlay (settings/).  It owns its own page
@@ -257,6 +271,9 @@ void player_ui_open_usbdac(PlayerUI *ui);
 void player_ui_open_eq(PlayerUI *ui);
 /* Deterministic --dump entry: eq|eq-simple|eq-pro|eq-pro-detail|-pro-preamp. */
 void player_ui_debug_eq(PlayerUI *ui, const char *state);
+/* Follows MfView; shows, updates or closes the sync screen. */
+void player_ui_sync_progress(PlayerUI *ui);
+void player_ui_debug_sync(PlayerUI *ui, const char *state);
 /* Main-menu 可视化.  Opens the mode chooser; picking a mode enters a
  * full-screen layer with no controls.  Touch double-tap exits. */
 void player_ui_open_visualizer(PlayerUI *ui);

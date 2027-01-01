@@ -40,6 +40,7 @@
 #include "frontends/lvgl/page/lockscreen.h"
 #include "power_ui.h"
 #include "frontends/lvgl/ui/web_confirm_ui.h"
+#include "frontends/lvgl/page/sync_screen.h"
 #include "frontends/lvgl/ui/bt_addon_ui.h"
 #include "frontends/lvgl/ui/dsp_addon_ui.h"
 #include "frontends/lvgl/ui/cover_thumbs.h"
@@ -107,6 +108,7 @@ int home_gpu_wanted(PlayerUI *ui, double now_ms)
      * prompt, so the screen looks frozen and the buttons cannot be hit. */
     if (ui->bt_prompt) return 0;
     if (lockscreen_is_open(ui->lockscreen)) return 0;
+    if (sync_screen_is_open(ui->sync.screen)) return 0;
     if (web_confirm_ui_is_open(ui->web_confirm)) return 0;
     if (bt_addon_ui_is_open(ui->bt_addon)) return 0;
     if (dsp_addon_ui_is_open(ui->dsp_addon)) return 0;
@@ -333,6 +335,7 @@ void player_ui_gpu_poll(PlayerUI *ui, double now_ms) {
      * overlay_tex's 10 Hz full-screen software snapshot. */
     int pop_open = volume_pop_is_open(ui->volume_pop) ||
                    lockscreen_is_open(ui->lockscreen) ||
+                   sync_screen_is_open(ui->sync.screen) ||
                    web_confirm_ui_is_open(ui->web_confirm) ||
                    bt_addon_ui_is_open(ui->bt_addon) ||
                    dsp_addon_ui_is_open(ui->dsp_addon);

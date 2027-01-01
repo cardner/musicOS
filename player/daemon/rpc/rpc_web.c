@@ -5,12 +5,13 @@
  *   - User/UI management (`web.set_mode`, `web.set_high_security`,
  *     `web.pair_start/stop`, `web.confirm_decide`, `web.revoke_all`) is
  *     permitted ONLY for `primary` / `controller` — NEVER `webd`.
- *   - Service callbacks (`web.lease`, `web.confirm_request`, `web.quiesce_ack`)
- *     are permitted ONLY for `webd` (verified via SO_PEERCRED).
+ *   - Service callbacks (`web.lease`, `web.confirm_request`, `web.quiesce_ack`,
+ *     `web.sync_progress`) are permitted ONLY for `webd` (verified via SO_PEERCRED).
  */
 #define _GNU_SOURCE
 #include "daemon/rpc/rpc_internal.h"
 #include "daemon/web/backend.h"
+#include "daemon/web/sync_progress.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -49,6 +50,7 @@ static void write_snapshot_obj(JsonWriter *out, const WebSnapshot *s) {
     json_int(out, "lease_remaining_s", s->lease_remaining_s);
     json_int(out, "quiescing", s->quiescing);
     json_str(out, "error", s->error);
+    web_sync_progress_write(out);
     json_obj_close(out);
 }
 
@@ -56,7 +58,7 @@ void rpc_web_emit_changed(RpcServer *srv) {
     if (!srv) return;
     WebSnapshot snap;
     web_backend_snapshot(&snap);
-    char doc[1536];
+    char doc[3072];
     JsonWriter w;
     json_init(&w, doc, sizeof(doc));
     write_snapshot_obj(&w, &snap);
@@ -296,6 +298,22 @@ static int m_web_quiesce_ack(RpcServer *srv, RpcClient *c,
     return 0;
 }
 
+/* What an app copies now, from musicos-webd (RFC-0009). */
+static int m_web_sync_progress(RpcServer *srv, RpcClient *c,
+                               const JsonVal *params, JsonWriter *out,
+                               const char **code, const char **msg) {
+    if (require_webd_role(c, code, msg) != 0) return -1;
+    if (web_sync_progress_update(params) != 0) {
+        fail(code, msg, "BAD_PARAMS", "invalid sync progress");
+        return -1;
+    }
+    rpc_web_emit_changed(srv);
+    json_obj_open(out, NULL);
+    json_bool(out, "ok", 1);
+    json_obj_close(out);
+    return 0;
+}
+
 const RpcMethod rpc_web_methods[] = {
     { "web.get",               m_web_get },
     { "web.set_mode",          m_web_set_mode },
@@ -307,5 +325,6 @@ const RpcMethod rpc_web_methods[] = {
     { "web.revoke_all",        m_web_revoke_all },
     { "web.lease",             m_web_lease },
     { "web.quiesce_ack",       m_web_quiesce_ack },
+    { "web.sync_progress",     m_web_sync_progress },
     { NULL, NULL },
 };

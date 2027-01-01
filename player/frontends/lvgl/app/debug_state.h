@@ -33,6 +33,7 @@ typedef struct {
     int volume_pop;
     int trackinfo;
     int lockscreen;
+    const char *sync_state;
     /* --audio-file; the in-process dump can substitute one track. */
     const char *audio_file;
 } DebugState;

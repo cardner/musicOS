@@ -24,6 +24,8 @@ LockScreen *lockscreen_create(lv_obj_t *parent, const UiFonts *fonts,
                               const LockScreenHooks *hooks);
 void lockscreen_show(LockScreen *ls);
 void lockscreen_hide(LockScreen *ls);
+/* Back above an overlay that was opened under the lock screen. */
+void lockscreen_raise(LockScreen *ls);
 int  lockscreen_is_open(const LockScreen *ls);
 
 /* 1 Hz: refreshes time and date labels when visible. */

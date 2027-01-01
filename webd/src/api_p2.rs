@@ -23,6 +23,7 @@ use crate::http::{
 };
 use crate::media::{MAX_SINGLE_PUT_BYTES, MediaError, RootKind, hex_encode, random_hex_id};
 use crate::playlists;
+use crate::sync_progress;
 use crate::sync::{
     SYNC_LEASE_TTL_S, SyncError, SyncPlanRequest, UPLOAD_LEASE_TTL_S, compute_sync_plan,
 };
@@ -177,11 +178,16 @@ fn ensure_upload_root(auth: &UploadAuthContext, target_root: RootKind) -> Result
 fn record_file_mutation(state: &AppState, sync_id: Option<&str>, ctx: &AuthContext) {
     let mut sync = state.sync.lock().unwrap();
     let in_batch = sync.record_mutation(sync_id, &ctx.session_id);
+    state.sync_progress.lock().unwrap().touch(sync_id);
     if in_batch {
         sync.mark_lease_held(true);
         drop(sync);
         state.rpc_handle().set_lease(SYNC_LEASE_TTL_S);
     }
+}
+
+fn file_done(state: &AppState, sync_id: Option<&str>, size: u64) {
+    state.sync_progress.lock().unwrap().file_done(sync_id, size);
 }
 
 /* ---- Storage --------------------------------------------------------- */
@@ -572,6 +578,7 @@ pub async fn put_file_small(
     }
 
     record_file_mutation(&state, effective_sync_id.as_deref(), ctx);
+    file_done(&state, effective_sync_id.as_deref(), written);
     (
         StatusCode::CREATED,
         axum::Json(json!({
@@ -747,6 +754,7 @@ pub async fn post_upload_create(
     );
     match res {
         Ok(info) => {
+            state.sync_progress.lock().unwrap().touch(info.sync_id.as_deref());
             renew_lease(&state, UPLOAD_LEASE_TTL_S);
             (StatusCode::CREATED, axum::Json(info)).into_response()
         }
@@ -811,6 +819,7 @@ pub async fn patch_upload_chunk(
     };
     match res {
         Ok(info) => {
+            state.sync_progress.lock().unwrap().touch(info.sync_id.as_deref());
             renew_lease(&state, UPLOAD_LEASE_TTL_S);
             (StatusCode::OK, axum::Json(info)).into_response()
         }
@@ -842,6 +851,7 @@ pub async fn post_upload_complete(
     match res {
         Ok(done) => {
             record_file_mutation(&state, done.sync_id.as_deref(), &auth.ctx);
+            file_done(&state, done.sync_id.as_deref(), done.size);
             (StatusCode::OK, axum::Json(done)).into_response()
         }
         Err(e) => upload_err_resp(e),
@@ -956,6 +966,11 @@ pub struct SyncBeginBody {
     pub root: Option<String>,
     #[serde(default)]
     pub label: Option<String>,
+    /// What the app is going to copy, for the progress on the device.
+    #[serde(default)]
+    pub total_files: Option<u64>,
+    #[serde(default)]
+    pub total_bytes: Option<u64>,
 }
 
 pub async fn post_sync_begin(
@@ -986,11 +1001,14 @@ pub async fn post_sync_begin(
     if let Err(e) = state.media.ensure_writable_and_space(root, 0) {
         return media_err_resp(e);
     }
-    let res = state
-        .sync
-        .lock()
-        .unwrap()
-        .begin(&ctx.session_id, root, req.label.as_deref());
+    let res = {
+        let mut sync = state.sync.lock().unwrap();
+        let res = sync.begin(&ctx.session_id, root, req.label.as_deref());
+        if let Ok(info) = &res {
+            sync_progress::begun(&state, info, &ctx, req.total_files, req.total_bytes);
+        }
+        res
+    };
     match res {
         Ok(info) => {
             renew_lease(&state, SYNC_LEASE_TTL_S);
@@ -1029,7 +1047,8 @@ pub async fn post_sync_commit(
     if let Err(r) = check_not_quiescing(&state) {
         return r;
     }
-    let info = match state.sync.lock().unwrap().commit(&sync_id, &ctx.session_id) {
+    let ended = sync_progress::commit(&state, &sync_id, &ctx.session_id);
+    let info = match ended {
         Ok(i) => i,
         Err(e) => return sync_err_resp(e),
     };
@@ -1060,7 +1079,8 @@ pub async fn delete_sync_cancel(
         Ok(c) => c,
         Err(r) => return r,
     };
-    let info = match state.sync.lock().unwrap().cancel(&sync_id, &ctx.session_id) {
+    let ended = sync_progress::cancel(&state, &sync_id, &ctx.session_id);
+    let info = match ended {
         Ok(i) => i,
         Err(e) => return sync_err_resp(e),
     };

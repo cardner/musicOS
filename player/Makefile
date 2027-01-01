@@ -170,7 +170,7 @@ CORESRCS := \
 	daemon/bt/backend.c daemon/bt/ops.c daemon/bt/snapshot.c daemon/bt/prefs.c daemon/bt/addon.c \
 	daemon/wifi/backend.c daemon/wifi/ops.c daemon/wifi/wpa_ctrl.c daemon/wifi/prefs.c \
 	daemon/airplay/backend.c daemon/airplay/ipc.c \
-	daemon/web/backend.c daemon/web/revoke.c \
+	daemon/web/backend.c daemon/web/sync_progress.c daemon/web/revoke.c \
 	daemon/btsink/backend.c daemon/btsink/buffer.c \
 	daemon/usbdac/backend.c daemon/usbdac/uac_gadget.c daemon/usbdac/uac_guard.c \
 	daemon/usbdac/uac_stream.c daemon/usbdac/uac_events.c \
@@ -363,7 +363,8 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/page/volume.c frontends/lvgl/page/playlist.c \
                  frontends/lvgl/page/statusbar.c frontends/lvgl/page/cover.c \
                  frontends/lvgl/page/nowplaying.c frontends/lvgl/page/trackinfo.c \
-                 frontends/lvgl/page/lockscreen.c \
+                 frontends/lvgl/page/lockscreen.c frontends/lvgl/page/sync_screen.c \
+                 frontends/lvgl/ui/ui_sync.c \
                  frontends/lvgl/page/quick.c frontends/lvgl/page/mini.c \
                  frontends/lvgl/page/toast.c frontends/lvgl/page/home_tiles.c frontends/lvgl/page/pull.c \
                  frontends/lvgl/app/indev_lvgl.c \

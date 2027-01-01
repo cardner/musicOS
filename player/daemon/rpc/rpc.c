@@ -194,6 +194,7 @@ static int rpc_method_allowed_for_webd(const char *method) {
         "storage.get",        "wifi.get",            "power.battery",
         "artwork.resolve",    "web.get",             "web.pair_stop",
         "web.lease",          "web.confirm_request", "web.quiesce_ack",
+        "web.sync_progress",
         /* Device tuning & configuration (PEQ, audio/playback settings, power, display). */
         "eq.get",             "eq.set_band",         "eq.set_preamp",
         "eq.set_curve",       "eq.apply",            "eq.restore",

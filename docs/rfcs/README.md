@@ -30,3 +30,4 @@ Skip RFCs for routine bug fixes, internal refactors, or single-frontend visual a
 | [0004](0004-generic-dsp-providers.md) | Generic Audio DSP Providers | Implemented |
 | [0006](0006-large-libraries.md) | Libraries of up to 50,000 Tracks | Implemented |
 | [0007](0007-queue-origin.md) | Reading Back Where the Queue Was Started | Draft |
+| [0009](0009-sync-progress-screen.md) | Sync Progress on the Device | Draft |

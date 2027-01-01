@@ -99,9 +99,36 @@ pub struct UploadManager {
     sessions: HashMap<String, UploadSession>,
 }
 
+/// The file that is arriving in a sync session, for the device's screen.
+#[derive(Debug, Clone, Default)]
+pub struct UploadProgress {
+    pub path: String,
+    pub offset: u64,
+    pub size: u64,
+    /// Of all files that are arriving in the session.
+    pub received: u64,
+}
+
 impl UploadManager {
     pub fn active_count(&self) -> usize {
         self.sessions.len()
+    }
+
+    pub fn progress(&self, sync_id: &str) -> UploadProgress {
+        let of_sync = || {
+            self.sessions
+                .values()
+                .filter(|s| s.sync_id.as_deref() == Some(sync_id))
+        };
+        let Some(latest) = of_sync().max_by_key(|s| s.last_activity) else {
+            return UploadProgress::default();
+        };
+        UploadProgress {
+            path: latest.resolved.virtual_path.clone(),
+            offset: latest.offset,
+            size: latest.expected_size,
+            received: of_sync().map(|s| s.offset).sum(),
+        }
     }
 
     pub fn ensure_sync_binding(
