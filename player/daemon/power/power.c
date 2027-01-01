@@ -490,6 +490,18 @@ int power_mem_inhibited(const Power *p) {
     return 0;
 }
 
+/* Only the sync lease counts: "wifi_keep_awake" is held for as long as Wi-Fi
+ * is on and would switch the idle shutdown off for good. */
+static int sync_running(const Power *p) {
+    size_t n = sizeof(p->mem_inhibitors) / sizeof(p->mem_inhibitors[0]);
+    for (size_t i = 0; i < n; i++) {
+        if (p->mem_inhibitors[i].count > 0 &&
+            strcmp(p->mem_inhibitors[i].tag, POWER_INHIBIT_WEB_SYNC) == 0)
+            return 1;
+    }
+    return 0;
+}
+
 int power_display_prepared(const Power *p) {
     return p ? p->display_prepared : 0;
 }
@@ -1245,6 +1257,10 @@ void power_tick(Power *p, uint64_t boot_ms) {
     /* Playback as "activity" pauses the idle deadline only; it must not keep
      * the screen awake (that is what dim/off timeouts are for). */
     if (p->cfg.playback_counts_as_activity && p->playing)
+        p->last_input_ms = boot_ms;
+    /* Likewise a sync or upload over Wi-Fi: powering off would cut it short.
+     * The countdown starts again when its lease is released or expires. */
+    if (sync_running(p))
         p->last_input_ms = boot_ms;
 
     /* The visualizer can opt out of dim/off while it is full-screen.  This

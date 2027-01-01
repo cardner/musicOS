@@ -274,6 +274,8 @@ int power_request_shutdown(Power *p, int reboot, const char *reason);
  * works).  Used by Wi-Fi keep_awake today and reserved for future sync/web
  * transfer tasks.  Returns 0 on success, -1 if table full or not found. */
 int power_inhibit_mem(Power *p, const char *tag);
+/* Held during a sync or upload over Wi-Fi; also holds off the idle shutdown. */
+#define POWER_INHIBIT_WEB_SYNC "web_sync"
 int power_uninhibit_mem(Power *p, const char *tag);
 int power_mem_inhibited(const Power *p);
 

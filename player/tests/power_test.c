@@ -904,6 +904,31 @@ static void test_idle_shutdown(void) {
     power_destroy(p);
 }
 
+/* A sync holds the idle shutdown off; its end starts the countdown again.
+ * Wi-Fi keep-awake, held all day, must not. */
+static void test_sync_holds_idle_shutdown(void) {
+    reset_fakes();
+    PowerConfig c = cfg_with(10, 0, 3600, 0);
+    PowerHooks h = make_hooks();
+    Power *p = power_create(&c, &h, &PLATFORM);
+    uint64_t t = 1000;
+
+    power_tick(p, t);
+    CHECK(power_inhibit_mem(p, "wifi_keep_awake") == 0);
+    CHECK(power_inhibit_mem(p, POWER_INHIBIT_WEB_SYNC) == 0);
+    for (; t <= 10u * 3600u * 1000u; t += 60000) power_tick(p, t);
+    CHECK(fake.shutdowns == 0);
+    CHECK(power_state(p) == POWER_DIM); /* a sync does not keep the screen lit */
+
+    power_tick(p, t);
+    CHECK(power_uninhibit_mem(p, POWER_INHIBIT_WEB_SYNC) == 0);
+    power_tick(p, t + 3599 * 1000);
+    CHECK(fake.shutdowns == 0);
+    power_tick(p, t + 3600 * 1000 + 100);
+    CHECK(fake.shutdowns == 1);
+    power_destroy(p);
+}
+
 static void test_autosleep_grace(void) {
     reset_fakes();
     PowerConfig c = cfg_susp(0);
@@ -1351,6 +1376,7 @@ int main(void) {
     test_screen_off_playback();
     test_external_mode();
     test_idle_shutdown();
+    test_sync_holds_idle_shutdown();
     test_low_battery();
     test_autosleep_grace();
     test_autosleep_blockers();

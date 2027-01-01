@@ -366,9 +366,9 @@ void daemon_poll(MusicosDaemon *d, int timeout_ms) {
                 int want_web_inh = webs.lease_active ? 1 : 0;
                 if (d->power && want_web_inh != d->web_inhibited) {
                     if (want_web_inh)
-                        (void)power_inhibit_mem(d->power, "web_sync");
+                        (void)power_inhibit_mem(d->power, POWER_INHIBIT_WEB_SYNC);
                     else
-                        (void)power_uninhibit_mem(d->power, "web_sync");
+                        (void)power_uninhibit_mem(d->power, POWER_INHIBIT_WEB_SYNC);
                     d->web_inhibited = want_web_inh;
                 }
                 if ((int)webs.mode != d->web_ind_mode ||
