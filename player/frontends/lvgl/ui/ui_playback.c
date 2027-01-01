@@ -89,6 +89,7 @@ void apply_track(PlayerUI *ui) {
         show_cover(ui, 0);
         cover_art_clear(ui->cover);
         nowplaying_clear(ui->nowplaying);
+        lockscreen_set_track(ui->lockscreen, "", "");
         ui->home_seen_pct = -1;
         ui->home_seen_elapsed = -1;
         gpu_home_mark_dirty(GPU_HOME_DIRTY_TRACK);
@@ -101,6 +102,9 @@ void apply_track(PlayerUI *ui) {
 
     nowplaying_set_track(ui->nowplaying, t->album, t->title, t->artist, t->codec,
                          t->format, (int)(t->duration_ms / 1000));
+    char credit[512];
+    nowplaying_credit(credit, sizeof(credit), t->artist, t->album);
+    lockscreen_set_track(ui->lockscreen, t->title, credit);
     /* The compact/expanded layers are folded away right now, so LVGL emits no
      * invalidation for them; the scene has to be told to pre-warm their
      * textures before the next pull gesture (2026-11-26 GPU-home report). */

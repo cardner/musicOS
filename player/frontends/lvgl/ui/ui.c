@@ -74,11 +74,9 @@ void ui_refresh_status(PlayerUI *ui) {
         v->playback.song >= 0 ? ui_lib_borrow(v->playback.song) : NULL;
     const char *track_title = v->playback.title[0] ? v->playback.title
                                                    : (t ? t->title : "");
-    /* Secondary pages and the lock screen (when a track is loaded) show the
-     * current track title; the player, which has it in all three states of the
-     * menu, shows the transport state. */
-    int secondary = ui->page_depth > 0 ||
-                    (lockscreen_is_open(ui->lockscreen) && track_title[0]);
+    /* Secondary pages show the current track title; the player and the lock
+     * screen, which have it on the page, show the transport state. */
+    int secondary = ui->page_depth > 0 && !lockscreen_is_open(ui->lockscreen);
     const char *title = secondary ? track_title : NULL;
     if (statusbar_set_transport(ui->statusbar, v->playback.playing != 0,
                                 secondary, title))

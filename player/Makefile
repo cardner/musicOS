@@ -347,7 +347,7 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/ui/ui_module_dummy.c \
                  frontends/lvgl/ui/ui_fonts.c frontends/lvgl/ui/ui_scale.c frontends/lvgl/ui/ui_input.c \
                  frontends/lvgl/ui/ui_list.c frontends/lvgl/ui/ui_dialog.c frontends/lvgl/ui/ui_shell.c \
-                 frontends/lvgl/ui/ui_controls.c frontends/lvgl/ui/ui_rows.c frontends/lvgl/ui/ui_ticker.c frontends/lvgl/ui/ui_cards.c frontends/lvgl/ui/ui_state.c frontends/lvgl/ui/ui_sheet.c \
+                 frontends/lvgl/ui/ui_controls.c frontends/lvgl/ui/ui_rows.c frontends/lvgl/ui/ui_ticker.c frontends/lvgl/ui/ui_unlock.c frontends/lvgl/ui/ui_cards.c frontends/lvgl/ui/ui_state.c frontends/lvgl/ui/ui_sheet.c \
                  frontends/lvgl/ui/ui_pick.c \
                  frontends/lvgl/ui/ui_theme.c frontends/lvgl/ui/ui_widgets.c \
                  frontends/lvgl/ui/ui_transition.c frontends/lvgl/ui/ui_gpu_bridge.c \
