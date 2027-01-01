@@ -9,6 +9,7 @@
  */
 #include "frontends/lvgl/settings/internal.h"
 #include "frontends/lvgl/app/app_runtime.h"
+#include "frontends/lvgl/ui/ui_ticker.h"
 #include "shared/log.h"
 
 #include <stdio.h>
@@ -325,9 +326,11 @@ void build_sound(SettingsUI *s) {
             (void)mf_dsp_refresh(s->hooks.mf);
         char dsp_val[48];
         settings_dsp_summary(s, dsp_val, sizeof(dsp_val));
-        SettingsRow dr = add_row(s, &y, NULL,
-                                 TR(STR_DSP_TITLE), NULL, dsp_val, 1,
-                                 nav_row_cb, s);
+        UiRowParams dp = { .title = TR(STR_DSP_TITLE), .value = dsp_val,
+                           .ticker = 1, .chevron = 1, .cb = nav_row_cb,
+                           .user = s };
+        SettingsRow dr = ui_row(s->host, y, s->fonts, &dp);
+        y += dr.h;
         lv_obj_set_user_data(dr.row, (void *)(intptr_t)PAGE_DSP);
         s->pg.sound.dsp_row = dr;
     }
@@ -431,7 +434,8 @@ void refresh_sound(SettingsUI *s) {
     if (s->pg.sound.dsp_row.value) {
         char dbuf[48];
         settings_dsp_summary(s, dbuf, sizeof(dbuf));
-        ui_label_set_if_changed(s->pg.sound.dsp_row.value, dbuf);
+        ui_ticker_set_text(s->pg.sound.dsp_row.value, dbuf);
+        ui_ticker_tick(s->pg.sound.dsp_row.value, s->still);
     }
     if (s->pg.sound.balance_row.value && s->hooks.get_balance) {
         char bbuf[24];

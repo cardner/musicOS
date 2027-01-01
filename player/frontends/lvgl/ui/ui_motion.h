@@ -16,6 +16,12 @@
 #define UI_T_WIND  900   /* tape winding across a whole song               */
 #define UI_T_STAY  4000  /* visualizer controls stay on screen             */
 
+/* A line too long for its place (ui_ticker.h). */
+#define UI_TICKER_IDLE   1500  /* starts this long after the last touch, ms */
+#define UI_TICKER_HOLD   1000  /* stands still between two passes, ms       */
+#define UI_TICKER_PX_S   40    /* as fast as a long song title              */
+#define UI_TICKER_PASSES 3     /* then it rests until the next touch        */
+
 /* Easings, for lv_anim_set_path_cb(). */
 #define UI_EASE_OUT    lv_anim_path_ease_out      /* arrives or stops      */
 #define UI_EASE_IN_OUT lv_anim_path_ease_in_out   /* winding               */

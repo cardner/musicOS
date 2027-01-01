@@ -4,6 +4,7 @@
 #include "frontends/lvgl/ui/assets/airplay_icon.h"
 #include "frontends/lvgl/ui/ui_controls.h"
 #include "frontends/lvgl/ui/ui_theme.h"
+#include "frontends/lvgl/ui/ui_ticker.h"
 #include "frontends/lvgl/ui/ui_widgets.h"
 
 #include <string.h>
@@ -78,8 +79,16 @@ static void value_size_cb(lv_event_t *e) {
               lv_event_get_current_target_obj(e));
 }
 
+/* The other way round, for a `ticker` row. */
+static void fit_ticker(UiRow *r, int w) {
+    int tw = ui_text_width(r->title, lv_label_get_text(r->title));
+    if (tw > w) tw = w;
+    lv_obj_set_width(r->title, tw);
+    ui_ticker_set_max_width(r->value, w - tw - UI_GAP);
+}
+
 /* `right`: first free pixel, counted from the right screen edge. */
-static void row_fit(UiRow *r, int right) {
+static void row_fit(UiRow *r, int right, int ticker) {
     int x = ui_un((int)lv_obj_get_style_x(r->title, LV_PART_MAIN));
     int w = UI_SCREEN_W - right - x;
     if (r->sub) lv_obj_set_width(r->sub, w);
@@ -90,6 +99,10 @@ static void row_fit(UiRow *r, int right) {
     }
     lv_obj_align(r->value, LV_ALIGN_TOP_RIGHT, -right,
                  ui_un((int)lv_obj_get_style_y(r->value, LV_PART_MAIN)));
+    if (ticker) {
+        fit_ticker(r, w);
+        return;
+    }
     lv_obj_update_layout(r->value);
     fit_title(r->title, r->value);
 }
@@ -124,13 +137,17 @@ UiRow ui_row(lv_obj_t *parent, int y, const UiFonts *fonts,
     if (p->meter)
         r.bar = ui_progress(r.row, tx, ty + block - 4, 0, 1);
     if (p->value) {
-        int vh = line_h(fonts->text_sm);
-        r.value = ui_label_new(r.row, p->value, fonts->text_sm, C_MUTED, 0,
-                               ty + (th - vh) / 2 + 1);
-        ui_label_dot(r.value, LV_SIZE_CONTENT, vh, LV_TEXT_ALIGN_RIGHT);
-        lv_obj_set_style_max_width(r.value, VALUE_MAX_W, 0);
-        lv_obj_add_event_cb(r.value, value_size_cb, LV_EVENT_SIZE_CHANGED,
-                            r.title);
+        int vh = line_h(fonts->text_sm), vy = ty + (th - vh) / 2 + 1;
+        if (p->ticker) {
+            r.value = ui_ticker_new(r.row, fonts->text_sm, C_MUTED, vy, vh);
+            ui_ticker_set_text(r.value, p->value);
+        } else {
+            r.value = ui_label_new(r.row, p->value, fonts->text_sm, C_MUTED, 0, vy);
+            ui_label_dot(r.value, LV_SIZE_CONTENT, vh, LV_TEXT_ALIGN_RIGHT);
+            lv_obj_set_style_max_width(r.value, VALUE_MAX_W, 0);
+            lv_obj_add_event_cb(r.value, value_size_cb, LV_EVENT_SIZE_CHANGED,
+                                r.title);
+        }
     }
 
     int right = UI_MARGIN;
@@ -140,12 +157,12 @@ UiRow ui_row(lv_obj_t *parent, int y, const UiFonts *fonts,
                                  (r.h - CHEVRON_PX) / 2);
         right += CHEVRON_PX + CHEVRON_GAP;
     }
-    row_fit(&r, right);
+    row_fit(&r, right, p->ticker);
     return r;
 }
 
 void ui_row_reserve_right(UiRow *r, int w) {
-    if (r && r->row) row_fit(r, UI_MARGIN + w + ICON_GAP);
+    if (r && r->row) row_fit(r, UI_MARGIN + w + ICON_GAP, 0);
 }
 
 lv_obj_t *ui_row_switch(UiRow *r, int checked, lv_event_cb_t cb, void *user) {
@@ -178,7 +195,7 @@ void ui_row_mark(UiRow *r) {
     int right = UI_MARGIN + (r->chevron ? CHEVRON_PX + CHEVRON_GAP : 0);
     ui_label_new(r->row, LV_SYMBOL_OK, ui_icon(ICON_PX), C_ACCENT,
                  UI_SCREEN_W - right - ICON_PX, (r->h - ICON_PX) / 2);
-    row_fit(r, right + ICON_PX + ICON_GAP);
+    row_fit(r, right + ICON_PX + ICON_GAP, 0);
 }
 
 void ui_row_show_meter(UiRow *r, int on) {
@@ -215,7 +232,7 @@ UiRow ui_slider_row(lv_obj_t *parent, int y, const UiFonts *fonts,
     ui_label_dot(r.value, LV_SIZE_CONTENT, vh, LV_TEXT_ALIGN_RIGHT);
     lv_obj_set_style_max_width(r.value, VALUE_MAX_W, 0);
     lv_obj_add_event_cb(r.value, value_size_cb, LV_EVENT_SIZE_CHANGED, r.title);
-    row_fit(&r, UI_MARGIN);
+    row_fit(&r, UI_MARGIN, 0);
     /* The knob overhangs the track by half its size on both sides. */
     lv_obj_t *sl = ui_slider(r.row, x + UI_SLIDER_H / 2, 56,
                              UI_SCREEN_W - UI_MARGIN - x - UI_SLIDER_H, min, max,

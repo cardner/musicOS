@@ -464,6 +464,7 @@ struct SettingsUI {
     int pending_scroll;            /* -1: preserve current, >=0: target */
     int depth;
     int visible;
+    int still;                     /* dimmed, off or covered: nothing moves */
 
     SettingsStatus status;
 

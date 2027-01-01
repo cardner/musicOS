@@ -170,8 +170,10 @@ void player_ui_sync_view(PlayerUI *ui) {
                          mode != ui->view_mode || volume != ui->view_volume ||
                          queue_changed;
     if (first || playing != ui->view_playing) ui_refresh_play(ui);
-    nowplaying_set_dimmed(ui->nowplaying,
-                          v->power.state[0] && strcmp(v->power.state, "active"));
+    int dimmed = v->power.state[0] && strcmp(v->power.state, "active");
+    nowplaying_set_dimmed(ui->nowplaying, dimmed);
+    settings_ui_set_still(ui->settings,
+                          dimmed || lockscreen_is_open(ui->lockscreen));
     if (first || pos_s != ui->view_pos_s) ui_refresh_progress(ui);
     if (status_changed) ui_refresh_status(ui);
     if (first || mode != ui->view_mode) update_mode_ui(ui);

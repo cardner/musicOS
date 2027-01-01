@@ -4,6 +4,7 @@
  * s->hooks.mf without any daemon headers or provider-specific UI logic.
  */
 #include "frontends/lvgl/settings/internal.h"
+#include "frontends/lvgl/ui/ui_ticker.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -563,6 +564,6 @@ void settings_ui_refresh_dsp(SettingsUI *s) {
     } else if (s->page == PAGE_SOUND && s->pg.sound.dsp_row.value) {
         char buf[48];
         settings_dsp_summary(s, buf, sizeof(buf));
-        ui_label_set_if_changed(s->pg.sound.dsp_row.value, buf);
+        ui_ticker_set_text(s->pg.sound.dsp_row.value, buf);
     }
 }

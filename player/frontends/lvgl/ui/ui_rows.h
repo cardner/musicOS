@@ -18,7 +18,8 @@ typedef struct {
     lv_obj_t *icon;
     lv_obj_t *title;
     lv_obj_t *sub;
-    lv_obj_t *value;      /* any later lv_label_set_text() re-fits the title */
+    lv_obj_t *value;      /* any later lv_label_set_text() re-fits the title;
+                             with `ticker` a ui_ticker, not a label */
     lv_obj_t *chevron;
     lv_obj_t *bar;        /* with `meter`; range 0..1000 */
     int h;
@@ -29,6 +30,8 @@ typedef struct {
     const char *title;
     const char *sub;
     const char *value;
+    int ticker;           /* the title stays whole and the value shortens, then
+                             scrolls: ui_ticker_set_text(), ui_ticker_tick() */
     int indent;           /* moves the text right, for a row under another */
     int chevron;          /* opens another page */
     int meter;            /* progress bar under the title */
@@ -40,7 +43,8 @@ typedef struct {
 UiRow ui_row(lv_obj_t *parent, int y, const UiFonts *fonts,
              const UiRowParams *p);
 
-/* Keep `w` pixels free at the right edge, for a control the page adds. */
+/* Keep `w` pixels free at the right edge, for a control the page adds.  This
+ * and the three below are not for a `ticker` row. */
 void ui_row_reserve_right(UiRow *r, int w);
 /* A switch at the right edge. */
 lv_obj_t *ui_row_switch(UiRow *r, int checked, lv_event_cb_t cb, void *user);

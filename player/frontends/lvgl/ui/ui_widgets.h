@@ -31,6 +31,8 @@ lv_obj_t *ui_label_new_overflow(lv_obj_t *parent, const char *text,
 
 /* lv_label_set_text reallocates and invalidates even when the string is
  * identical.  The virtualised lists call this per row while scrolling. */
+/* Width of one line of `text` in the font of `label`, nothing shortened. */
+int ui_text_width(const lv_obj_t *label, const char *text);
 void ui_label_set_if_changed(lv_obj_t *label, const char *text);
 
 /* Single-line ellipsis label of a fixed box, clipped to that box. */

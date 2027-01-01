@@ -42,6 +42,13 @@ void ui_label_set_if_changed(lv_obj_t *label, const char *text) {
     if (!cur || strcmp(cur, text) != 0) lv_label_set_text(label, text);
 }
 
+int ui_text_width(const lv_obj_t *label, const char *text) {
+    lv_point_t size;
+    lv_text_get_size(&size, text, lv_obj_get_style_text_font(label, LV_PART_MAIN),
+                     0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return ui_un((int)size.x + ui_scale() - 1) + 1;
+}
+
 /* A box lower than one line of its font cuts off the descenders. */
 static int one_line_at_least(lv_obj_t *label, int h) {
     const lv_font_t *font = lv_obj_get_style_text_font(label, LV_PART_MAIN);

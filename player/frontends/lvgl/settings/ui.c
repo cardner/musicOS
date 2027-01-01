@@ -533,6 +533,13 @@ int settings_ui_overlay_modal_active(const SettingsUI *s) {
            ui_numpad_is_open(s->volume_step_numpad);
 }
 
+void settings_ui_set_still(SettingsUI *s, int still) {
+    if (!s || s->still == still) return;
+    s->still = still;
+    /* Stop now, not at the next second. */
+    if (still && s->visible && !ui_transition_busy()) refresh_status(s);
+}
+
 void settings_ui_tick(SettingsUI *s) {
     if (!s || !s->visible || ui_transition_busy()) return;
     SettingsBtStatus old_bt = s->bt;

@@ -193,6 +193,14 @@ static void slot_release(Slot *s)
     memset(s, 0, sizeof *s);
 }
 
+void gpu_panel_mark(const lv_obj_t *obj)
+{
+    if (!g_ready) return;
+    while (obj && lv_obj_get_parent(obj) != g_host) obj = lv_obj_get_parent(obj);
+    for (int i = 0; obj && i < SLOTS; i++)
+        if (g_s[i].obj == obj) g_s[i].dirty = 1;
+}
+
 void gpu_panel_invalidate(void)
 {
     for (int i = 0; i < SLOTS; i++) g_s[i].dirty = 1;

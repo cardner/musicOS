@@ -108,7 +108,10 @@ static void cards(lv_obj_t *b, const UiFonts *f) {
                 "A note between the margins, long enough to need a second line.",
                 C_MUTED);
     lv_obj_t *slider;
-    (void)ui_slider_row(b, y - UI_MARGIN, f, "Slider row", "50%", 12, 0, 4, 2, &slider);
+    y += ui_slider_row(b, y - UI_MARGIN, f, "Slider row", "50%", 12, 0, 4, 2, &slider).h;
+    (void)ui_row(b, y - UI_MARGIN, f, &(UiRowParams){ .title = "Whole name",
+        .value = "A value that is too long for the line", .ticker = 1,
+        .chevron = 1, .cb = nothing_cb });
 }
 
 void debug_elements_open(PlayerUI *ui, const char *name) {

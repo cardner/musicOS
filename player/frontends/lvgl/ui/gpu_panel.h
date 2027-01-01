@@ -20,6 +20,8 @@ int  gpu_panel_active(void);
  * away: stop the scene and let the poll re-open it. */
 int  gpu_panel_context_stale(void);
 int  gpu_panel_frame(double now_ms);
+/* `obj` changed: retake only the row it is in, without waiting for its turn. */
+void gpu_panel_mark(const lv_obj_t *obj);
 /* Force row snapshots to be retaken (page rebuilt / switch toggled). */
 void gpu_panel_invalidate(void);
 /* The host's children were rebuilt: drop every cached snapshot/texture so a

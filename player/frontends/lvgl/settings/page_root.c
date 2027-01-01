@@ -4,9 +4,11 @@
  * to and runs on, and the device itself.  The values say what is on right now,
  * so a look at this page often saves opening another one.  They come from the
  * frontend's own copy of the daemon state; nothing here asks the daemon.
+ * The names stay whole: a long value shortens and scrolls (ui_ticker.h).
  */
 #include "frontends/lvgl/settings/internal.h"
 #include "frontends/lvgl/page/statusbar.h"
+#include "frontends/lvgl/ui/ui_ticker.h"
 #include "musicos_frontend/mf_view.h"
 
 #include <math.h>
@@ -61,7 +63,7 @@ static int storage_text(const SettingsStatus *st, char *buf, size_t cap) {
 static SettingsRow nav(SettingsUI *s, int *y, const char *icon, UiStrId title,
                        const char *value, int meter, SettingsPage page) {
     UiRowParams p = { .icon = icon, .title = TR(title), .value = value,
-                      .chevron = 1, .meter = meter, .cb = nav_row_cb, .user = s };
+                      .ticker = 1, .chevron = 1, .meter = meter, .cb = nav_row_cb, .user = s };
     SettingsRow r = ui_row(s->host, *y, s->fonts, &p);
     lv_obj_set_user_data(r.row, (void *)(intptr_t)page);
     *y += r.h;
@@ -94,15 +96,17 @@ void build_root(SettingsUI *s) {
 void refresh_root(SettingsUI *s) {
     SettingsRootRefs *g = &s->pg.root;
     if (!g->storage.row) return;
-    char buf[64];
+    char buf[128];
     sound_text(s, buf, sizeof(buf));
-    ui_label_set_if_changed(g->sound.value, buf);
+    ui_ticker_set_text(g->sound.value, buf);
     connections_text(s, buf, sizeof(buf));
-    ui_label_set_if_changed(g->connections.value, buf);
+    ui_ticker_set_text(g->connections.value, buf);
     int used = storage_text(&s->status, buf, sizeof(buf));
-    ui_label_set_if_changed(g->storage.value, buf);
+    ui_ticker_set_text(g->storage.value, buf);
     if (lv_bar_get_value(g->storage.bar) != used)
         lv_bar_set_value(g->storage.bar, used, LV_ANIM_OFF);
     statusbar_clock_text(buf, sizeof(buf));
-    ui_label_set_if_changed(g->region.value, buf);
+    ui_ticker_set_text(g->region.value, buf);
+    ui_ticker_tick(g->sound.value, s->still);
+    ui_ticker_tick(g->connections.value, s->still);
 }
