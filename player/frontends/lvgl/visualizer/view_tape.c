@@ -102,7 +102,8 @@ static void paint_time(Visualizer *v, int second) {
     char time[24];
     vis_time_text(time, sizeof time, second, 0);
     begin(v, TIME, &t);
-    put(&t, TIME, v->fonts->text_lg, C_ACCENT_RGB, 568, 321, 116, time,
+    /* A light accent would be lost on the white label. */
+    put(&t, TIME, v->fonts->text_lg, vis_color_lerp(C_ACCENT_RGB, DARK, 0.4), 568, 321, 116, time,
         LV_TEXT_ALIGN_RIGHT);
     vis_text_end(&t);
     v->tape.text[TIME].version++;

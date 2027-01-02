@@ -158,8 +158,6 @@ static void layout(Visualizer *v) {
         lv_obj_set_y(c->top, -away);
         lv_obj_set_y(c->song, y);
         lv_obj_set_y(c->buttons, y + VIS_SONG_H);
-        ui_set_hidden(c->thumb, !c->on);
-        ui_set_hidden(c->seek, !c->on);
     } else {
         lv_obj_set_x(c->top, UI_SCREEN_W - VIS_BAR_H + away);
         lv_obj_set_x(c->buttons, -away);
@@ -196,6 +194,12 @@ static void run(Visualizer *v, lv_anim_exec_xcb_t exec, int from, int to, int ms
 void vis_controls_show(Visualizer *v, int on, int animate) {
     VisControls *c = &v->controls;
     c->on = on;
+    if (c->song) {
+        /* The knob says that the line can be moved.  Not in layout(): there
+         * only the place of a part changes, not its picture. */
+        ui_set_hidden(c->thumb, !on);
+        ui_set_hidden(c->seek, !on);
+    }
     const int to = on ? 1000 : 0;
     lv_anim_delete(v, open_exec);
     lv_anim_delete(v, shrink_exec);
@@ -205,11 +209,6 @@ void vis_controls_show(Visualizer *v, int on, int animate) {
     } else {
         c->open = c->shrink = to;
         layout(v);
-    }
-    if (c->thumb && c->song) {
-        /* The knob says that the line can be moved. */
-        ui_set_hidden(c->thumb, !on);
-        ui_set_hidden(c->seek, !on);
     }
 }
 

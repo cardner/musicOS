@@ -144,7 +144,8 @@ int visualizer_ui_gpu_frame(Visualizer *v, double now_ms) {
         if (!v->gpu_active) return 0;
     }
     /* The loop calls this every few ms. */
-    if (now_ms - v->last_frame < (v->options.high_fps ? 15.0 : 32.0)) return 0;
+    const double since = now_ms - v->last_frame;
+    if (since >= 0 && since < (v->options.high_fps ? 15.0 : 32.0)) return 0;
     refresh_info(v);
     vis_controls_tick(v);
     if (!advance(v, now_ms) && !overlay_tex_visible() && !overlay_tex_parts_stale()) {
@@ -242,7 +243,7 @@ void vis_show(Visualizer *v, int mode) {
     /* The volume popup and messages stay above. */
     lv_obj_move_to_index(v->full, lv_obj_get_index(v->content) + 1);
     if (v->gpu_active) display_set_gpu_render(1);
-    v->last_frame = lv_tick_get();
+    v->last_frame = 0;
     v->last_tap_ms = 0;
     v->dirty = 1;
     v->idle = 0;

@@ -69,7 +69,7 @@ int vis_gpu_context_lost(void) {
 }
 
 int vis_gpu_open(void) {
-    if (!gl_common_frame_begin()) return -1;
+    if (present_gpu_begin() != 0) return -1;
     if (g_image && vis_gpu_context_lost()) {
         overlay_tex_forget_gl();
         g_image = g_slice = g_quad = 0;
@@ -98,7 +98,11 @@ int vis_gpu_open(void) {
 }
 
 void vis_gpu_close(void) {
-    if (!gl_common_frame_begin()) return;
+    if (vis_gpu_context_lost()) {
+        overlay_tex_forget_gl();
+        return;
+    }
+    if (present_gpu_begin() != 0) return;
     glFinish();
     overlay_tex_release_gl();
 }
@@ -176,7 +180,7 @@ void vis_gpu_image(VisImage *img, const VisPlace *p, float opa) {
 }
 
 void vis_gpu_image_free(VisImage *img) {
-    if (img->tex && g_image && !vis_gpu_context_lost() && gl_common_frame_begin()) {
+    if (img->tex && g_image && !vis_gpu_context_lost() && present_gpu_begin() == 0) {
         glBindTexture(GL_TEXTURE_2D, 0);
         glDeleteTextures(1, &img->tex);
     }

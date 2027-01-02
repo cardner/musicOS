@@ -15,6 +15,7 @@
 #define PAD    20
 #define PIC_W  (VIS_WIDE - 2 * PAD)
 #define PIC_H  96
+#define CROP   56          /* what the card leaves out of the cassette above */
 
 static void back_cb(lv_event_t *e) {
     vis_chooser_close(lv_event_get_user_data(e));
@@ -69,8 +70,8 @@ static void draw_wave(VisScene *s) {
 
 /* Only the rows around the window. */
 static void draw_cassette(VisScene *s) {
-    const float k = (float)PIC_W / CASSETTE_W, top = 62 / k;
-    const VisPlace m = { k, 0, 0, k, 0, -62 };
+    const float k = (float)PIC_W / CASSETTE_W, top = CROP / k;
+    const VisPlace m = { k, 0, 0, k, 0, -CROP };
     const float turn[2] = { 0.3f, 0.7f };
     Cassette c;
     if (cassette_open(&c, k * (float)ui_scale(), top, top + PIC_H / k) != 0) return;

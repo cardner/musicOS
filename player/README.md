@@ -14,7 +14,7 @@ Original musicOS-authored player code is **GPL-3.0-or-later** except for the **M
 
 - **Home & Navigation**:
   - Three pull-gesture breakpoints (`compact` / `expanded` / `mini` at `0 / -1 / +1`), pull-up main menu (`Library`, `Playlists`, `Files`, `Now Playing`, `Equalizer`, `Visualizer`, `Bluetooth`, `Bluetooth Receiver`, `USB DAC`, `Settings`), single-layer snapshot slide transitions, and global status bar.
-  - GPU scene compositing (`gpu_home`, `gpu_browser`, `gpu_panel`, `gpu_fft`) configurable live via `Settings → Display → Hardware Acceleration` (`/opt3/musicOS/data/display.conf`), dark/light theme (`/opt3/musicOS/data/theme.conf`), and FreeType fallback font chain with optional stock Sony font priority (`/opt3/musicOS/data/font.conf`).
+  - GPU scene compositing (`gpu_home`, `gpu_browser`, `gpu_panel`, `gpu_draw`) configurable live via `Settings → Display → Hardware Acceleration` (`/opt3/musicOS/data/display.conf`), dark/light theme (`/opt3/musicOS/data/theme.conf`), and FreeType fallback font chain with optional stock Sony font priority (`/opt3/musicOS/data/font.conf`).
 - **Library, Browsers & Session**:
   - SQLite v3 index (`/opt3/musicOS/data/library.db`) + background scanner across `/contents/Music` and `/contents_ext/MUSIC`, TagLib multi-value `ARTISTS` + libunistring NFKC/casefold identities, `.musicos_rc` directory ignore + folder action/stats sheet, `.m3u` index/rename/delete/append, Lanczos-3 JPEG/PNG cover thumbnails (`MTC2` disk cache), leaf-page shuffle, long-press song-info sheet with artist/album origin jump, and two-phase session + queue/shuffle seed restore (`session.{conf,state,queue}`).
 - **Audio, Volume, Loudness, EQ & Mix**:
@@ -287,7 +287,7 @@ All semantic color tokens live in [`frontends/lvgl/ui/ui_theme.h`](frontends/lvg
 
 ## Display path / BGRA
 
-`../bootui/present.c` uploads LVGL's ARGB8888 (little-endian BGRA) buffer via `AUTO` probing (`GL_BGRA_EXT` direct zero-swizzle on Mali-450 MP, shader `.bgra` fallback, `--present-bgra=cpu` diagnostic). Active GPU scenes (`ui/gpu_scene.c` owner registry: `gpu_home`, `gpu_browser`, `gpu_panel`, `visualizer/gpu_fft`) claim the EGL surface via `present_gpu_begin()/end()`, rebuild GL objects when `present_context_gen()` advances after suspend/resume, and hand clean GL state back on close (ADR-0054, ADR-0070). Kernel scanout capture uses `../tools/device/fb_capture.c`.
+`../bootui/present.c` uploads LVGL's ARGB8888 (little-endian BGRA) buffer via `AUTO` probing (`GL_BGRA_EXT` direct zero-swizzle on Mali-450 MP, shader `.bgra` fallback, `--present-bgra=cpu` diagnostic). Active GPU scenes (`ui/gpu_scene.c` owner registry: `gpu_home`, `gpu_browser`, `gpu_panel`, `visualizer/gpu_draw`) claim the EGL surface via `present_gpu_begin()/end()`, rebuild GL objects when `present_context_gen()` advances after suspend/resume, and hand clean GL state back on close (ADR-0054, ADR-0070). Kernel scanout capture uses `../tools/device/fb_capture.c`.
 
 ## Volume table
 

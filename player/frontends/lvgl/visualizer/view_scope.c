@@ -52,9 +52,9 @@ static lv_obj_t *part(Visualizer *v, int x, int y, int w, int h) {
 static void build(Visualizer *v) {
     const UiFonts *f = v->fonts;
     VisScopeView *s = &v->scope;
-    lv_obj_t *left = part(v, UI_MARGIN, LEFT_Y, 120, NAME_H);
+    lv_obj_t *left = part(v, UI_MARGIN, LEFT_Y, 120, NAME_H + 4);
     ui_label_new_overflow(left, TR(STR_VIS_LEFT), f->text_xs, C_DIM, 0, 0);
-    s->right = part(v, UI_MARGIN, 0, 120, NAME_H);
+    s->right = part(v, UI_MARGIN, 0, 120, NAME_H + 4);
     ui_label_new_overflow(s->right, TR(STR_VIS_RIGHT), f->text_xs, C_DIM, 0, 0);
     s->names = part(v, UI_MARGIN, 0, 16, METER_H);
     s->values = part(v, UI_SCREEN_W - UI_MARGIN - 64, 0, 64, METER_H);
@@ -125,8 +125,12 @@ static int step(Visualizer *v, double dt) {
         s->text_ms = now;
         for (int ch = 0; ch < 2; ch++) {
             char t[16];
-            snprintf(t, sizeof t, "%s%.1f", s->level[ch] < -0.05 ? "\xE2\x88\x92" : "",
-                     fabs(s->level[ch]));
+            if (s->level[ch] <= DB_MIN)     /* below the scale: no number */
+                snprintf(t, sizeof t, "\xE2\x80\x93");
+            else
+                snprintf(t, sizeof t, "%s%.1f",
+                         s->level[ch] < -0.05 ? "\xE2\x88\x92" : "",
+                         fabs(s->level[ch]));
             ui_label_set_if_changed(s->db[ch], t);
         }
     }
