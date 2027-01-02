@@ -276,4 +276,3 @@ void vis_text_end(VisText *t) {
     lv_canvas_finish_layer(t->c->obj, &t->layer);
     t->active = 0;
 }
-
