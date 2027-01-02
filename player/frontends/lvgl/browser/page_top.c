@@ -151,7 +151,12 @@ static void fill_collection(BrowserUI *b) {
     browser_collection_cover(b, &r);
     cover_thumb_set_track_group(&p->cover, r.group, r.cover, r.track);
     art_request(p, &r);
-    ui_label_set_if_changed(p->meta, b->section_text);
+    /* "2005 - 9 tracks - 38 min" when a file says the year and it fits. */
+    char meta[sizeof(b->section_text) + 16];
+    const int album = b->page.type == BP_LIB_ALBUM || b->page.type == BP_LIB_HIRES_ALBUM;
+    snprintf(meta, sizeof(meta), "%d · %s", b->about.nfo.year, b->section_text);
+    const int year = album && b->about.nfo.year && ui_text_width(p->meta, meta) <= ui_sz(COLL_W);
+    ui_label_set_if_changed(p->meta, year ? meta : b->section_text);
 }
 
 void page_top_built(BrowserUI *b) {
@@ -163,6 +168,8 @@ void page_top_built(BrowserUI *b) {
     art_drop(p);
     p->art_number = 0;
     ui_set_hidden(p->collection, !collection);
+    const int text_h = about_page_built(b);
+    lv_obj_set_height(p->collection, COLL_H + text_h);
     if (collection) fill_collection(b);
     else cover_thumb_clear(&p->cover);
 
@@ -183,7 +190,7 @@ void page_top_built(BrowserUI *b) {
     int above = views ? VIEWS_H : 0;
     lv_obj_set_y(b->host, UI_HEADER_H + above);
     lv_obj_set_height(b->host, UI_BODY_H - above - (menu ? BOTTOM_H : 0));
-    p->height = collection ? COLL_H : 0;
+    p->height = collection ? COLL_H + text_h : 0;
 }
 
 /* A large icon button with the colours of a text button. */
@@ -212,6 +219,7 @@ static void collection_create(BrowserUI *b) {
     icon_button(c, COLL_X, w, LV_SYMBOL_PLAY, UI_BTN_ACCENT, play_cb, b);
     icon_button(c, COLL_X + w + UI_GAP, w, LV_SYMBOL_SHUFFLE, UI_BTN_TONAL,
                 shuffle_cb, b);
+    about_create(b, c, COLL_H);
 }
 
 /* "Shuffle everything", with its icon, as one label in the middle. */
@@ -251,4 +259,5 @@ void page_top_create(BrowserUI *b) {
 void page_top_destroy(BrowserUI *b) {
     cover_thumb_clear(&b->top.cover);
     art_drop(&b->top);
+    about_destroy(b);
 }

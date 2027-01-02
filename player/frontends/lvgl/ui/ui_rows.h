@@ -68,6 +68,8 @@ UiRow ui_slider_row(lv_obj_t *parent, int y, const UiFonts *fonts,
 UiRow ui_fact_row(lv_obj_t *parent, int y, const UiFonts *fonts,
                   const char *name, const char *value, lv_event_cb_t cb,
                   void *user);
+/* Lets a long value take more lines; the row grows with it. */
+void ui_fact_row_wrap(UiRow *r);
 
 #define UI_SECTION_H 48
 /* Returns the y below the label. */

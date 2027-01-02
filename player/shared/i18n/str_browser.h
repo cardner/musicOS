@@ -22,6 +22,17 @@ I18N_ENTRY(STR_BR_BY_ALBUM, "按专辑", "By album")
 I18N_ENTRY(STR_BR_A_TO_Z, "按标题", "A to Z")
 I18N_ENTRY(STR_BR_JUMP_TO, "跳转到", "Jump to")
 
+/* About an album or artist */
+I18N_ENTRY(STR_BR_ABOUT_ALBUM, "关于这张专辑", "About this album")
+I18N_ENTRY(STR_BR_ABOUT_ARTIST_TITLE, "关于这位艺术家", "About this artist")
+I18N_ENTRY(STR_BR_ABOUT_ARTIST, "艺术家", "Artist")
+I18N_ENTRY(STR_BR_ABOUT_RELEASED, "发行", "Released")
+I18N_ENTRY(STR_BR_ABOUT_GENRE, "流派", "Genre")
+I18N_ENTRY(STR_BR_ABOUT_LABEL, "厂牌", "Label")
+/* year, month, day in Chinese; day, month, year in English */
+I18N_ENTRY(STR_BR_ABOUT_DATE_FMT, "%d年%s%d日", "%d %s %d")
+I18N_ENTRY(STR_BR_ABOUT_YEAR_FMT, "%d年", "%d")
+
 /* Counts & section headers */
 I18N_ENTRY(STR_BR_COUNT_TRACKS, "%d 首", "%d tracks")
 I18N_ENTRY(STR_BR_ONE_TRACK, "1 首", "1 track")

@@ -203,7 +203,7 @@ static void browser_gpu_sync(BrowserUI *b)
      * them but the two library menus: those fit on the screen. */
     int want = b->gpu && b->visible && !ui_transition_busy() &&
                !b->modal && !b->drawer_open && !b->folder_open &&
-               !b->letters.open && b->page.type != BP_LIB_ROOT &&
+               !b->letters.open && !b->about.open && b->page.type != BP_LIB_ROOT &&
                b->page.type != BP_LIB_HIRES;
     if (want && !b->gpu_active) {
         if (browser_gpu_start(b) != 0) {
@@ -528,6 +528,7 @@ void build_page(BrowserUI *b) {
     browser_gpu_stop(b);
     b->lib_gen = ui_lib_generation();
     letters_close(b);
+    about_close(b);
     playing_changed(b);
     browser_items_clear(b);
     b->section_text[0] = 0;
@@ -620,6 +621,7 @@ static void browser_close_now(void *ctx) {
     if (!b || !b->visible) return;
     folder_sheet_close(b);
     letters_close(b);
+    about_close(b);
     /* Tear the scene down before hiding the page, then repaint the page
      * underneath in the same call: hiding first leaves the last GPU frame on
      * the scanout until the next poll. */
@@ -633,8 +635,8 @@ static void browser_close_now(void *ctx) {
 
 static void browser_transition(BrowserUI *b, int direction) {
     letters_close(b);
-    /* The slide snapshots the current page and rebuilds the next one with
-     * LVGL; stop the GPU scene first so both have real row widgets. */
+    /* The slide snapshots the current page, or the text about it, and
+     * rebuilds the next one with LVGL; stop the GPU scene first so both have real row widgets. */
     browser_gpu_stop(b);
     if (!ui_transition_page(b->overlay, b->host, direction,
                             browser_build_cb, b, NULL, NULL))
@@ -683,6 +685,24 @@ static void page_push2(BrowserUI *b, int type, const char *arg,
 
 static void page_push(BrowserUI *b, int type, const char *arg) {
     page_push2(b, type, arg, NULL);
+}
+
+void browser_open_album_artist(BrowserUI *b) {
+    if (ui_transition_busy() || browser_lib_stale(b)) return;
+    const int type = b->page.type == BP_LIB_HIRES_ALBUM ? BP_LIB_HIRES_ARTIST : BP_LIB_ARTIST;
+    const BrowserPage *below = b->depth > 0 ? &b->stack[b->depth - 1] : NULL;
+    char name[128];
+    snprintf(name, sizeof(name), "%s", b->page.arg2);
+    if (below && below->type == type && !strcmp(below->arg, name)) {
+        b->page = b->stack[--b->depth];     /* the album was opened there */
+        browser_transition(b, -1);
+        return;
+    }
+    const int depth = b->depth;
+    page_push(b, type, name);
+    if (b->depth == depth) return;
+    b->page.album_artists = 1;
+    browser_transition(b, +1);
 }
 
 static const char *page_queue_label(BrowserUI *b) {
@@ -1263,6 +1283,7 @@ void browser_ui_close(BrowserUI *b) {
     folder_sheet_close(b);
     m3u_menu_close(b);
     letters_close(b);
+    about_close(b);
     browser_gpu_stop(b);
     b->visible = 0;
     ui_set_hidden(b->overlay, 1);

@@ -34,6 +34,10 @@ void ui_transition_finish(void) {
     transition_cleanup(t);
 }
 
+void ui_transition_finish_of(const lv_obj_t *obj) {
+    if (g_cur && g_cur->overlay == obj) ui_transition_finish();
+}
+
 static void transition_anim_cb(void *var, int32_t value) {
     lv_obj_set_x((lv_obj_t *)var, value);
 }

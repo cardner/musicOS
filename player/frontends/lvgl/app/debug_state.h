@@ -23,6 +23,7 @@ typedef struct {
     int scanning;
     int settings;
     const char *settings_page;
+    const char *about;          /* browser_ui_debug_about() */
     const char *browser_kind;
     const char *browser_page;
     const char *usbdac_state;

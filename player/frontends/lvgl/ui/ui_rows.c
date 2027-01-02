@@ -264,3 +264,15 @@ UiRow ui_fact_row(lv_obj_t *parent, int y, const UiFonts *fonts,
                                  (r.h - CHEVRON_PX) / 2);
     return r;
 }
+
+void ui_fact_row_wrap(UiRow *r) {
+    const int one = ui_un((int)lv_obj_get_style_height(r->value, LV_PART_MAIN));
+    lv_label_set_long_mode(r->value, LV_LABEL_LONG_WRAP);
+    lv_obj_set_height(r->value, LV_SIZE_CONTENT);
+    lv_obj_update_layout(r->value);
+    const int more = ui_un((int)lv_obj_get_height(r->value)) - one;
+    if (more <= 0) return;
+    r->h += more;
+    lv_obj_set_height(r->row, r->h);
+    lv_obj_set_y(lv_obj_get_child(r->row, 0), r->h - 1);    /* its line */
+}

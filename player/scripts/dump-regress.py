@@ -79,6 +79,7 @@ STATES = [
     "settings-bluetooth-error",
     "m3u", "library", "library-tracks", "library-albums", "library-artists",
     "library-album-artists",
+    "about-album", "about-artist", "about-album-text", "about-artist-text",
     "files", "files-internal", "files-sd",
     "usbdac", "usbdac-off", "usbdac-connecting", "usbdac-ready",
     "usbdac-disconnected", "usbdac-error", "usbdac-details", "usbdac-exit",
@@ -122,11 +123,33 @@ USAGE_OVERRIDE = "214748364800:1073741824000"
 # for every frame from it.
 SHELL_CTX = None
 
+ALBUM_NFO = """<?xml version="1.0" encoding="utf-8"?>
+<album><review>A winter crossing set to tape: harbour recordings, slow piano \
+and a ship\u2019s engine that keeps the time.
+
+The player rode the same night boat eleven times with one microphone and a \
+borrowed upright in the saloon. The nine pieces follow one trip, from the quay \
+lights to the fog signal at dawn.</review>
+<releasedate>2019-11-08</releasedate><genre>Ambient</genre>
+<genre>Modern classical</genre><studio>Low Tide Records</studio></album>
+"""
+ARTIST_NFO = """<?xml version="1.0" encoding="utf-8"?>
+<artist><biography>Pianist and field recordist, active since 2011. Each record \
+starts with a place: a ferry, a lighthouse, a tidal flat. Whatever piano is \
+there gets played.
+
+""" + "\n\n".join(["The boats came and went, the tape kept running and the rain "
+                   "on the roof stayed in the recording."] * 12) + """</biography>
+</artist>
+"""
+
 
 def make_fixtures(root):
     """Build a small tagged FLAC library so list pages render real rows."""
     music = os.path.join(root, "Music")
-    os.makedirs(os.path.join(music, "SD"), exist_ok=True)
+    sd_artist = os.path.join(music, "SD", "SD Artist")
+    sd_album = os.path.join(sd_artist, "SD Album")
+    os.makedirs(sd_album, exist_ok=True)
     db = os.path.join(root, "library.db")
     if shutil.which("ffmpeg") is None:
         print("note: ffmpeg not found, library states will render empty", file=sys.stderr)
@@ -147,7 +170,7 @@ def make_fixtures(root):
                 out,
             ], check=True)
     for i in (1, 2):
-        out = os.path.join(music, "SD", "sd%d.flac" % i)
+        out = os.path.join(sd_album, "sd%d.flac" % i)
         if os.path.exists(out):
             continue
         subprocess.run([
@@ -158,6 +181,10 @@ def make_fixtures(root):
             "-metadata", "album=SD Album",
             out,
         ], check=True)
+    with open(os.path.join(sd_album, "album.nfo"), "w", encoding="utf-8") as f:
+        f.write(ALBUM_NFO)
+    with open(os.path.join(sd_artist, "artist.nfo"), "w", encoding="utf-8") as f:
+        f.write(ARTIST_NFO)
     return music, db
 
 

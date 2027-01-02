@@ -83,6 +83,8 @@ void browser_ui_tick(BrowserUI *b);
 /* Scan/DB refresh: rebuild the m3u root and open playlist pages in place. */
 void browser_ui_playlist_index_changed(BrowserUI *b);
 void browser_ui_destroy(BrowserUI *b);
+/* Test pages: "album", "artist", "album-text", "artist-text". */
+void browser_ui_debug_about(BrowserUI *b, const char *what);
 
 /* GPU row textures for the library tracks page (device only).  LVGL keeps
  * the scroll container and invisible hit rows; the scene paints the rows. */

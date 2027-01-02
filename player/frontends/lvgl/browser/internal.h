@@ -18,6 +18,7 @@
 #include "frontends/lvgl/ui/ui_controls.h"
 #include "frontends/lvgl/ui/ui_list.h"
 #include "frontends/lvgl/ui/ui_list_row.h"
+#include "frontends/lvgl/ui/ui_nfo.h"
 #include "frontends/lvgl/ui/ui_shell.h"
 #include "frontends/lvgl/ui/ui_theme.h"
 #include "frontends/lvgl/ui/ui_transition.h"
@@ -159,6 +160,17 @@ typedef struct {
     int height;                 /* of the collection: the rows start below */
 } PageTop;
 
+/* The text about the album or artist (about.c). */
+typedef struct {
+    UiNfo nfo;                  /* of this page */
+    lv_obj_t *preview;          /* its first lines, below the cover */
+    lv_obj_t *first;
+    lv_obj_t *arrow;
+    lv_obj_t *line;
+    UiShell page;               /* exists while `open` */
+    int open;
+} About;
+
 struct BrowserUI {
     const UiFonts *fonts;
     BrowserHooks hooks;
@@ -174,6 +186,7 @@ struct BrowserUI {
     BrowserRows rows;
     int row_w;
     PageTop top;
+    About about;
     /* All Tracks is sorted by title; 0 = by album. */
     int tracks_by_title;
     char playing_path[512];
@@ -284,6 +297,14 @@ void page_top_built(BrowserUI *b);
 /* Shows a large cover that was loaded meanwhile. */
 void page_top_tick(BrowserUI *b);
 
+/* ---- texts about an album or artist (about.c) ------------------------ */
+void about_create(BrowserUI *b, lv_obj_t *parent, int y);
+void about_destroy(BrowserUI *b);
+/* Reads the text of the page.  Returns the height of its first lines, or 0. */
+int about_page_built(BrowserUI *b);
+void about_open(BrowserUI *b);
+void about_close(BrowserUI *b);
+
 /* ---- finding a letter (letters.c) ------------------------------------ */
 void letters_create(BrowserUI *b);
 void letters_destroy(BrowserUI *b);
@@ -308,6 +329,8 @@ void build_page(BrowserUI *b);
  * before they draw, so these two cross the file boundary too. */
 void browser_gpu_stop(BrowserUI *b);
 UiQueueOrigin current_origin(BrowserUI *b, int item);
+/* From an album to the artist it is listed under; back leads to the album. */
+void browser_open_album_artist(BrowserUI *b);
 /* Play what the page holds: its tracks, or those of the pages below it. */
 void browser_play_page(BrowserUI *b, int shuffled);
 /* The scroll offset of every page above the queue's page, root first (queue.c).
@@ -393,6 +416,10 @@ int browser_item_track(BrowserItem *it);
  * Only albums credited to the artist are searched: the folder of an album they
  * are a guest on holds somebody else's picture. */
 const char *browser_artist_image(BrowserItem *it);
+/* Calls `look` for the folders of the artist's own albums and up to two levels
+ * above each, until it returns 1.  Returns 0 when it never did. */
+typedef int (*BrowserLook)(const char *dir, const char *artist, void *out);
+int browser_artist_dirs(const char *artist, BrowserLook look, void *out);
 
 /* On the All Tracks pages, fill queue_buf with every track in display order,
  * also those past B_MAX_ITEMS.  Returns the count, or 0 on any other page. */
