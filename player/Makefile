@@ -342,7 +342,9 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/app/app_settings_wiring.c frontends/lvgl/app/app_browser_wiring.c \
                  frontends/lvgl/app/app_eq_wiring.c frontends/lvgl/app/app_path_wiring.c frontends/lvgl/app/app_usbdac_wiring.c \
                  frontends/lvgl/app/app_btsink_wiring.c frontends/lvgl/app/display_lvgl.c \
-                 frontends/lvgl/ui/ui_library.c frontends/lvgl/ui/ui_sortname.c frontends/lvgl/ui/ui_nfo.c frontends/lvgl/ui/ui_art.c frontends/lvgl/ui/ui_audio.c \
+                 frontends/lvgl/ui/ui_library.c frontends/lvgl/ui/ui_sortname.c \
+                 frontends/lvgl/ui/ui_sortname_pinyin.c frontends/lvgl/ui/ui_sortname_jp.c \
+                 frontends/lvgl/ui/ui_nfo.c frontends/lvgl/ui/ui_art.c frontends/lvgl/ui/ui_audio.c \
                  frontends/lvgl/ui/ui.c frontends/lvgl/ui/ui_playback.c frontends/lvgl/ui/ui_volume_bt.c \
                  frontends/lvgl/ui/ui_visualizer.c frontends/lvgl/ui/ui_transport.c \
                  frontends/lvgl/ui/ui_module_dummy.c \
@@ -1804,6 +1806,7 @@ ARTIST_LIST_TEST_SRCS := frontends/lvgl/browser/artists.c frontends/lvgl/browser
                          frontends/lvgl/browser/collection.c frontends/lvgl/browser/rows.c \
                          frontends/lvgl/ui/ui_rowmap.c frontends/lvgl/ui/ui_list_row.c \
                          frontends/lvgl/ui/ui_library.c frontends/lvgl/ui/ui_sortname.c \
+                         frontends/lvgl/ui/ui_sortname_pinyin.c frontends/lvgl/ui/ui_sortname_jp.c \
                          daemon/core/session_path.c shared/i18n.c shared/fsutil.c shared/log.c
 
 artist-list-test: tests/artist_list_test.c $(ARTIST_LIST_TEST_SRCS) frontends/lvgl/browser/internal.h
@@ -1824,9 +1827,12 @@ rowmap-test: tests/rowmap_test.c frontends/lvgl/ui/ui_rowmap.c frontends/lvgl/ui
 #   make sortname-test
 SORTNAME_TEST_BIN := sortname_test
 
-sortname-test: tests/sortname_test.c frontends/lvgl/ui/ui_sortname.c frontends/lvgl/ui/ui_sortname.h
+SORTNAME_SRCS := frontends/lvgl/ui/ui_sortname.c frontends/lvgl/ui/ui_sortname_pinyin.c \
+                 frontends/lvgl/ui/ui_sortname_jp.c
+
+sortname-test: tests/sortname_test.c $(SORTNAME_SRCS) frontends/lvgl/ui/ui_sortname.h frontends/lvgl/ui/ui_sortname_cjk.h
 	$(HOST_CC) -O2 -g -Wall -Wextra -I. -o $(SORTNAME_TEST_BIN) \
-	  tests/sortname_test.c frontends/lvgl/ui/ui_sortname.c
+	  tests/sortname_test.c $(SORTNAME_SRCS)
 	./$(SORTNAME_TEST_BIN)
 
 # album.nfo and artist.nfo:

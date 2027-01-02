@@ -29,6 +29,7 @@
 #include "frontends/lvgl/ui/ui_effects.h"
 #include "frontends/lvgl/ui/ui_audio.h"
 #include "frontends/lvgl/ui/ui_art.h"
+#include "frontends/lvgl/ui/ui_sortname.h"
 #include "frontends/lvgl/app/display_lvgl.h"
 #include "musicos_platform/log.h"
 #include "musicos_platform/present.h"
@@ -292,6 +293,12 @@ int main(int argc, char **argv) {
         const char *cfg_locale = (v && v->region.present && v->region.locale[0])
                                      ? v->region.locale : NULL;
         i18n_init_from_env(lang_arg, cfg_locale);
+        const char *env_lang = getenv("MUSICOS_LANG");
+        const char *sort_locale = (lang_arg && lang_arg[0]) ? lang_arg
+                                : (env_lang && env_lang[0]) ? env_lang
+                                : (cfg_locale ? cfg_locale
+                                              : i18n_lang_code(i18n_lang()));
+        ui_name_set_locale(sort_locale);
     }
     if (player_ui_init(&g_ui, font) != 0) {
         fprintf(stderr, "musicos-shell: player_ui_init failed\n");

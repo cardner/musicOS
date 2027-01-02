@@ -2,7 +2,7 @@
  *
  * copying -> looking for new songs -> finished, or -> stopped.  It opens by
  * itself at the start of a sync, stays closed for the rest of that sync when
- * the user closes it, and the Sync tile opens it again.  The end stays until
+ * the user closes it, and the API & MCP tile opens it again.  The end stays until
  * the user closes it or another sync copies something.
  */
 #include "frontends/lvgl/app/display_lvgl.h"
