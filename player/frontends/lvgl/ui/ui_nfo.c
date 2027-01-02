@@ -111,6 +111,8 @@ static void set_date(UiNfo *o, const char *v) {
     if (sscanf(v, "%4d-%2d-%2d", &y, &m, &d) < 1 || y < 1000 || y > 9999) return;
     if (m < 1 || m > 12) m = 0;
     if (!m || d < 1 || d > 31) d = 0;
+    /* Media managers write 1 January when they only know the year. */
+    if (m == 1 && d == 1) m = d = 0;
     /* Keep the more exact of two dates. */
     if (o->year && (!m || o->month)) return;
     o->year = y;

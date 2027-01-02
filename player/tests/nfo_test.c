@@ -40,6 +40,9 @@ static void test_album(void) {
     CHECK(parse("album", "<album><releasedate>1999-00-00</releasedate></album>") == 0);
     CHECK(n.year == 1999 && !n.month && !n.day);
 
+    CHECK(parse("album", "<album><releasedate>1999-01-01</releasedate></album>") == 0);
+    CHECK(n.year == 1999 && !n.month && !n.day);
+
     /* Empty elements say nothing; the outline stands in for the review. */
     CHECK(parse("album", "<album><review /><outline /><lockdata>false</lockdata></album>") != 0);
     CHECK(parse("album", "<album><outline>Short.</outline><review/></album>") == 0);
