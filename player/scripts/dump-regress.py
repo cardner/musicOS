@@ -93,12 +93,14 @@ STATES = [
     "visualizer-scope-paused", "visualizer-fft-paused",
     # EQ page: deterministic demo state for both views, the open band,
     # exact-value keypad and named per-headphone profile sheet.
-    "eq", "eq-pro", "eq-pro-detail", "eq-pro-preamp",
+    "eq", "eq-applied", "eq-pro", "eq-pro-detail", "eq-pro-preamp", "eq-pro-shape",
     "eq-pro-numpad", "eq-pro-preamp-numpad",
+    "signal-path",
     "eq-profiles", "eq-profiles-empty", "eq-profile-name", "eq-profile-delete",
     # Every shared element in every state (app/debug_elements.c).
     "elements-controls", "elements-rows", "elements-cards", "elements-sheet",
     "elements-dialog", "elements-state", "elements-steps",
+    "elements-sound", "elements-rings",
 ]
 
 # The states that have a real GLES2 scene (--dump-gpu).  They are a subset of

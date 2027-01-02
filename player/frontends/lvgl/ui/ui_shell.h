@@ -41,7 +41,8 @@ typedef struct {
     lv_obj_t *host;        /* scrolling container; pages add rows here */
 } UiShell;
 
-/* `parent` is UI_HEADER_H high or more.  The title area goes back as well. */
+/* `parent` is UI_HEADER_H high or more.  The title area goes back as well.
+ * Without `back_cb` there is no arrow and the title starts at the margin. */
 void ui_header(UiHeader *out, lv_obj_t *parent, const UiShellParams *params);
 
 /* Set both lines.  Without `sub` (NULL or "") the title is centred. */

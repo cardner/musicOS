@@ -635,8 +635,6 @@ void build_sound(SettingsUI *s);
 void build_dsp(SettingsUI *s);
 void refresh_dsp(SettingsUI *s);
 void settings_dsp_summary(const SettingsUI *s, char *buf, size_t cap);
-/* Names of the effects that are on, "" when none is. */
-void settings_dsp_active(const SettingsUI *s, char *buf, size_t cap);
 void dsp_uninstall_open(SettingsUI *s, const char *provider_id, const char *name);
 void dsp_uninstall_close_modal(SettingsUI *s);
 int  dsp_uninstall_modal_active(const SettingsUI *s);

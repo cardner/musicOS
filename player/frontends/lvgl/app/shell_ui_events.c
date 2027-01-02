@@ -329,6 +329,7 @@ void on_mf_event(void *ctx, const MfEvent *ev) {
         } else if (ev->u.ext.domain == MF_EXT_DSP) {
             if (g_mf) shell_sync_dsp_addon_modal(mf_dsp_view(g_mf));
             if (g_ui.settings) settings_ui_refresh_dsp(g_ui.settings);
+            eq_ui_effects_changed(g_ui.eq);
         }
         break;
     case MF_EV_WEB_CONFIRM:

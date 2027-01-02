@@ -23,9 +23,12 @@ static void back_hit_area(lv_obj_t *parent, int x, int w, lv_event_cb_t cb,
 
 void ui_header(UiHeader *out, lv_obj_t *parent, const UiShellParams *p) {
     int right_x = UI_SCREEN_W - BTN_INSET - UI_TOUCH;
-    out->back = ui_icon_button(parent, BTN_INSET, BTN_Y, UI_TOUCH, UI_TOUCH,
-                               LV_SYMBOL_LEFT, ICON_PX, C_STRONG, p->back_cb,
-                               p->user);
+    int x = p->back_cb ? TITLE_X : UI_MARGIN;
+    out->back = NULL;
+    if (p->back_cb)
+        out->back = ui_icon_button(parent, BTN_INSET, BTN_Y, UI_TOUCH, UI_TOUCH,
+                                   LV_SYMBOL_LEFT, ICON_PX, C_STRONG, p->back_cb,
+                                   p->user);
     out->right = NULL;
     if (p->right_symbol)
         out->right = ui_icon_button(parent, right_x, BTN_Y, UI_TOUCH, UI_TOUCH,
@@ -33,11 +36,11 @@ void ui_header(UiHeader *out, lv_obj_t *parent, const UiShellParams *p) {
                                     p->right_cb, p->user);
 
     int end = p->right_symbol ? right_x : UI_SCREEN_W - UI_MARGIN;
-    int w = end - TITLE_X;
+    int w = end - x;
     out->title = ui_label_new(parent, "", p->fonts->text_lg, C_STRONG,
-                              TITLE_X, 0);
+                              x, 0);
     ui_label_dot(out->title, w, TITLE_H, LV_TEXT_ALIGN_LEFT);
-    out->sub = ui_label_new(parent, "", p->fonts->text_xs, C_DIM, TITLE_X, 0);
+    out->sub = ui_label_new(parent, "", p->fonts->text_xs, C_DIM, x, 0);
     ui_label_dot(out->sub, w, SUB_H, LV_TEXT_ALIGN_LEFT);
     ui_header_set(out->title, out->sub, p->title, NULL);
 

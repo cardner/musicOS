@@ -405,16 +405,7 @@ SettingsUI *settings_ui_create(lv_obj_t *parent, const UiFonts *fonts,
     if (hooks) s->hooks = *hooks;
 
     make_shell(s, parent);
-    /* The numpad is a body-sized bottom sheet.  Give it a layer below the
-     * shell header so its card geometry matches the EQ page and the header's
-     * back button stays visible above the shade. */
-    lv_obj_t *volume_step_layer =
-        ui_obj_new(s->overlay, 0, UI_HEADER_H, UI_SCREEN_W, UI_BODY_H);
-    /* ui_obj_new() keeps LVGL's default clickable flag.  This layer is only a
-     * positioning parent for the numpad; without clearing it, every tap on the
-     * settings page would be swallowed even while the sheet is hidden. */
-    lv_obj_clear_flag(volume_step_layer, LV_OBJ_FLAG_CLICKABLE);
-    s->volume_step_numpad = ui_numpad_create(volume_step_layer, s->fonts);
+    s->volume_step_numpad = ui_numpad_create(s->overlay, s->fonts);
     s->page = PAGE_ROOT;
     s->depth = 0;
     s->pending_scroll = 0;

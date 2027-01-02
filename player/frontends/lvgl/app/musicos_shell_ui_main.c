@@ -26,6 +26,7 @@
 #include "frontends/lvgl/eq/eq_frontend.h"
 #include "frontends/lvgl/app/shell_restore.h"
 #include "shared/wire/json.h"
+#include "frontends/lvgl/ui/ui_effects.h"
 #include "frontends/lvgl/ui/ui_audio.h"
 #include "frontends/lvgl/ui/ui_art.h"
 #include "frontends/lvgl/app/display_lvgl.h"
@@ -305,6 +306,7 @@ int main(int argc, char **argv) {
      * ui_view(); the in-process core stays behind this pointer only. */
     g_ui.mf = g_mf;
     ui_art_bind(g_mf);
+    ui_effects_bind(g_mf);
     /* Hardware acceleration: the same display.conf the in-process player
      * reads.  Without this the shell's display_cfg stayed zeroed, so every GPU
      * scene was disabled ("GPU 加速不生效"). */

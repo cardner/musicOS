@@ -4,6 +4,7 @@
  * s->hooks.mf without any daemon headers or provider-specific UI logic.
  */
 #include "frontends/lvgl/settings/internal.h"
+#include "frontends/lvgl/ui/ui_effects.h"
 #include "frontends/lvgl/ui/ui_ticker.h"
 
 #include <math.h>
@@ -12,26 +13,6 @@
 
 static const MfDspView *dsp_view(const SettingsUI *s) {
     return (s && s->hooks.mf) ? mf_dsp_view(s->hooks.mf) : NULL;
-}
-
-static const MfDspProviderView *selected_provider(const MfDspView *v) {
-    if (!v || v->provider_count <= 0) return NULL;
-    if (v->selected_provider[0]) {
-        for (int i = 0; i < v->provider_count; i++)
-            if (!strcmp(v->providers[i].id, v->selected_provider))
-                return &v->providers[i];
-    }
-    return &v->providers[0];
-}
-
-static const char *bypass_reason_text(const char *reason) {
-    if (!reason || !reason[0]) return TR(STR_DSP_STATE_BYPASSED);
-    if (!strcmp(reason, "unsupported_format")) return TR(STR_DSP_BYPASS_FORMAT);
-    if (!strcmp(reason, "route_unsupported")) return TR(STR_DSP_BYPASS_ROUTE);
-    if (!strcmp(reason, "calibration_active")) return TR(STR_DSP_BYPASS_CAL);
-    if (!strcmp(reason, "mix_mode")) return TR(STR_DSP_BYPASS_MIX);
-    if (!strcmp(reason, "provider_unavailable")) return TR(STR_DSP_BYPASS_UNAVAIL);
-    return TR(STR_DSP_STATE_BYPASSED);
 }
 
 static void format_rate_khz(char *buf, size_t cap, int32_t hz) {
@@ -51,7 +32,7 @@ static void format_master_sub(const MfDspView *v, char *buf, size_t cap) {
     if (!strcmp(v->state, "idle")) { snprintf(buf, cap, "%s", TR(STR_DSP_STATE_IDLE)); return; }
     if (!strcmp(v->state, "error")) { snprintf(buf, cap, "%s", TR(STR_DSP_STATE_ERROR)); return; }
     if (!strcmp(v->state, "bypassed")) {
-        snprintf(buf, cap, "%s · %s", TR(STR_DSP_STATE_BYPASSED), bypass_reason_text(v->bypass_reason));
+        snprintf(buf, cap, "%s · %s", TR(STR_DSP_STATE_BYPASSED), ui_effects_bypass_text(v->bypass_reason));
         return;
     }
     if (v->in_rate > 0 && v->out_rate > 0) {
@@ -70,7 +51,7 @@ static void format_master_sub(const MfDspView *v, char *buf, size_t cap) {
 static void format_effect_sub(const MfDspEffectView *ef, char *buf, size_t cap) {
     if (!ef) { buf[0] = 0; return; }
     if (!strcmp(ef->effective_state, "active")) snprintf(buf, cap, "%s", TR(STR_DSP_EFF_ACTIVE));
-    else if (!strcmp(ef->effective_state, "bypassed")) snprintf(buf, cap, "%s", bypass_reason_text(ef->bypass_reason));
+    else if (!strcmp(ef->effective_state, "bypassed")) snprintf(buf, cap, "%s", ui_effects_bypass_text(ef->bypass_reason));
     else snprintf(buf, cap, "%s", TR(STR_DSP_EFF_OFF));
 }
 
@@ -122,7 +103,7 @@ static uint32_t compute_struct_sig(const MfDspView *v) {
     h = (h ^ (uint32_t)(!strcmp(v->state, "error") && v->error[0])) * 16777619u;
     h = fnv_str(h, v->selected_provider);
     for (int i = 0; i < v->provider_count; i++) h = fnv_str(h, v->providers[i].id);
-    const MfDspProviderView *p = selected_provider(v);
+    const MfDspProviderView *p = ui_effects_provider_of(v);
     if (p) {
         h = (h ^ (uint32_t)(p->is_addon ? 1 : 0)) * 16777619u;
         h = (h ^ (uint32_t)p->effect_count) * 16777619u;
@@ -146,23 +127,8 @@ void settings_dsp_summary(const SettingsUI *s, char *buf, size_t cap) {
     if (!v || !v->present) { snprintf(buf, cap, "%s", TR(STR_DSP_STATE_OFF)); return; }
     if (!v->available || v->provider_count == 0) { snprintf(buf, cap, "%s", TR(STR_UNAVAILABLE)); return; }
     if (!v->enabled) { snprintf(buf, cap, "%s", TR(STR_DSP_STATE_OFF)); return; }
-    const MfDspProviderView *p = selected_provider(v);
+    const MfDspProviderView *p = ui_effects_provider_of(v);
     snprintf(buf, cap, "%s", (p && p->name[0]) ? p->name : TR(STR_DSP_STATE_ACTIVE));
-}
-
-void settings_dsp_active(const SettingsUI *s, char *buf, size_t cap) {
-    if (!buf || cap == 0) return;
-    buf[0] = '\0';
-    const MfDspView *v = dsp_view(s);
-    const MfDspProviderView *p = v && v->present && v->available && v->enabled
-                                     ? selected_provider(v) : NULL;
-    for (int i = 0; p && i < p->effect_count; i++) {
-        const MfDspEffectView *ef = &p->effects[i];
-        const char *name = ef->title[0] ? ef->title : ef->id;
-        size_t n = strlen(buf);
-        if (!ef->enabled || n + strlen(name) + 2 >= cap) continue;
-        snprintf(buf + n, cap - n, "%s%s", n ? ", " : "", name);
-    }
 }
 
 static void revert_sw(SettingsUI *s, lv_obj_t *sw, bool want) {
@@ -178,7 +144,7 @@ static int lookup_ctrl(const SettingsUI *s, lv_obj_t *obj, const SettingsDspCtrl
     int ci = (int)(intptr_t)lv_obj_get_user_data(obj);
     if (ci < 0 || ci >= s->pg.dsp.ctrl_count) return -1;
     const SettingsDspCtrl *c = &s->pg.dsp.ctrls[ci];
-    const MfDspProviderView *p = selected_provider(dsp_view(s));
+    const MfDspProviderView *p = ui_effects_provider_of(dsp_view(s));
     if (!p || c->effect_idx >= p->effect_count) return -1;
     const MfDspEffectView *ef = &p->effects[c->effect_idx];
     if (c->param_idx >= ef->param_count) return -1;
@@ -232,7 +198,7 @@ static void dsp_effect_sw_cb(lv_event_t *e) {
     lv_obj_t *sw = lv_event_get_target(e);
     if (!s || !s->hooks.mf || !sw || s->pg.dsp.updating) return;
     int ei = (int)(intptr_t)lv_obj_get_user_data(sw);
-    const MfDspProviderView *p = selected_provider(dsp_view(s));
+    const MfDspProviderView *p = ui_effects_provider_of(dsp_view(s));
     if (!p || ei < 0 || ei >= p->effect_count) return;
     bool on = lv_obj_has_state(sw, LV_STATE_CHECKED);
     MfOpId op = 0;
@@ -341,14 +307,14 @@ static void dsp_route_sw_cb(lv_event_t *e) {
 
 static void dsp_uninstall_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
-    const MfDspProviderView *p = selected_provider(dsp_view(s));
+    const MfDspProviderView *p = ui_effects_provider_of(dsp_view(s));
     if (s && p && p->is_addon)
         dsp_uninstall_open(s, p->id, p->name[0] ? p->name : p->id);
 }
 
 static void dsp_reset_cb(lv_event_t *e) {
     SettingsUI *s = (SettingsUI *)lv_event_get_user_data(e);
-    const MfDspProviderView *p = selected_provider(dsp_view(s));
+    const MfDspProviderView *p = ui_effects_provider_of(dsp_view(s));
     if (!s || !s->hooks.mf || !p) return;
     MfOpId op = 0;
     if (mf_cmd_dsp_reset(s->hooks.mf, p->id, NULL, &op) != MF_OK) {
@@ -427,7 +393,7 @@ void build_dsp(SettingsUI *s) {
     }
 
     y = add_section(s, y, TR(STR_DSP_PROVIDER));
-    const MfDspProviderView *sel = selected_provider(v);
+    const MfDspProviderView *sel = ui_effects_provider_of(v);
     if (sel) snprintf(s->pg.dsp.provider_id, sizeof(s->pg.dsp.provider_id), "%s", sel->id);
 
     for (int i = 0; i < v->provider_count; i++) {
@@ -520,7 +486,7 @@ void refresh_dsp(SettingsUI *s) {
         if (s->pg.dsp.route_sw[ri])
             lv_obj_set_state(s->pg.dsp.route_sw[ri], LV_STATE_CHECKED, r_v[ri] ? 1 : 0);
 
-    const MfDspProviderView *sel = selected_provider(v);
+    const MfDspProviderView *sel = ui_effects_provider_of(v);
     if (sel) {
         for (int ei = 0; ei < sel->effect_count && ei < MF_DSP_MAX_EFFECTS; ei++) {
             const MfDspEffectView *ef = &sel->effects[ei];

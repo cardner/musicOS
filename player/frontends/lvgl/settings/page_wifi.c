@@ -187,12 +187,8 @@ static int wifi_pwd_confirm(void *ctx, const char *text, char *err,
 
 static void wifi_open_pwd_pad(SettingsUI *s, const char *ssid) {
     if (!s || !ssid || !ssid[0]) return;
-    if (!s->wifi_pwd_pad) {
-        lv_obj_t *layer = ui_obj_new(s->overlay, 0, UI_HEADER_H,
-                                     UI_SCREEN_W, UI_BODY_H);
-        lv_obj_clear_flag(layer, LV_OBJ_FLAG_CLICKABLE);
-        s->wifi_pwd_pad = ui_textpad_create(layer, s->fonts);
-    }
+    if (!s->wifi_pwd_pad)
+        s->wifi_pwd_pad = ui_textpad_create(s->overlay, s->fonts);
     if (!s->wifi_pwd_pad) return;
     snprintf(s->wifi_target_ssid, sizeof(s->wifi_target_ssid), "%s", ssid);
     UiTextPadConfig cfg;

@@ -10,11 +10,15 @@
 #include "frontends/lvgl/ui/ui_controls.h"
 #include "frontends/lvgl/ui/ui_dialog.h"
 #include "frontends/lvgl/ui/ui_internal.h"
+#include "frontends/lvgl/ui/ui_key.h"
+#include "frontends/lvgl/ui/ui_path_step.h"
 #include "frontends/lvgl/ui/ui_rows.h"
 #include "frontends/lvgl/ui/ui_sheet.h"
 #include "frontends/lvgl/ui/ui_shell.h"
 #include "frontends/lvgl/ui/ui_state.h"
 #include "frontends/lvgl/ui/ui_theme.h"
+#include "frontends/lvgl/ui/ui_tick_ring.h"
+#include "frontends/lvgl/ui/ui_tune.h"
 #include "frontends/lvgl/ui/ui_widgets.h"
 
 #define W2 ((UI_SCREEN_W - 2 * UI_MARGIN - UI_GAP) / 2)
@@ -114,15 +118,47 @@ static void cards(lv_obj_t *b, const UiFonts *f) {
         .chevron = 1, .cb = nothing_cb });
 }
 
+static void sound(lv_obj_t *b, const UiFonts *f) {
+    UiTune t = ui_tune(b, 0, f, "Bass", UI_TUNE_NAME, -24, 24, nothing_cb, NULL, NULL);
+    ui_tune_set(&t, 8, "+4.0", 0);
+    t = ui_tune(b, UI_TUNE_H, f, "Frequency", UI_TUNE_NAME_L, 0, 1000, nothing_cb,
+                nothing_cb, NULL);
+    ui_tune_set(&t, 500, "1.8 kHz", 1);
+    static const UiPathLine line[4] = { UI_PATH_NONE, UI_PATH_CLEAN, UI_PATH_CHANGED,
+                                        UI_PATH_NONE };
+    static const char *const title[3] = { "Plain", "On", "Off" };
+    int y = 2 * UI_TUNE_H;
+    for (int i = 0; i < 3; i++, y += UI_ROW_L) {
+        UiPathStep p;
+        ui_path_step(&p, b, y, f, UI_ICON_EQUALIZER, title[i], nothing_cb, NULL);
+        ui_path_step_set(&p, (UiStepState)i, "What it does", "Value", line[i],
+                         line[i + 1]);
+    }
+    y += UI_GAP;
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *k = ui_key(b, UI_MARGIN + i * 148, y, 136, 84, "5", f->text_lg,
+                             nothing_cb, NULL);
+        ui_key_set(k, NULL, i == 1, i == 2);
+    }
+}
+
+static void rings(lv_obj_t *b) {
+    for (int i = 0; i < 2; i++)
+        ui_tick_ring_set(ui_tick_ring(b, 80, i * (UI_TICK_RING + UI_GAP)), i ? 31 : 100,
+                         i ? UI_RING_STOPPED : UI_RING_DONE, 0);
+}
+
 void debug_elements_open(PlayerUI *ui, const char *name) {
     const UiFonts *f = &ui->fonts;
     UiShell shell;
     ui_shell_create(&shell, ui->content, &(UiShellParams){
-        .title = "Elements", .fonts = f, .right_symbol = LV_SYMBOL_SETTINGS });
+        .title = "Elements", .fonts = f, .back_cb = nothing_cb, .right_symbol = LV_SYMBOL_SETTINGS });
     ui_header_set(shell.title, shell.subtitle, "Elements", name);
     lv_obj_t *b = shell.host;
     ui_set_hidden(shell.overlay, 0);
     if (!strcmp(name, "rows")) rows(b, f);
+    else if (!strcmp(name, "sound")) sound(b, f);
+    else if (!strcmp(name, "rings")) rings(b);
     else if (!strcmp(name, "cards")) {
         cards(b, f);
         ui_show_toast(ui, "A short message");

@@ -34,6 +34,7 @@ typedef struct {
      * player (and the integer maths must stay identical). */
     void (*on_seek_preview)(void *ctx, int x, int w);
     void (*on_seek_commit)(void *ctx);
+    void (*on_format)(void *ctx);   /* the line with the file's format */
     void *ctx;
 } NowPlayingHooks;
 

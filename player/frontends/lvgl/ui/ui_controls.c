@@ -172,9 +172,9 @@ void ui_segmented(UiSegmented *out, lv_obj_t *parent, int x, int y, int w,
     if (count < 1) return;
     if (count > UI_SEGMENTED_MAX) count = UI_SEGMENTED_MAX;
     int gap = count > 3 ? 8 : UI_GAP;
-    int iw = (w - gap * (count - 1)) / count;
     for (int i = 0; i < count; i++) {
-        out->item[i] = ui_segment(parent, x + i * (iw + gap), y, iw, h,
+        int a = (w + gap) * i / count, b = (w + gap) * (i + 1) / count - gap;
+        out->item[i] = ui_segment(parent, x + a, y, b - a, h,
                                   texts[i], font, cb, user);
         lv_obj_set_user_data(out->item[i], (void *)(intptr_t)i);
     }

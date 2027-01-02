@@ -269,7 +269,10 @@ void player_ui_queue_origin_name(PlayerUI *ui, char *out, size_t n);
 void player_ui_open_queue_origin(PlayerUI *ui);
 void player_ui_open_usbdac(PlayerUI *ui);
 /* Main-menu 均衡器.  Opens the full-content EQ page (通用/专业). */
-void player_ui_open_eq(PlayerUI *ui);
+/* Signal path: from the file to the output. */
+void player_ui_open_path(void *player_ui);
+void player_ui_open_eq(PlayerUI *ui);        /* Sound */
+void player_ui_open_eq_full(PlayerUI *ui);   /* its five bands */
 /* Deterministic --dump entry: eq|eq-simple|eq-pro|eq-pro-detail|-pro-preamp. */
 void player_ui_debug_eq(PlayerUI *ui, const char *state);
 /* Follows MfView; shows, updates or closes the sync screen. */

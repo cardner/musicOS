@@ -217,12 +217,8 @@ static int ap_pin_confirm(void *ctx, const char *text, char *err, size_t errn) {
 
 static void ap_open_pin_pad(SettingsUI *s, const char *name) {
     if (!s) return;
-    if (!s->airplay_pin_pad) {
-        lv_obj_t *layer = ui_obj_new(s->overlay, 0, UI_HEADER_H,
-                                     UI_SCREEN_W, UI_BODY_H);
-        lv_obj_clear_flag(layer, LV_OBJ_FLAG_CLICKABLE);
-        s->airplay_pin_pad = ui_textpad_create(layer, s->fonts);
-    }
+    if (!s->airplay_pin_pad)
+        s->airplay_pin_pad = ui_textpad_create(s->overlay, s->fonts);
     if (!s->airplay_pin_pad) return;
     UiTextPadConfig cfg;
     memset(&cfg, 0, sizeof(cfg));

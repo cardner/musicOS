@@ -19,6 +19,7 @@
 #include "shared/platform.h"
 #include "frontends/lvgl/ui/ui_theme.h"
 #include "frontends/lvgl/ui/ui_widgets.h"
+#include "frontends/lvgl/ui/ui_effects.h"
 #include "frontends/lvgl/ui/ui_shell.h"
 #include "frontends/lvgl/ui/ui_transition.h"
 #include "frontends/lvgl/page/volume.h"
@@ -497,10 +498,7 @@ static void cover_long_press_cb(lv_event_t *e) {
     if (fabs(pull - ui->cover_press_pull) > 0.01) return;
     /* pull_is_moving() is true for the whole press (polling), so it cannot be
      * used here; the pull delta and breakpoint checks already reject drags. */
-    const MfView *v = ui_view(ui);
-    const MfTrackInfo *t =
-        v && v->playback.song >= 0 ? ui_lib_borrow(v->playback.song) : NULL;
-    if (t) track_info_open(ui->trackinfo, t);
+    player_ui_open_trackinfo(ui);
 }
 
 /* ------------------------------------------------------------------ */
@@ -512,8 +510,6 @@ static void cover_long_press_cb(lv_event_t *e) {
 /* ------------------------------------------------------------------ */
 
 /* mini player                                                         */
-/* ------------------------------------------------------------------ */
-
 /* ------------------------------------------------------------------ */
 /* pull / gesture                                                      */
 /* ------------------------------------------------------------------ */
@@ -645,6 +641,8 @@ static void quick_tiles_refresh(PlayerUI *ui) {
                             TR(v->storage.ums_active ? STR_HOME_STATUS_ON
                                                      : STR_HOME_STATUS_OFF));
     quick_menu_set_tile_on(ui->quick, QUICK_TILE_UMS, v->storage.ums_active);
+    ui_effects_names(sub, sizeof(sub));
+    quick_menu_set_tile_on(ui->quick, 9, sub[0] || ui_eq_shapes(&v->eq));
 }
 
 static void tick_cb(lv_timer_t *t) {
@@ -751,6 +749,7 @@ int player_ui_init(PlayerUI *ui, const char *font_path) {
         .on_mode = nowplaying_mode_cb,
         .on_seek_preview = nowplaying_seek_preview_cb,
         .on_seek_commit = nowplaying_seek_commit_cb,
+        .on_format = player_ui_open_path,
         .ctx = ui,
     };
     ui->nowplaying = nowplaying_create(ui->player_layer, &ui->fonts, &nphooks);

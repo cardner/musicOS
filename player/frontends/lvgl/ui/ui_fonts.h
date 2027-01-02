@@ -87,6 +87,8 @@ typedef struct {
 #define UI_ICON_ARTIST     "\xEE\x80\x86"
 #define UI_ICON_STAR       "\xEE\x80\x87"
 #define UI_ICON_GRID       "\xEE\x80\x88"
+#define UI_ICON_HEADPHONES "\xEE\x80\x89"
+#define UI_ICON_SHIFT      "\xEE\x80\x8A"
 
 /* Icon face for a design-size in px (14/16/20/24/28/32/40): the 2x UI needs
  * bigger symbol glyphs, so pages must ask here instead of hardcoding a

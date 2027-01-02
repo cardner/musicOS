@@ -461,7 +461,6 @@ FILE_LINE_CEILINGS = {
     "frontends/lvgl/page/trackinfo.c": 781,
     "frontends/lvgl/ui/ui_playback.c": 771,
     "daemon/core/session.c": 742,
-    "frontends/lvgl/ui/ui_input.c": 751,
     "daemon/library/scan.c": 744,
     "frontends/lvgl/settings/page_system.c": 740,
     "frontends/lvgl/ui/cover_thumbs.c": 731,

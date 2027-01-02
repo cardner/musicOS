@@ -1,14 +1,15 @@
 /* eq_ui.c - see eq_internal.h and eq.h.
  *
- * The overlay is 480x752 under the global status bar, like settings/browser.
- * The header carries the prototype's 通用/专业 segmented switch; the body
- * holds one prebuilt view (both exist, the inactive one is hidden) so switching
- * is instant and edits survive.
+ * The overlay is 480 x UI_CONTENT_H under the global status bar, like settings
+ * and the browser.  One header serves both pages; both stay built and one is
+ * hidden, so changing page is instant.  Headphones, the number pad and the
+ * keyboard are pages of their own on top.
  */
 #include "frontends/lvgl/eq/eq_internal.h"
 #include "frontends/lvgl/eq/eq_frontend.h"
 #include "shared/i18n.h"
 #include "shared/log.h"
+#include "frontends/lvgl/ui/ui_effects.h"
 #include "frontends/lvgl/ui/ui_transition.h"
 #include "shared/pathcfg.h"
 
@@ -17,17 +18,19 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define PROFILE_W 190
+#define PROFILE_H 48
+#define APPLY_W   176
+
 /* ------------------------------------------------------------------ */
 /* header / lifecycle                                                  */
 /* ------------------------------------------------------------------ */
 
 static void eq_close_now(EqUI *ui) {
-    if (!ui) return;
     ui->visible = 0;
     eq_edit_close(ui);
-    if (ui->profiles) eq_profiles_close(ui);
-    if (ui->pro && ui->open_band >= 0) eq_pro_close_dialog(ui);
-    if (ui->pro && eq_pro_preamp_dialog_open(ui)) eq_pro_close_preamp_dialog(ui);
+    (void)eq_pro_close_choice(ui);
+    eq_profiles_close(ui);
     ui_set_hidden(ui->overlay, 1);
     LOG_I("eq", "close\n");
     if (ui->hooks.on_close) ui->hooks.on_close(ui->hooks.ctx);
@@ -35,44 +38,15 @@ static void eq_close_now(EqUI *ui) {
 
 static void eq_back_cb(lv_event_t *e) {
     EqUI *ui = (EqUI *)lv_event_get_user_data(e);
-    if (!ui) return;
-    /* Layered input surfaces close before the dialog/page underneath. */
-    if (eq_edit_is_open(ui)) {
-        eq_edit_close(ui);
-        return;
-    }
-    if (ui->textpad && ui_textpad_is_open(ui->textpad)) {
-        ui_textpad_close(ui->textpad);
-        return;
-    }
-    if (eq_profiles_confirm_open(ui)) {
-        eq_profiles_close_confirm(ui);
-        return;
-    }
-    if (eq_profiles_is_open(ui)) {
-        eq_profiles_close(ui);
-        return;
-    }
-    if (eq_pro_dialog_open(ui)) {
-        eq_pro_close_dialog(ui);
-        return;
-    }
-    if (eq_pro_preamp_dialog_open(ui)) {
-        eq_pro_close_preamp_dialog(ui);
-        return;
-    }
-    eq_close_now(ui);
+    if (eq_pro_close_choice(ui)) return;
+    if (ui->view == EQ_VIEW_PRO && ui->from_sound)
+        eq_ui_set_view(ui, EQ_VIEW_SIMPLE);
+    else
+        eq_close_now(ui);
 }
 
 static void eq_toast(EqUI *ui, const char *text) {
     if (ui && ui->hooks.on_toast) ui->hooks.on_toast(ui->hooks.ctx, text);
-}
-
-static void eq_view_cb(lv_event_t *e) {
-    EqUI *ui = (EqUI *)lv_event_get_user_data(e);
-    if (!ui) return;
-    int view = (int)(intptr_t)lv_obj_get_user_data(lv_event_get_target(e));
-    eq_ui_set_view(ui, view ? EQ_VIEW_PRO : EQ_VIEW_SIMPLE);
 }
 
 /* Same rule as the boot service: no band gain and no manual preamp. */
@@ -121,6 +95,7 @@ static void eq_apply_poll_cb(lv_timer_t *t) {
     lv_timer_delete(t);
     ui->apply_poll = NULL;
     eq_ui_refresh(ui);
+    if (eq_profiles_is_open(ui)) eq_profiles_refresh(ui);
 
     int quiet = ui->apply_quiet;
     ui->apply_quiet = 0;
@@ -242,31 +217,82 @@ void eq_ui_apply(EqUI *ui) {
     }
 }
 
-static void seg_init(EqUI *ui, lv_obj_t *parent) {
-    const char *names[2] = { TR(STR_EQ_VIEW_SIMPLE), TR(STR_EQ_VIEW_PRO) };
-    ui_segmented(&ui->seg, parent, 306, (UI_HEADER_H - UI_ROW_S) / 2, 150,
-                 UI_ROW_S, names, 2, ui->fonts->text_xs, eq_view_cb, ui);
-}
-
 static void eq_profile_btn_cb(lv_event_t *e) {
-    EqUI *ui = (EqUI *)lv_event_get_user_data(e);
-    if (ui) eq_profiles_open(ui);
+    eq_profiles_open((EqUI *)lv_event_get_user_data(e));
 }
 
-void eq_profile_header_update(EqUI *ui) {
-    if (!ui || !ui->profile_label) return;
-    char text[80];
-    if (ui->active_name[0]) {
-        snprintf(text, sizeof(text), "%s%s", ui->active_name,
-                 ui->st.dirty ? " *" : "");
-    } else {
-        snprintf(text, sizeof(text), "%s", TR(STR_EQ_UNSAVED));
-    }
-    ui_label_set_if_changed(ui->profile_label, text);
-    lv_color_t color = !ui->active_name[0]
-                           ? C_MUTED
-                           : (ui->st.dirty ? C_ACCENT : C_TEXT);
-    lv_obj_set_style_text_color(ui->profile_label, color, 0);
+static void eq_apply_cb(lv_event_t *e) {
+    eq_ui_apply((EqUI *)lv_event_get_user_data(e));
+}
+
+static void make_header(EqUI *ui) {
+    lv_obj_t *bar = ui_obj_new(ui->overlay, 0, 0, UI_SCREEN_W, UI_HEADER_H);
+    UiShellParams hp = {
+        .title = "", .fonts = ui->fonts, .back_cb = eq_back_cb, .user = ui,
+    };
+    ui_header(&ui->header, bar, &hp);
+    ui->profile_btn = ui_button(bar, UI_SCREEN_W - UI_MARGIN - PROFILE_W,
+                                (UI_HEADER_H - PROFILE_H) / 2, PROFILE_W, PROFILE_H,
+                                TR(STR_EQ_HEADPHONES), ui->fonts->text_sm,
+                                UI_BTN_TONAL, eq_profile_btn_cb, ui);
+    lv_obj_t *l = lv_obj_get_child(ui->profile_btn, 0);
+    lv_obj_set_ext_click_area(ui->profile_btn, ui_sz((UI_HEADER_H - PROFILE_H) / 2));
+    ui_label_dot(l, PROFILE_W - 2 * UI_GAP, 27, LV_TEXT_ALIGN_CENTER);
+    lv_obj_center(l);
+}
+
+/* What waits for Apply, and the button.  Not there when nothing waits. */
+static void make_foot(EqUI *ui) {
+    ui->foot = ui_obj_new(ui->body, 0, UI_BODY_H - EQ_FOOT_H, UI_SCREEN_W, EQ_FOOT_H);
+    lv_obj_set_style_bg_color(ui->foot, C_BG, 0);
+    lv_obj_set_style_bg_opa(ui->foot, LV_OPA_COVER, 0);
+    (void)ui_line(ui->foot, 0, 0, UI_SCREEN_W);
+    const int x = UI_SCREEN_W - UI_MARGIN - APPLY_W;
+    ui->foot_text = ui_label_new(ui->foot, "", ui->fonts->text_sm, C_MUTED, UI_MARGIN,
+                                 UI_GAP + (UI_TOUCH - 54) / 2);
+    lv_label_set_long_mode(ui->foot_text, LV_LABEL_LONG_DOT);
+    lv_obj_set_size(ui->foot_text, x - UI_MARGIN - UI_GAP, 54);
+    ui->apply_btn = ui_button(ui->foot, x, UI_GAP, APPLY_W, UI_TOUCH, TR(STR_APPLY),
+                              ui->fonts->text_md, UI_BTN_ACCENT, eq_apply_cb, ui);
+}
+
+static void update_foot(EqUI *ui) {
+    const int none = !ui->demo && (!ui->backend || ui_eq_state(ui->backend) ==
+                                                       EQ_BACKEND_UNAVAILABLE);
+    const int on = ui->applying || ui->st.dirty || ui->error[0] || none;
+    const char *text = ui->applying ? TR(STR_EQ_APPLYING)
+                       : ui->error[0] ? ui->error
+                       : none ? TR(STR_EQ_HW_UNAVAILABLE) : TR(STR_EQ_UNAPPLIED);
+    ui_label_set_if_changed(ui->foot_text, text);
+    lv_obj_set_style_text_color(ui->foot_text, ui->error[0] && !ui->applying
+                                                   ? C_WARN : C_MUTED, 0);
+    lv_obj_align(ui->foot_text, LV_ALIGN_LEFT_MID, UI_MARGIN,
+                 ui_text_width(ui->foot_text, text) >
+                         ui_sz(UI_SCREEN_W - 2 * UI_MARGIN - APPLY_W - UI_GAP) ? 0 : 13);
+    ui_button_set(ui->apply_btn, NULL, UI_BTN_ACCENT,
+                  ui->applying || !ui->st.dirty || none);
+    if (lv_obj_is_hidden(ui->foot) == !on) return;
+    ui_set_hidden(ui->foot, !on);
+    const int h = UI_BODY_H - (on ? EQ_FOOT_H : 0);
+    lv_obj_set_height(eq_sound_page(ui->sound), h);
+    lv_obj_set_height(eq_pro_page(ui->pro), h);
+}
+
+lv_obj_t *eq_ui_page(EqUI *ui) {
+    lv_obj_t *o = ui_obj_new(ui->body, 0, 0, UI_SCREEN_W, UI_BODY_H);
+    lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(o, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(o, LV_SCROLLBAR_MODE_OFF);
+    return o;
+}
+
+static void show_view(EqUI *ui) {
+    const int pro = ui->view == EQ_VIEW_PRO;
+    ui_header_set(ui->header.title, ui->header.sub,
+                  TR(pro ? STR_EQ_TITLE : STR_EQ_SOUND_TITLE), NULL);
+    ui_set_hidden(ui->profile_btn, !pro);
+    ui_set_hidden(eq_sound_page(ui->sound), pro);
+    ui_set_hidden(eq_pro_page(ui->pro), !pro);
 }
 
 EqUI *eq_ui_create(lv_obj_t *parent, const UiFonts *fonts,
@@ -277,8 +303,6 @@ EqUI *eq_ui_create(lv_obj_t *parent, const UiFonts *fonts,
     ui->fonts = fonts;
     if (hooks) ui->hooks = *hooks;
     eq_state_init(&ui->st);
-    ui->open_band = -1;
-    ui->selected = 0;
     ui->edit_field = -1;
     ui->edit_band = -1;
 
@@ -297,77 +321,50 @@ EqUI *eq_ui_create(lv_obj_t *parent, const UiFonts *fonts,
     else
         snprintf(ui->profile_dir, sizeof(ui->profile_dir), "%s/eq",
                  music_config_dir());
-    ui->view = ui->st.view == EQ_VIEW_PRO ? EQ_VIEW_PRO : EQ_VIEW_SIMPLE;
-
-    ui->overlay = ui_obj_new(parent, 0, 0, EQ_UI_W, EQ_UI_H);
+    ui->overlay = ui_obj_new(parent, 0, 0, UI_SCREEN_W, UI_CONTENT_H);
     lv_obj_set_style_bg_color(ui->overlay, C_BG, 0);
     lv_obj_set_style_bg_opa(ui->overlay, LV_OPA_COVER, 0);
     lv_obj_add_flag(ui->overlay, LV_OBJ_FLAG_CLICKABLE);
     ui_mark_interactive(ui->overlay);
 
-    ui->header = ui_obj_new(ui->overlay, 0, 0, EQ_UI_W, UI_HEADER_H);
-    lv_obj_set_style_bg_color(ui->header, C_BG, 0);
-    lv_obj_set_style_bg_opa(ui->header, LV_OPA_COVER, 0);
-
-    UiShellParams hp = {
-        .title = TR(STR_EQ_TITLE), .fonts = ui->fonts,
-        .back_cb = eq_back_cb, .user = ui,
-    };
-    UiHeader h;
-    ui_header(&h, ui->header, &hp);
-    lv_obj_set_width(h.title, 92);
-
-    /* Which profile, and the way to change it: a tile with an arrow. */
-    ui->profile_btn = ui_segment(ui->header, 172, (UI_HEADER_H - UI_ROW_S) / 2,
-                                 128, UI_ROW_S, TR(STR_EQ_UNSAVED),
-                                 ui->fonts->text_xs, eq_profile_btn_cb, ui);
-    ui->profile_label = lv_obj_get_child(ui->profile_btn, 0);
-    lv_obj_align(ui->profile_label, LV_ALIGN_LEFT_MID, UI_GAP, 0);
-    ui_label_dot(ui->profile_label, 84, 24, LV_TEXT_ALIGN_LEFT);
-    ui_label_new(ui->profile_btn, LV_SYMBOL_DOWN, ui_icon(16), C_CHEVRON, 102, 20);
-    seg_init(ui, ui->header);
-
-    ui->body = ui_obj_new(ui->overlay, 0, UI_HEADER_H, EQ_UI_W, UI_BODY_H);
-    lv_obj_set_style_bg_opa(ui->body, LV_OPA_TRANSP, 0);
-
-    ui->simple = eq_simple_create(ui, ui->body);
-    ui->pro = eq_pro_create(ui, ui->body);
+    make_header(ui);
+    ui->body = ui_obj_new(ui->overlay, 0, UI_HEADER_H, UI_SCREEN_W, UI_BODY_H);
+    ui->sound = eq_sound_create(ui);
+    ui->pro = eq_pro_create(ui);
+    make_foot(ui);
+    ui->profiles = eq_profiles_create(ui, ui->overlay);
     ui->numpad = ui_numpad_create(ui->overlay, fonts);
     ui->textpad = ui_textpad_create(ui->overlay, fonts);
-    ui->profiles = eq_profiles_create(ui, ui->overlay);
-    eq_simple_show(ui->simple, ui->view == EQ_VIEW_SIMPLE);
-    eq_pro_show(ui->pro, ui->view == EQ_VIEW_PRO);
     (void)eq_profile_store_active_load(ui->profile_dir, ui->active_id,
                                        sizeof(ui->active_id), ui->active_name,
                                        sizeof(ui->active_name));
     ui_set_hidden(ui->overlay, 1);
+    show_view(ui);
     eq_ui_refresh(ui);
     LOG_I("eq", "create\n");
     return ui;
 }
 
-void eq_ui_open(EqUI *ui) {
+void eq_ui_open(EqUI *ui, int full) {
     if (!ui) return;
     if (!ui->st.dirty && !ui->applying && !ui->demo && ui->backend) {
         EqState loaded;
-        if (ui_eq_load_profile(ui->backend, &loaded, NULL, 0) == 0) {
-            EqView cur_view = ui->view;
-            ui->st = loaded;
-            ui->st.view = cur_view;
-        }
+        if (ui_eq_load_profile(ui->backend, &loaded, NULL, 0) == 0) ui->st = loaded;
     }
     ui->visible = 1;
     ui_set_hidden(ui->overlay, 0);
     lv_obj_move_foreground(ui->overlay);
-    int layered = eq_edit_is_open(ui) || eq_profiles_is_open(ui) ||
-                  (ui->textpad && ui_textpad_is_open(ui->textpad)) ||
-                  eq_profiles_confirm_open(ui);
-    if (!layered && ui->view == EQ_VIEW_PRO && ui->pro && ui->open_band >= 0)
-        eq_pro_open_dialog(ui, ui->open_band);
-    else
-        eq_ui_refresh(ui);
+    if (!ui->demo) {
+        ui->from_sound = 0;
+        ui->view = full ? EQ_VIEW_PRO : EQ_VIEW_SIMPLE;
+        lv_obj_scroll_to_y(eq_sound_page(ui->sound), 0, LV_ANIM_OFF);
+        lv_obj_scroll_to_y(eq_pro_page(ui->pro), 0, LV_ANIM_OFF);
+    }
+    ui_effects_want();
+    show_view(ui);
+    eq_ui_refresh(ui);
     ui_transition_slide_in(ui->overlay);
-    LOG_I("eq", "open view=%d demo=%d\n", (int)ui->st.view, ui->demo);
+    LOG_I("eq", "open view=%d demo=%d\n", (int)ui->view, ui->demo);
 }
 
 void eq_ui_close(EqUI *ui) {
@@ -380,37 +377,38 @@ int eq_ui_is_open(const EqUI *ui) {
 }
 
 void eq_ui_set_view(EqUI *ui, EqView view) {
-    if (!ui) return;
     eq_edit_close(ui);
-    if (ui->profiles) eq_profiles_close(ui);
-    ui->view = view == EQ_VIEW_PRO ? EQ_VIEW_PRO : EQ_VIEW_SIMPLE;
-    ui->st.view = ui->view;
-    eq_simple_show(ui->simple, ui->view == EQ_VIEW_SIMPLE);
-    eq_pro_show(ui->pro, ui->view == EQ_VIEW_PRO);
+    eq_profiles_close(ui);
+    ui->view = view;
+    ui->st.view = view;
+    show_view(ui);
     eq_ui_refresh(ui);
-    LOG_I("eq", "view=%d\n", (int)ui->view);
-}
-
-const char *eq_apply_label(const EqUI *ui) {
-    if (!ui || ui->demo) return TR(STR_EQ_APPLIED_PREVIEW);
-    if (!ui->backend) return TR(STR_EQ_HW_UNAVAILABLE);
-    switch (ui_eq_state(ui->backend)) {
-        case EQ_BACKEND_APPLIED: return ui_eq_message(ui->backend);
-        case EQ_BACKEND_UNAVAILABLE: return TR(STR_EQ_HW_UNAVAILABLE);
-        case EQ_BACKEND_ERROR: return TR(STR_EQ_APPLY_FAILED);
-        case EQ_BACKEND_READY:
-        default: return TR(STR_EQ_HW_READY);
-    }
+    ui_transition_slide_in(view == EQ_VIEW_PRO ? eq_pro_page(ui->pro)
+                                               : eq_sound_page(ui->sound));
+    LOG_I("eq", "view=%d\n", (int)view);
 }
 
 void eq_ui_refresh(EqUI *ui) {
-    if (!ui) return;
-    eq_profile_header_update(ui);
+    if (!ui || !ui->sound || !ui->pro || !ui->foot) return;
     ui->updating = 1;
-    ui_segmented_select(&ui->seg, ui->view == EQ_VIEW_PRO ? 1 : 0);
-    eq_simple_update(ui);
-    eq_pro_update(ui);
+    ui_label_set_if_changed(lv_obj_get_child(ui->profile_btn, 0),
+                            ui->active_name[0] ? ui->active_name
+                                               : TR(STR_EQ_HEADPHONES));
+    /* The hidden page is brought up to date when it opens. */
+    if (ui->view == EQ_VIEW_PRO) {
+        eq_pro_update(ui);
+    } else {
+        eq_sound_update(ui);
+        eq_sound_effects(ui);
+    }
+    update_foot(ui);
     ui->updating = 0;
+}
+
+const char *eq_ui_profile_name(const EqUI *ui) { return ui ? ui->active_name : ""; }
+
+void eq_ui_effects_changed(EqUI *ui) {
+    if (ui && ui->visible && ui->view == EQ_VIEW_SIMPLE) eq_sound_effects(ui);
 }
 
 void eq_ui_mark_dirty(EqUI *ui) {
@@ -421,104 +419,19 @@ void eq_ui_mark_dirty(EqUI *ui) {
     eq_ui_refresh(ui);
 }
 
-void eq_ui_curve_press(EqUI *ui, int index) {
-    if (!ui || index < 0 || index >= EQ_BANDS) return;
-    eq_pro_open_dialog(ui, index);
+void eq_ui_select(EqUI *ui, int tab) {
+    if (!ui || tab < 0 || tab > EQ_TAB_PRE || tab == ui->selected) return;
+    ui->selected = tab;
+    eq_ui_refresh(ui);
 }
 
-void eq_ui_curve_drag(EqUI *ui, int index, double fc, double gain) {
-    if (!ui || index < 0 || index >= EQ_BANDS) return;
-    if (fc < 20.0) fc = 20.0;
-    if (fc > 20000.0) fc = 20000.0;
-    if (gain < -12.0) gain = -12.0;
-    if (gain > 12.0) gain = 12.0;
-    ui->st.band[index].fc = fc;
-    ui->st.band[index].gain = gain;
+void eq_ui_curve_drag(EqUI *ui, int band, double fc, double gain) {
+    if (!ui || band < 0 || band >= EQ_BANDS) return;
+    EqBand *b = &ui->st.band[band];
+    gain = round(gain * 10.0) / 10.0;
+    b->fc = fc < 20.0 ? 20.0 : fc > 20000.0 ? 20000.0 : fc;
+    b->gain = gain < -12.0 ? -12.0 : gain > 12.0 ? 12.0 : gain;
     eq_ui_mark_dirty(ui);
-}
-
-void eq_ui_curve_release(EqUI *ui) {
-    if (!ui) return;
-    eq_ui_refresh(ui);
-}
-
-/* ------------------------------------------------------------------ */
-/* deterministic dump states                                           */
-/* ------------------------------------------------------------------ */
-
-void eq_ui_debug(EqUI *ui, const char *state) {
-    if (!ui) return;
-    const char *s = state ? state : "eq";
-    eq_edit_close(ui);
-    if (ui->profiles) {
-        eq_profiles_close_confirm(ui);
-        eq_profiles_close(ui);
-    }
-    eq_state_demo(&ui->st);
-    ui->st.dirty = 1;
-    ui->demo = 1;
-    ui->view = EQ_VIEW_SIMPLE;
-    ui->open_band = -1;
-    ui->selected = 0;
-    ui->edit_field = -1;
-    ui->edit_band = -1;
-    int show_preamp = 0;
-    int show_numpad = 0;
-    int show_profiles = 0;
-    int profile_empty = 0;
-    int profile_name = 0;
-    int profile_delete = 0;
-
-    if (!strcmp(s, "eq-pro") || !strcmp(s, "eq-pro-detail") ||
-        !strcmp(s, "eq-pro-preamp") || !strcmp(s, "eq-pro-numpad") ||
-        !strcmp(s, "eq-pro-preamp-numpad")) {
-        ui->view = EQ_VIEW_PRO;
-        if (!strcmp(s, "eq-pro-detail")) {
-            ui->open_band = 2;
-            ui->selected = 2;
-        } else if (!strcmp(s, "eq-pro-preamp")) {
-            show_preamp = 1;
-        } else if (!strcmp(s, "eq-pro-numpad")) {
-            ui->open_band = 2;
-            ui->selected = 2;
-            show_numpad = 1;
-        } else if (!strcmp(s, "eq-pro-preamp-numpad")) {
-            show_preamp = 1;
-            show_numpad = 2;
-        }
-    } else if (!strncmp(s, "eq-profile", 10)) {
-        ui->view = EQ_VIEW_PRO;
-        show_profiles = 1;
-        profile_empty = !strcmp(s, "eq-profiles-empty");
-        profile_name = !strcmp(s, "eq-profile-name");
-        profile_delete = !strcmp(s, "eq-profile-delete");
-    }
-
-    ui->st.view = ui->view;
-    if (ui->simple) eq_simple_show(ui->simple, ui->view == EQ_VIEW_SIMPLE);
-    if (ui->pro) {
-        eq_pro_show(ui->pro, ui->view == EQ_VIEW_PRO);
-        if (ui->view == EQ_VIEW_PRO) {
-            if (show_preamp)
-                eq_pro_open_preamp_dialog(ui);
-            else if (ui->open_band >= 0)
-                eq_pro_open_dialog(ui, ui->open_band);
-        }
-    }
-    if (show_numpad == 1)
-        eq_edit_open_num(ui, EQ_NUM_FC, 2);
-    else if (show_numpad == 2)
-        eq_edit_open_num(ui, EQ_NUM_PREAMP, -1);
-    if (show_profiles) {
-        eq_profiles_demo(ui, profile_empty);
-        eq_profiles_open(ui);
-        if (profile_name)
-            eq_profiles_open_save_as(ui);
-        else if (profile_delete)
-            eq_profiles_open_delete_demo(ui);
-        if (!profile_name) ui->st.dirty = 0;
-    }
-    eq_ui_refresh(ui);
 }
 
 void eq_ui_destroy(EqUI *ui) {
@@ -540,8 +453,8 @@ void eq_ui_destroy(EqUI *ui) {
     ui->numpad = NULL;
     ui_textpad_destroy(ui->textpad);
     ui->textpad = NULL;
-    eq_simple_destroy(ui->simple);
-    ui->simple = NULL;
+    eq_sound_destroy(ui->sound);
+    ui->sound = NULL;
     eq_pro_destroy(ui->pro);
     ui->pro = NULL;
     if (ui->overlay) {

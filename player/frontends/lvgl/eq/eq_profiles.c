@@ -1,12 +1,13 @@
-/* eq_profiles.c - per-headphone profile sheet.
+/* eq_profiles.c - Headphones: one named profile per headphone.
  *
- * current.conf remains the last applied working state.  This sheet manages the
+ * current.conf remains the last applied working state.  This page manages the
  * named snapshots under profiles/ and remembers the selected one in
  * active.conf.  Selecting a profile loads it into the editor and immediately
  * submits it, because swapping headphones is the whole point of the feature.
+ * Apply also writes the profile in use, so "Save changes" is the same step.
  *
- * The text keyboard is generic (ui/ui_input.c); this file owns the names,
- * duplicate checks and the destructive confirm sheet.
+ * The keyboard is generic (ui/ui_textpad.c); this file owns the names,
+ * duplicate checks and the question before something is lost.
  */
 #include "frontends/lvgl/eq/eq_internal.h"
 #include "shared/i18n.h"
@@ -15,10 +16,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define FOOT_H (UI_GAP + UI_BUTTON_H + UI_MARGIN)
+
 struct EqProfiles {
     EqUI *ui;
-    lv_obj_t *shade;
-    lv_obj_t *list;
+    UiShell page;
 
     UiDialog confirm;
 
@@ -89,65 +91,69 @@ static void pf_reload(EqProfiles *pf) {
     pf->count = count;
 }
 
-static void pf_row_clicked(lv_event_t *e);
-
 static void pf_ask(EqProfiles *pf, int action, int index) {
-    int del = action == 2;
+    const int del = action == 2;
     pf->confirm_action = action;
     pf->confirm_index = index;
-    char msg[192];
-    snprintf(msg, sizeof(msg),
-             del ? TR(STR_EQ_PROF_DEL_CONFIRM_FMT) : TR(STR_EQ_PROF_LOAD_CONFIRM_FMT),
+    char title[96];
+    snprintf(title, sizeof(title), TR(del ? STR_EQ_PROF_DEL_FMT : STR_EQ_PROF_LOAD_FMT),
              pf->items[index].name);
-    ui_dialog_set_buttons(&pf->confirm, TR(STR_CANCEL),
-                          del ? TR(STR_DELETE) : TR(STR_EQ_PROF_LOAD_BTN), del);
-    ui_dialog_show(&pf->confirm,
-                   del ? TR(STR_EQ_PROF_DEL_TITLE) : TR(STR_EQ_PROF_LOAD_TITLE), msg);
+    ui_dialog_set_buttons(&pf->confirm, TR(del ? STR_EQ_PROF_KEEP : STR_CANCEL),
+                          TR(del ? STR_DELETE : STR_EQ_PROF_LOAD_BTN), del);
+    ui_dialog_show(&pf->confirm, title,
+                   TR(del ? STR_EQ_PROF_DEL_NOTE : STR_EQ_PROF_LOAD_NOTE));
 }
 
-static void pf_edit_clicked(lv_event_t *e) {
-    lv_event_stop_bubbling(e);
+static int pf_active(const EqProfiles *pf) {
+    for (int i = 0; i < pf->count; i++)
+        if (!strcmp(pf->items[i].id, pf->ui->active_id)) return i;
+    return -1;
+}
+
+static void pf_rename_cb(lv_event_t *e) {
     EqProfiles *pf = (EqProfiles *)lv_event_get_user_data(e);
-    int idx = (int)(intptr_t)lv_obj_get_user_data(lv_event_get_target(e));
-    if (!pf || idx < 0 || idx >= pf->count) return;
+    const int idx = pf_active(pf);
+    if (idx < 0) return;
     if (pf->demo) {
         pf_toast(pf->ui, TR(STR_EQ_PROF_DEMO_NOWRITE));
         return;
     }
     pf->text_action = 2;
     pf->text_index = idx;
-    char title[96], initial[EQ_PROFILE_NAME_MAX + 1];
-    snprintf(title, sizeof(title), TR(STR_EQ_PROF_RENAME_FMT), pf->items[idx].name);
-    snprintf(initial, sizeof(initial), "%s", pf->items[idx].name);
     UiTextPadConfig cfg = {
-        .title = title,
+        .title = TR(STR_EQ_PROF_RENAME),
+        .sub = pf->items[idx].name,
         .placeholder = TR(STR_EQ_PROF_NAME_PH),
-        .initial = initial,
+        .initial = pf->items[idx].name,
         .max_len = EQ_PROFILE_NAME_MAX,
-        .on_confirm = NULL, /* filled below */
+        .on_confirm = eq_profiles_name_confirm,
         .ctx = pf,
     };
-    cfg.on_confirm = eq_profiles_name_confirm;
     ui_textpad_open(pf->ui->textpad, &cfg);
 }
 
-static void pf_delete_clicked(lv_event_t *e) {
-    lv_event_stop_bubbling(e);
+static void pf_delete_cb(lv_event_t *e) {
     EqProfiles *pf = (EqProfiles *)lv_event_get_user_data(e);
-    int idx = (int)(intptr_t)lv_obj_get_user_data(lv_event_get_target(e));
-    if (pf && idx >= 0 && idx < pf->count) pf_ask(pf, 2, idx);
+    if (pf_active(pf) >= 0) pf_ask(pf, 2, pf_active(pf));
+}
+
+static void pf_write_cb(lv_event_t *e) {
+    EqProfiles *pf = (EqProfiles *)lv_event_get_user_data(e);
+    if (pf->demo) pf_toast(pf->ui, TR(STR_EQ_PROF_DEMO_NOWRITE));
+    else eq_ui_apply(pf->ui);
 }
 
 static void pf_row_clicked(lv_event_t *e) {
     EqProfiles *pf = (EqProfiles *)lv_event_get_user_data(e);
-    int idx = (int)(intptr_t)lv_obj_get_user_data(lv_event_get_target(e));
-    if (!pf || idx < 0 || idx >= pf->count) return;
+    int idx = (int)(intptr_t)lv_obj_get_user_data(
+        lv_event_get_current_target_obj(e));
+    if (!pf || idx < 0 || idx >= pf->count || idx == pf_active(pf)) return;
     EqUI *ui = pf->ui;
     if (pf->demo) {
         snprintf(ui->active_id, sizeof(ui->active_id), "%s", pf->items[idx].id);
         snprintf(ui->active_name, sizeof(ui->active_name), "%s",
                  pf->items[idx].name);
-        eq_profile_header_update(ui);
+        eq_ui_refresh(ui);
         pf_toast(ui, TR(STR_EQ_PROF_DEMO_SELECTED));
         return;
     }
@@ -165,37 +171,44 @@ static void pf_row_clicked(lv_event_t *e) {
     eq_profiles_apply_confirm(pf);
 }
 
+static int pf_action(EqProfiles *pf, int y, const char *icon, const char *title,
+                     lv_event_cb_t cb) {
+    UiRowParams p = { .icon = icon, .title = title, .cb = cb, .user = pf };
+    return y + ui_row(pf->page.host, y, pf->ui->fonts, &p).h;
+}
+
 static void pf_rebuild(EqProfiles *pf) {
-    lv_obj_clean(pf->list);
+    lv_obj_t *list = pf->page.host;
+    const UiFonts *f = pf->ui->fonts;
+    lv_obj_clean(list);
     if (pf->count == 0) {
-        ui_note(pf->list, 0, pf->ui->fonts, TR(STR_EQ_PROF_EMPTY), C_MUTED);
+        ui_note(list, UI_GAP, f, TR(STR_EQ_PROF_EMPTY), C_MUTED);
         return;
     }
+    const int active = pf_active(pf);
     int y = 0;
     for (int i = 0; i < pf->count; i++) {
-        EqProfileInfo *pi = &pf->items[i];
-        int active = !strcmp(pi->id, pf->ui->active_id);
+        const EqProfileInfo *pi = &pf->items[i];
         char sub[64];
-        snprintf(sub, sizeof(sub), TR(STR_EQ_PROF_BANDS_FMT), pi->enabled,
-                 active ? TR(STR_EQ_PROF_ACTIVE_SUFFIX) : "");
-        UiRowParams p = {
-            .title = pi->name, .sub = sub, .cb = pf_row_clicked, .user = pf,
-        };
-        UiRow r = ui_row(pf->list, y, pf->ui->fonts, &p);
+        snprintf(sub, sizeof(sub), TR(pi->enabled == 1 ? STR_EQ_PROF_BAND_FMT
+                                                       : STR_EQ_PROF_BANDS_FMT),
+                 pi->enabled);
+        UiRow r = ui_row(list, y, f,
+                         &(UiRowParams){ .title = pi->name, .sub = sub,
+                                         .cb = pf_row_clicked, .user = pf });
         lv_obj_set_user_data(r.row, (void *)(intptr_t)i);
-        if (active) lv_obj_set_style_text_color(r.title, C_ACCENT, 0);
-
-        static const char *const symbol[2] = { LV_SYMBOL_EDIT, LV_SYMBOL_TRASH };
-        static const lv_event_cb_t cb[2] = { pf_edit_clicked, pf_delete_clicked };
-        for (int k = 0; k < 2; k++) {
-            lv_obj_t *b = ui_icon_button(r.row, UI_SCREEN_W - UI_GAP - (2 - k) * UI_ROW_S,
-                                         (r.h - UI_TOUCH) / 2, UI_ROW_S, UI_TOUCH,
-                                         symbol[k], 24, C_MUTED, cb[k], pf);
-            lv_obj_set_user_data(b, (void *)(intptr_t)i);
-        }
-        ui_row_reserve_right(&r, 2 * UI_ROW_S - UI_GAP);
+        if (i == active) ui_row_mark(&r);
         y += r.h;
     }
+    if (active < 0) return;
+    char head[96];
+    snprintf(head, sizeof(head), pf->ui->st.dirty ? TR(STR_EQ_PROF_CHANGED_FMT) : "%s",
+             pf->items[active].name);
+    y = ui_section_label(list, y + 8, f, head);
+    if (pf->ui->st.dirty)
+        y = pf_action(pf, y, LV_SYMBOL_SAVE, TR(STR_EQ_PROF_WRITE), pf_write_cb);
+    y = pf_action(pf, y, LV_SYMBOL_EDIT, TR(STR_EQ_PROF_RENAME), pf_rename_cb);
+    (void)pf_action(pf, y, LV_SYMBOL_TRASH, TR(STR_DELETE), pf_delete_cb);
 }
 
 static void pf_confirm_close_cb(lv_event_t *e) {
@@ -223,7 +236,7 @@ static void eq_profiles_apply_confirm(EqProfiles *pf) {
             ui->active_id[0] = 0;
             ui->active_name[0] = 0;
             pf_rebuild(pf);
-            eq_profile_header_update(ui);
+            eq_ui_refresh(ui);
             pf_toast(ui, TR(STR_EQ_PROF_DEMO_DELETED));
             return;
         }
@@ -240,7 +253,6 @@ static void eq_profiles_apply_confirm(EqProfiles *pf) {
         }
         pf_reload(pf);
         pf_rebuild(pf);
-        eq_profile_header_update(ui);
         eq_ui_refresh(ui);
         char toast[96];
         snprintf(toast, sizeof(toast), TR(STR_EQ_PROF_DELETED_FMT), name);
@@ -254,7 +266,7 @@ static void eq_profiles_apply_confirm(EqProfiles *pf) {
                      pf->items[idx].id);
             snprintf(ui->active_name, sizeof(ui->active_name), "%s",
                      pf->items[idx].name);
-            eq_profile_header_update(ui);
+            eq_ui_refresh(ui);
             eq_profiles_close(ui);
             pf_toast(ui, TR(STR_EQ_PROF_DEMO_LOADED));
             return;
@@ -282,7 +294,6 @@ static void eq_profiles_apply_confirm(EqProfiles *pf) {
         snprintf(ui->active_id, sizeof(ui->active_id), "%s", id);
         snprintf(ui->active_name, sizeof(ui->active_name), "%s", name);
         eq_profiles_close(ui);
-        eq_profile_header_update(ui);
         eq_ui_refresh(ui);
         char toast[96];
         snprintf(toast, sizeof(toast), TR(STR_EQ_PROF_LOADED_FMT), name);
@@ -310,7 +321,7 @@ static int eq_profiles_name_confirm(void *ctx, const char *text, char *err,
                      sizeof(pf->items[pf->text_index].name), "%s", text);
         }
         pf_rebuild(pf);
-        eq_profile_header_update(ui);
+        eq_ui_refresh(ui);
         return 0;
     }
     if (pf->text_action == 1) {
@@ -324,7 +335,7 @@ static int eq_profiles_name_confirm(void *ctx, const char *text, char *err,
         snprintf(ui->active_name, sizeof(ui->active_name), "%s", text);
         pf_reload(pf);
         pf_rebuild(pf);
-        eq_profile_header_update(ui);
+        eq_ui_refresh(ui);
         char toast[96];
         snprintf(toast, sizeof(toast), TR(STR_EQ_PROF_SAVED_FMT), text);
         pf_toast(ui, toast);
@@ -344,7 +355,7 @@ static int eq_profiles_name_confirm(void *ctx, const char *text, char *err,
             snprintf(ui->active_name, sizeof(ui->active_name), "%s", text);
         pf_reload(pf);
         pf_rebuild(pf);
-        eq_profile_header_update(ui);
+        eq_ui_refresh(ui);
         char toast[96];
         snprintf(toast, sizeof(toast), TR(STR_EQ_PROF_RENAMED_FMT), text);
         pf_toast(ui, toast);
@@ -363,7 +374,8 @@ static void pf_open_save(EqProfiles *pf) {
     pf->text_action = 1;
     pf->text_index = -1;
     UiTextPadConfig cfg = {
-        .title = TR(STR_EQ_PROF_SAVE_TITLE),
+        .title = TR(STR_EQ_PROF_NEW),
+        .sub = TR(STR_EQ_PROF_NEW_SUB),
         .placeholder = TR(STR_EQ_PROF_SAVE_PH),
         .initial = "",
         .max_len = EQ_PROFILE_NAME_MAX,
@@ -385,17 +397,15 @@ EqProfiles *eq_profiles_create(EqUI *ui, lv_obj_t *parent) {
     pf->ui = ui;
     pf->confirm_index = -1;
 
-    UiSheet sh;
-    ui_sheet_open(&sh, parent, ui->fonts, UI_SHEET_MAX,
-                  TR(STR_EQ_PROF_SHEET_TITLE), NULL, pf_close_cb, pf);
-    pf->shade = sh.shade;
-    pf->list = sh.body;
-    int foot = UI_MARGIN + UI_BUTTON_H + UI_GAP;
-    lv_obj_set_height(sh.body, UI_SHEET_MAX - UI_SHEET_HEAD - foot);
-    ui_button(sh.sheet, UI_MARGIN, UI_SHEET_MAX - UI_MARGIN - UI_BUTTON_H,
+    UiShellParams sp = {
+        .title = TR(STR_EQ_HEADPHONES), .fonts = ui->fonts,
+        .back_cb = pf_close_cb, .user = pf,
+    };
+    ui_shell_create(&pf->page, parent, &sp);
+    lv_obj_set_height(pf->page.host, UI_BODY_H - FOOT_H);
+    ui_button(pf->page.overlay, UI_MARGIN, UI_CONTENT_H - UI_MARGIN - UI_BUTTON_H,
               UI_SCREEN_W - 2 * UI_MARGIN, UI_BUTTON_H, TR(STR_EQ_PROF_SAVE_AS),
-              ui->fonts->text_md, UI_BTN_ACCENT, pf_save_cb, pf);
-    ui_set_hidden(pf->shade, 1);
+              ui->fonts->text_md, UI_BTN_TONAL, pf_save_cb, pf);
 
     UiDialogParams dp = {
         .cancel_cb = pf_confirm_close_cb, .ok_cb = pf_confirm_ok_cb, .user = pf,
@@ -408,7 +418,7 @@ void eq_profiles_destroy(EqUI *ui) {
     if (!ui || !ui->profiles) return;
     EqProfiles *pf = ui->profiles;
     if (pf->confirm.shade) lv_obj_delete(pf->confirm.shade);
-    if (pf->shade) lv_obj_delete(pf->shade);
+    if (pf->page.overlay) lv_obj_delete(pf->page.overlay);
     free(pf);
     ui->profiles = NULL;
 }
@@ -423,34 +433,22 @@ void eq_profiles_open(EqUI *ui) {
     if (!ui || !ui->profiles) return;
     eq_edit_close(ui);
     if (ui->textpad) ui_textpad_close(ui->textpad);
-    eq_pro_close_dialog(ui);
-    eq_pro_close_preamp_dialog(ui);
     ui_set_hidden(ui->profiles->confirm.shade, 1);
     eq_profiles_refresh(ui);
-    ui_set_hidden(ui->profiles->shade, 0);
-    lv_obj_move_foreground(ui->profiles->shade);
+    ui_set_hidden(ui->profiles->page.overlay, 0);
+    lv_obj_move_foreground(ui->profiles->page.overlay);
 }
 
 void eq_profiles_close(EqUI *ui) {
     if (!ui || !ui->profiles) return;
     ui_set_hidden(ui->profiles->confirm.shade, 1);
-    ui_set_hidden(ui->profiles->shade, 1);
+    ui_set_hidden(ui->profiles->page.overlay, 1);
     ui_textpad_close(ui->textpad);
 }
 
 int eq_profiles_is_open(const EqUI *ui) {
-    return ui && ui->profiles && ui->profiles->shade &&
-           !lv_obj_is_hidden(ui->profiles->shade);
-}
-
-int eq_profiles_confirm_open(const EqUI *ui) {
-    return ui && ui->profiles && ui->profiles->confirm.shade &&
-           !lv_obj_is_hidden(ui->profiles->confirm.shade);
-}
-
-void eq_profiles_close_confirm(EqUI *ui) {
-    if (ui && ui->profiles && ui->profiles->confirm.shade)
-        ui_set_hidden(ui->profiles->confirm.shade, 1);
+    return ui && ui->profiles && ui->profiles->page.overlay &&
+           !lv_obj_is_hidden(ui->profiles->page.overlay);
 }
 
 void eq_profiles_open_save_as(EqUI *ui) {

@@ -340,17 +340,17 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/app/app_peripherals.c frontends/lvgl/app/app_shell_prefs.c frontends/lvgl/app/app_runtime.c \
                  frontends/lvgl/app/shell_restore.c frontends/lvgl/app/app_ports.c \
                  frontends/lvgl/app/app_settings_wiring.c frontends/lvgl/app/app_browser_wiring.c \
-                 frontends/lvgl/app/app_eq_wiring.c frontends/lvgl/app/app_usbdac_wiring.c \
+                 frontends/lvgl/app/app_eq_wiring.c frontends/lvgl/app/app_path_wiring.c frontends/lvgl/app/app_usbdac_wiring.c \
                  frontends/lvgl/app/app_btsink_wiring.c frontends/lvgl/app/display_lvgl.c \
                  frontends/lvgl/ui/ui_library.c frontends/lvgl/ui/ui_sortname.c frontends/lvgl/ui/ui_art.c frontends/lvgl/ui/ui_audio.c \
                  frontends/lvgl/ui/ui.c frontends/lvgl/ui/ui_playback.c frontends/lvgl/ui/ui_volume_bt.c \
                  frontends/lvgl/ui/ui_visualizer.c frontends/lvgl/ui/ui_transport.c \
                  frontends/lvgl/ui/ui_module_dummy.c \
-                 frontends/lvgl/ui/ui_fonts.c frontends/lvgl/ui/ui_scale.c frontends/lvgl/ui/ui_input.c \
+                 frontends/lvgl/ui/ui_fonts.c frontends/lvgl/ui/ui_scale.c frontends/lvgl/ui/ui_key.c frontends/lvgl/ui/ui_numpad.c frontends/lvgl/ui/ui_textpad.c \
                  frontends/lvgl/ui/ui_list.c frontends/lvgl/ui/ui_rowmap.c frontends/lvgl/ui/ui_list_row.c frontends/lvgl/ui/gpu_row.c \
                  frontends/lvgl/ui/ui_dialog.c frontends/lvgl/ui/ui_shell.c \
                  frontends/lvgl/ui/ui_controls.c frontends/lvgl/ui/ui_rows.c frontends/lvgl/ui/ui_ticker.c frontends/lvgl/ui/ui_unlock.c frontends/lvgl/ui/ui_level.c frontends/lvgl/ui/ui_cards.c frontends/lvgl/ui/ui_state.c frontends/lvgl/ui/ui_sheet.c \
-                 frontends/lvgl/ui/ui_pick.c \
+                 frontends/lvgl/ui/ui_pick.c frontends/lvgl/ui/ui_tune.c frontends/lvgl/ui/ui_path_step.c frontends/lvgl/ui/ui_tick_ring.c frontends/lvgl/ui/ui_effects.c \
                  frontends/lvgl/ui/ui_theme.c frontends/lvgl/ui/ui_widgets.c \
                  frontends/lvgl/ui/ui_transition.c frontends/lvgl/ui/ui_gpu_bridge.c \
                  frontends/lvgl/ui/power_ui.c frontends/lvgl/ui/web_confirm_ui.c \
@@ -368,7 +368,7 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/page/nowplaying.c frontends/lvgl/page/trackinfo.c \
                  frontends/lvgl/page/lockscreen.c frontends/lvgl/page/sync_screen.c \
                  frontends/lvgl/ui/ui_sync.c \
-                 frontends/lvgl/page/quick.c frontends/lvgl/page/mini.c \
+                 frontends/lvgl/page/quick.c frontends/lvgl/page/mini.c frontends/lvgl/page/signal_path.c \
                  frontends/lvgl/page/toast.c frontends/lvgl/page/home_tiles.c frontends/lvgl/page/pull.c \
                  frontends/lvgl/app/indev_lvgl.c \
                  frontends/lvgl/browser/browser.c frontends/lvgl/browser/browser_sheets.c \
@@ -383,7 +383,7 @@ SHELL_UI_SRCS := frontends/lvgl/app/musicos_shell_ui_main.c frontends/lvgl/app/s
                  frontends/lvgl/settings/registry.c frontends/lvgl/settings/status.c \
                  frontends/lvgl/settings/nvp.c frontends/lvgl/settings/touch_test.c \
                  frontends/lvgl/eq/eq_ui.c frontends/lvgl/eq/eq_curve.c \
-                 frontends/lvgl/eq/eq_simple.c frontends/lvgl/eq/eq_pro.c \
+                 frontends/lvgl/eq/eq_sound.c frontends/lvgl/eq/eq_pro.c frontends/lvgl/eq/eq_debug.c \
                  frontends/lvgl/eq/eq_frontend.c frontends/lvgl/eq/eq_edit.c \
                  frontends/lvgl/eq/eq_profiles.c \
                  frontends/lvgl/usbdac/ui.c frontends/lvgl/usbdac/shell.c frontends/lvgl/usbdac/pages.c \

@@ -104,6 +104,11 @@ PATHS = {
     "star": [("M12 3.6 L14.6 9 L20.5 9.8 L16.2 13.9 L17.3 19.8 L12 16.9 L6.7 19.8 L7.8 13.9 L3.5 9.8 L9.4 9 Z", 0, 1)],
     "grid": [("M4.5 4.5 H10 V10 H4.5 Z", 0, 1), ("M14 4.5 H19.5 V10 H14 Z", 0, 1),
         ("M4.5 14 H10 V19.5 H4.5 Z", 0, 1), ("M14 14 H19.5 V19.5 H14 Z", 0, 1)],
+    "headphones": [("M4.5 15 V12 A7.5 7.5 0 0 1 19.5 12 V15", 0, 1),
+        ("M5 13.5h0.7a1.8 1.8 0 0 1 1.8 1.8v3.4a1.8 1.8 0 0 1 -1.8 1.8h-0.7a1.8 1.8 0 0 1 -1.8 -1.8v-3.4a1.8 1.8 0 0 1 1.8 -1.8Z", 1, 1),
+        ("M18.3 13.5h0.7a1.8 1.8 0 0 1 1.8 1.8v3.4a1.8 1.8 0 0 1 -1.8 1.8h-0.7a1.8 1.8 0 0 1 -1.8 -1.8v-3.4a1.8 1.8 0 0 1 1.8 -1.8Z", 1, 1)],
+    "shift": [("M12 4 L20 12 H15.5 V19.5 H8.5 V12 H4 Z", 0, 1)],
+    "delete": [("M9 5.5 H20 V18.5 H9 L3.5 12 Z M12 9.5 L17 14.5 M17 9.5 L12 14.5", 0, 1)],
     "volume-low": [("M4 9.5 V14.5 H7.5 L12 18.5 V5.5 L7.5 9.5 Z", 1, 1),
         ("M15.5 9 A4.5 4.5 0 0 1 15.5 15", 0, 1)],
     "mute": [("M4 9.5 V14.5 H7.5 L12 18.5 V5.5 L7.5 9.5 Z", 1, 1),
@@ -122,6 +127,8 @@ GLYPHS = {
     0xE006: "artist",     # UI_ICON_ARTIST
     0xE007: "star",       # UI_ICON_STAR
     0xE008: "grid",       # UI_ICON_GRID
+    0xE009: "headphones", # UI_ICON_HEADPHONES
+    0xE00A: "shift",      # UI_ICON_SHIFT
     0xF001: "note",       # AUDIO
     0xF008: "waveform",   # VIDEO (the visualizer)
     0xF00B: "queue",      # LIST
@@ -165,6 +172,7 @@ GLYPHS = {
     0xF293: "bluetooth",  # BLUETOOTH
     0xF2ED: "trash",      # TRASH
     0xF304: "edit",       # EDIT
+    0xF55A: "delete",     # BACKSPACE
     0xF7C2: "storage",    # SD_CARD
 }
 # These sit at a line's edge, so they take less room than a full square.

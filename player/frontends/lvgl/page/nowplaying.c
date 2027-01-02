@@ -52,6 +52,7 @@ struct NowPlaying {
     lv_obj_t *elapsed_label;
     lv_obj_t *total_label;
     lv_obj_t *format_expanded;
+    lv_obj_t *format_tap;       /* over it; the line itself is too low */
     lv_obj_t *progress_bar;
     lv_obj_t *progress_thumb;
     lv_obj_t *seek_area;
@@ -229,6 +230,19 @@ static void cb_seek(lv_event_t *e) {
 
 /* Title, artist and album from the top of the cover, the format on its bottom
  * edge. */
+static void cb_format(lv_event_t *e) {
+    NowPlaying *v = lv_event_get_user_data(e);
+    if (v->hooks.on_format) v->hooks.on_format(v->hooks.ctx);
+}
+
+static lv_obj_t *format_tap(NowPlaying *v, lv_obj_t *parent, int x, int y, int w, int h) {
+    lv_obj_t *o = ui_obj_new(parent, x, y, w, h);
+    lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    ui_mark_interactive(o);
+    lv_obj_add_event_cb(o, cb_format, LV_EVENT_CLICKED, v);
+    return o;
+}
+
 static void make_meta_compact(NowPlaying *v) {
     const UiFonts *f = v->fonts;
     lv_obj_t *m = ui_obj_new(v->layer, UI_MARGIN + UI_COVER_COMPACT + META_GAP,
@@ -244,6 +258,7 @@ static void make_meta_compact(NowPlaying *v) {
     v->mc_format = ui_label_new_overflow(m, "", f->text_xs, C_MUTED, 0,
                                          UI_COVER_COMPACT - 22);
     ui_label_dot_overflow(v->mc_format, META_W, 25, LV_TEXT_ALIGN_LEFT);
+    (void)format_tap(v, m, 0, UI_COVER_COMPACT - 48, META_W, 48);
 }
 
 static void make_meta_expanded(NowPlaying *v) {
@@ -285,6 +300,10 @@ static void make_transport(NowPlaying *v) {
     lv_obj_add_event_cb(v->seek_area, cb_seek, LV_EVENT_PRESSED, v);
     lv_obj_add_event_cb(v->seek_area, cb_seek, LV_EVENT_PRESSING, v);
     lv_obj_add_event_cb(v->seek_area, cb_seek, LV_EVENT_RELEASED, v);
+
+    /* On top of the lower part of the seek area, only while it is shown. */
+    v->format_tap = format_tap(v, tr, (UI_SCREEN_W - 270) / 2, TIMES_Y - 2, 270, 38);
+    ui_set_hidden(v->format_tap, 1);
 
     v->keys = (UiTransportHooks){
         .on_list = v->hooks.on_list, .on_prev = v->hooks.on_prev,
@@ -430,6 +449,7 @@ void nowplaying_set_pull(NowPlaying *v, double pull, int cover_size,
     lv_obj_set_y(v->meta_expanded, 174 + (int)(280.0 * down + 0.5) + extra / 2);
     fade(v->meta_expanded, wide);
     fade(v->format_expanded, wide);
+    ui_set_hidden(v->format_tap, wide < 1.0);
 
     /* Bar, times and buttons. */
     lv_obj_set_y(v->transport,

@@ -8,10 +8,10 @@
  */
 #include "frontends/lvgl/settings/internal.h"
 #include "frontends/lvgl/page/statusbar.h"
+#include "frontends/lvgl/ui/ui_effects.h"
 #include "frontends/lvgl/ui/ui_ticker.h"
 #include "musicos_frontend/mf_view.h"
 
-#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -22,19 +22,12 @@ static void append(char *buf, size_t cap, const char *part) {
     snprintf(buf + n, cap - n, "%s%s", n ? ", " : "", part);
 }
 
-static int eq_shapes_sound(const MfEqView *eq) {
-    if (!eq->present || eq->state != 2) return 0;
-    for (int i = 0; i < eq->band_count && i < MF_EQ_BANDS; i++)
-        if (eq->bands[i].on && fabs(eq->bands[i].gain_db) >= 0.05) return 1;
-    return 0;
-}
-
 static void sound_text(const SettingsUI *s, char *buf, size_t cap) {
     buf[0] = '\0';
     if (!s->hooks.mf) return;
-    settings_dsp_active(s, buf, cap);
+    ui_effects_names(buf, cap);
     const MfView *v = mf_view(s->hooks.mf);
-    if (v && eq_shapes_sound(&v->eq)) append(buf, cap, TR(STR_EQ_TITLE));
+    if (v && ui_eq_shapes(&v->eq)) append(buf, cap, TR(STR_EQ_TITLE));
 }
 
 static void connections_text(const SettingsUI *s, char *buf, size_t cap) {
