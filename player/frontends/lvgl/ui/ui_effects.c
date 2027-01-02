@@ -59,9 +59,12 @@ void ui_effects_names(char *buf, size_t cap) {
     for (int i = 0; p && i < p->effect_count; i++) {
         const MfDspEffectView *ef = &p->effects[i];
         const char *name = ef->title[0] ? ef->title : ef->id;
+        /* A remark in brackets stays on the effect's own row. */
+        const char *note = strstr(name, " (");
+        const int len = note && note != name ? (int)(note - name) : (int)strlen(name);
         const size_t n = strlen(buf);
-        if (!ui_effects_on(ef) || n + strlen(name) + 2 >= cap) continue;
-        snprintf(buf + n, cap - n, "%s%s", n ? ", " : "", name);
+        if (!ui_effects_on(ef) || n + (size_t)len + 2 >= cap) continue;
+        snprintf(buf + n, cap - n, "%s%.*s", n ? ", " : "", len, name);
     }
 }
 

@@ -54,6 +54,7 @@ struct UiTextPad {
     lv_obj_t *key[CHARS];
     lv_obj_t *shift, *del, *mode;
     lv_obj_t *pop;
+    lv_obj_t *pop_key;
     lv_timer_t *pop_timer;
 
     char note_text[128];
@@ -149,7 +150,9 @@ static void pop_hide(UiTextPad *p) {
 }
 
 static void pop_timer_cb(lv_timer_t *t) {
-    pop_hide((UiTextPad *)lv_timer_get_user_data(t));
+    /* It stays while the key is held. */
+    UiTextPad *p = (UiTextPad *)lv_timer_get_user_data(t);
+    if (!lv_obj_has_state(p->pop_key, LV_STATE_PRESSED)) pop_hide(p);
 }
 
 static void key_down_cb(lv_event_t *e) {
@@ -160,6 +163,7 @@ static void key_down_cb(lv_event_t *e) {
     lv_obj_set_pos(p->pop, x, ui_un(lv_obj_get_y(key)) - 8 - POP_H);
     lv_label_set_text(lv_obj_get_child(p->pop, 0),
                       lv_label_get_text(lv_obj_get_child(key, 0)));
+    p->pop_key = key;
     ui_set_hidden(p->pop, 0);
     lv_timer_reset(p->pop_timer);
     lv_timer_resume(p->pop_timer);
@@ -259,6 +263,7 @@ static void make_field(UiTextPad *p) {
     lv_obj_set_style_text_color(p->text, C_CHEVRON, LV_PART_TEXTAREA_PLACEHOLDER);
     lv_obj_set_style_border_side(p->text, LV_BORDER_SIDE_LEFT, LV_PART_CURSOR);
     lv_obj_set_style_border_width(p->text, 3, LV_PART_CURSOR);
+    lv_obj_set_style_pad_left(p->text, -2, LV_PART_CURSOR);
     lv_obj_set_style_border_color(p->text, C_ACCENT, LV_PART_CURSOR);
     lv_obj_set_style_border_opa(p->text, LV_OPA_COVER, LV_PART_CURSOR);
     lv_obj_set_style_bg_opa(p->text, LV_OPA_TRANSP, LV_PART_CURSOR);
